@@ -2,13 +2,12 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Positive Poisson variables, their independent sums, mixtures
-for cycle products, moments and recovery of probabilities and
-rankings from entire series.
+Graph derivatives, real coefficient normalization, the uniform
+remainder estimate for repeated products and the outer arc
+bound at arbitrary fixed cutoff.
 
-The series comparison statements take a real-axis generating
-function identity as input. The main ranking and reversal
-claims are outside this unit.
+The asymptotic comparison is for real Taylor coefficients.
+The ranking and reversal theorems are separate targets.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

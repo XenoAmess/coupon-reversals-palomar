@@ -2,9 +2,9 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Positive Poisson variables, their independent sums, mixtures
-    for cycle products, moments and recovery of probabilities and
-    rankings from entire series.
+    Graph derivatives, real coefficient normalization, the uniform
+    remainder estimate for repeated products and the outer arc
+    bound at arbitrary fixed cutoff.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -23,7 +23,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 79 declarations listed in theorems.json. The independent
+    All 29 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -43,6 +43,5 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    The series comparison statements take a real-axis generating
-    function identity as input. The main ranking and reversal
-    claims are outside this unit.
+    The asymptotic comparison is for real Taylor coefficients.
+    The ranking and reversal theorems are separate targets.
