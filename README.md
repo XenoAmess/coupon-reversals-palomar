@@ -2,13 +2,12 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Uniform coefficient ratio bound in Section 7.2 for all
-    draw counts above the rounded threshold. The two kernels use
-    Taylor coefficients of the trace products, including the midpoint.
+The graph interpretation of the Taylor kernels in
+    Section 7.2, the two-letter insertion bound, counts of component
+    subsets, and strict positivity of the weighted kernel sum.
 
-The proof groups terms by support size and compares
-    surjection counts. It does not claim the remaining signed sum
-    is positive or bound the number of reversals.
+The identity between the signed sum and the original
+    probability difference requires a further argument.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
