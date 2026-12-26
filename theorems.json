@@ -1,205 +1,44 @@
 {
-  "Coupon.GraphField.size_pad": {
-    "source": "GraphField.lean",
-    "source_sha256": "1aa367665a5cb1c1bf82d636624ae057988248f816015ad11f84b9c29e4ded7f",
-    "line": 12,
-    "Solution": 4437,
-    "Challenge": 433
-  },
-  "Coupon.GraphField.append_even": {
-    "source": "GraphField.lean",
-    "source_sha256": "1aa367665a5cb1c1bf82d636624ae057988248f816015ad11f84b9c29e4ded7f",
+  "Coupon.ProbabilityBridge.counting": {
+    "source": "ProbabilityBridge.lean",
+    "source_sha256": "de180bb11eaa9d7ceb087466a7e097ec3f64685298e9bc478cd889c4bb8ba9ce",
     "line": 16,
-    "Solution": 4440,
-    "Challenge": 435
+    "Solution": 3200,
+    "Challenge": 330
   },
-  "Coupon.GraphField.copies_even": {
-    "source": "GraphField.lean",
-    "source_sha256": "1aa367665a5cb1c1bf82d636624ae057988248f816015ad11f84b9c29e4ded7f",
-    "line": 20,
-    "Solution": 4443,
-    "Challenge": 436
+  "Coupon.ProbabilityBridge.bridge": {
+    "source": "ProbabilityBridge.lean",
+    "source_sha256": "de180bb11eaa9d7ceb087466a7e097ec3f64685298e9bc478cd889c4bb8ba9ce",
+    "line": 28,
+    "Solution": 3211,
+    "Challenge": 332
   },
-  "Coupon.GraphField.pad_even": {
-    "source": "GraphField.lean",
-    "source_sha256": "1aa367665a5cb1c1bf82d636624ae057988248f816015ad11f84b9c29e4ded7f",
-    "line": 26,
-    "Solution": 4448,
-    "Challenge": 438
+  "Coupon.ProbabilityBridge.exponential_comparison": {
+    "source": "ProbabilityBridge.lean",
+    "source_sha256": "de180bb11eaa9d7ceb087466a7e097ec3f64685298e9bc478cd889c4bb8ba9ce",
+    "line": 34,
+    "Solution": 3216,
+    "Challenge": 336
   },
-  "Coupon.GraphField.positive": {
-    "source": "GraphField.lean",
-    "source_sha256": "1aa367665a5cb1c1bf82d636624ae057988248f816015ad11f84b9c29e4ded7f",
-    "line": 29,
-    "Solution": 4450,
-    "Challenge": 440
+  "Coupon.ProbabilityBridge.coefficient_pos": {
+    "source": "ProbabilityBridge.lean",
+    "source_sha256": "de180bb11eaa9d7ceb087466a7e097ec3f64685298e9bc478cd889c4bb8ba9ce",
+    "line": 41,
+    "Solution": 3222,
+    "Challenge": 340
   },
-  "Coupon.GraphField.append_field": {
-    "source": "GraphField.lean",
-    "source_sha256": "1aa367665a5cb1c1bf82d636624ae057988248f816015ad11f84b9c29e4ded7f",
-    "line": 37,
-    "Solution": 4457,
-    "Challenge": 442
+  "Coupon.ProbabilityBridge.log_ratio": {
+    "source": "ProbabilityBridge.lean",
+    "source_sha256": "de180bb11eaa9d7ceb087466a7e097ec3f64685298e9bc478cd889c4bb8ba9ce",
+    "line": 46,
+    "Solution": 3226,
+    "Challenge": 342
   },
-  "Coupon.GraphField.padded_field": {
-    "source": "GraphField.lean",
-    "source_sha256": "1aa367665a5cb1c1bf82d636624ae057988248f816015ad11f84b9c29e4ded7f",
-    "line": 44,
-    "Solution": 4463,
-    "Challenge": 444
-  },
-  "Coupon.GraphField.analytic_model": {
-    "source": "GraphField.lean",
-    "source_sha256": "1aa367665a5cb1c1bf82d636624ae057988248f816015ad11f84b9c29e4ded7f",
-    "line": 55,
-    "Solution": 4473,
-    "Challenge": 446
-  },
-  "Coupon.GraphField.regular": {
-    "source": "GraphField.lean",
-    "source_sha256": "1aa367665a5cb1c1bf82d636624ae057988248f816015ad11f84b9c29e4ded7f",
-    "line": 62,
-    "Solution": 4479,
-    "Challenge": 449
-  },
-  "Coupon.GraphField.derivatives": {
-    "source": "GraphField.lean",
-    "source_sha256": "1aa367665a5cb1c1bf82d636624ae057988248f816015ad11f84b9c29e4ded7f",
-    "line": 78,
-    "Solution": 4494,
-    "Challenge": 452
-  },
-  "Coupon.GraphField.floor_pos": {
-    "source": "GraphField.lean",
-    "source_sha256": "1aa367665a5cb1c1bf82d636624ae057988248f816015ad11f84b9c29e4ded7f",
-    "line": 103,
-    "Solution": 4517,
-    "Challenge": 458
-  },
-  "Coupon.GraphField.lower": {
-    "source": "GraphField.lean",
-    "source_sha256": "1aa367665a5cb1c1bf82d636624ae057988248f816015ad11f84b9c29e4ded7f",
-    "line": 108,
-    "Solution": 4521,
-    "Challenge": 459
-  },
-  "Coupon.GraphField.pad_deriv": {
-    "source": "GraphField.lean",
-    "source_sha256": "1aa367665a5cb1c1bf82d636624ae057988248f816015ad11f84b9c29e4ded7f",
-    "line": 123,
-    "Solution": 4535,
-    "Challenge": 462
-  },
-  "Coupon.GraphField.pad_second": {
-    "source": "GraphField.lean",
-    "source_sha256": "1aa367665a5cb1c1bf82d636624ae057988248f816015ad11f84b9c29e4ded7f",
-    "line": 130,
-    "Solution": 4541,
-    "Challenge": 464
-  },
-  "Coupon.CoefficientValue.root_real": {
-    "source": "CoefficientValue.lean",
-    "source_sha256": "e3e75b6f0cdd78780cefb8cca71b8cbc8cba03703c0aa46e2a710515f519aca6",
-    "line": 15,
-    "Solution": 4556,
-    "Challenge": 475
-  },
-  "Coupon.CoefficientValue.coeff_axis": {
-    "source": "CoefficientValue.lean",
-    "source_sha256": "e3e75b6f0cdd78780cefb8cca71b8cbc8cba03703c0aa46e2a710515f519aca6",
-    "line": 22,
-    "Solution": 4562,
-    "Challenge": 477
-  },
-  "Coupon.CoefficientValue.evaluation": {
-    "source": "CoefficientValue.lean",
-    "source_sha256": "e3e75b6f0cdd78780cefb8cca71b8cbc8cba03703c0aa46e2a710515f519aca6",
-    "line": 42,
-    "Solution": 4581,
-    "Challenge": 482
-  },
-  "Coupon.CompactPadding.upper_pos": {
-    "source": "CompactPadding.lean",
-    "source_sha256": "8c3daf226e5fd160ff4243aa1da42fa9a248fdc2625ac4987dcd5b6e377f5b88",
-    "line": 13,
-    "Solution": 4620,
-    "Challenge": 495
-  },
-  "Coupon.CompactPadding.bounds": {
-    "source": "CompactPadding.lean",
-    "source_sha256": "8c3daf226e5fd160ff4243aa1da42fa9a248fdc2625ac4987dcd5b6e377f5b88",
-    "line": 20,
-    "Solution": 4626,
-    "Challenge": 496
-  },
-  "Coupon.CompactPadding.radius_segment": {
-    "source": "CompactPadding.lean",
-    "source_sha256": "8c3daf226e5fd160ff4243aa1da42fa9a248fdc2625ac4987dcd5b6e377f5b88",
-    "line": 36,
-    "Solution": 4641,
-    "Challenge": 501
-  },
-  "Coupon.CompactPadding.estimate": {
-    "source": "CompactPadding.lean",
-    "source_sha256": "8c3daf226e5fd160ff4243aa1da42fa9a248fdc2625ac4987dcd5b6e377f5b88",
-    "line": 47,
-    "Solution": 4650,
-    "Challenge": 505
-  },
-  "Coupon.EventualPadding.real_series": {
-    "source": "EventualPadding.lean",
-    "source_sha256": "ce1599ff197e1ce7538b24089c6f365f580d8dfd160c38d0b81520c1e91cca1a",
-    "line": 18,
-    "Solution": 4709,
-    "Challenge": 529
-  },
-  "Coupon.EventualPadding.coefficient": {
-    "source": "EventualPadding.lean",
-    "source_sha256": "ce1599ff197e1ce7538b24089c6f365f580d8dfd160c38d0b81520c1e91cca1a",
-    "line": 21,
-    "Solution": 4711,
-    "Challenge": 531
-  },
-  "Coupon.EventualPadding.parameters": {
-    "source": "EventualPadding.lean",
-    "source_sha256": "ce1599ff197e1ce7538b24089c6f365f580d8dfd160c38d0b81520c1e91cca1a",
-    "line": 31,
-    "Solution": 4719,
-    "Challenge": 536
-  },
-  "Coupon.EventualPadding.base": {
-    "source": "EventualPadding.lean",
-    "source_sha256": "ce1599ff197e1ce7538b24089c6f365f580d8dfd160c38d0b81520c1e91cca1a",
-    "line": 36,
-    "Solution": 4723,
-    "Challenge": 538
-  },
-  "Coupon.EventualPadding.shifted": {
-    "source": "EventualPadding.lean",
-    "source_sha256": "ce1599ff197e1ce7538b24089c6f365f580d8dfd160c38d0b81520c1e91cca1a",
-    "line": 44,
-    "Solution": 4730,
-    "Challenge": 541
-  },
-  "Coupon.EventualPadding.finite": {
-    "source": "EventualPadding.lean",
-    "source_sha256": "ce1599ff197e1ce7538b24089c6f365f580d8dfd160c38d0b81520c1e91cca1a",
-    "line": 62,
-    "Solution": 4746,
-    "Challenge": 551
-  },
-  "Coupon.EventualPadding.uniform_padding": {
-    "source": "EventualPadding.lean",
-    "source_sha256": "ce1599ff197e1ce7538b24089c6f365f580d8dfd160c38d0b81520c1e91cca1a",
-    "line": 93,
-    "Solution": 4773,
-    "Challenge": 565
-  },
-  "Coupon.OuterUniform.outside": {
-    "source": "OuterUniform.lean",
-    "source_sha256": "126922333ee05df77cd9b73bdca8f1e5114475fa2293d167d0a19ff54d2cf9db",
-    "line": 12,
-    "Solution": 4823,
-    "Challenge": 585
+  "Coupon.ProbabilityBridge.gap": {
+    "source": "ProbabilityBridge.lean",
+    "source_sha256": "de180bb11eaa9d7ceb087466a7e097ec3f64685298e9bc478cd889c4bb8ba9ce",
+    "line": 54,
+    "Solution": 3233,
+    "Challenge": 347
   }
 }
