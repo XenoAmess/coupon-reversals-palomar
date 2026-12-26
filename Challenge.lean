@@ -1,17 +1,187 @@
 module
-public import Mathlib.Analysis.Calculus.LocalExtr.Rolle
-public import Mathlib.Analysis.Complex.AbsMax
-public import Mathlib.Analysis.Complex.RemovableSingularity
 public import Mathlib.Analysis.SpecialFunctions.Exponential
-public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
-public import Mathlib.Data.Set.Card
 public import Mathlib.Tactic.FieldSimp
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.Positivity
 public import Mathlib.Tactic.Ring
-public import Mathlib.Topology.MetricSpace.Thickening
 @[expose] public section
+namespace Coupon
+def Sign (s : Bool) (x : Int) : Prop := if s then 0 < x else x < 0
+def Alt (f : Nat → Int) : Nat → Bool → Nat → Prop
+  | 0, _, _ => True
+  | r+1, s, lo => ∃ i, lo ≤ i ∧ Sign s (f i) ∧ Alt f r (!s) (i+1)
+def Local (f g : Nat → Int) :=
+  ∀ i s, Sign s (g i) → ∃ j, j ≤ i ∧ i ≤ j+1 ∧ Sign s (f j)
+def step (b : Nat → Int) (i : Nat) : Int :=
+  (i : Int) * b i + ((i+1 : Nat) : Int) * b (i+1)
+def row (b : Nat → Int) : Nat → Nat → Int
+  | 0 => b
+  | d+1 => step (row b d)
+def output (b : Nat → Int) (i : Nat) : Int := row b i 0
+def frontier (b : Nat → Int) (d i : Nat) : Int :=
+  if i < d then output b i else row b d (i-d)
+def dot (a b : Nat → Int) : Nat → Int
+  | 0 => 0
+  | n+1 => dot a b n + a n * b n
+def advance (a : Nat → Int) (j : Nat) : Int :=
+  (j : Int) * (a j + a (j-1))
+def onto : Nat → Nat → Int
+  | 0 => fun k => if k = 0 then 1 else 0
+  | d+1 => advance (onto d)
+end Coupon
+namespace Coupon.Example
+def G : List Nat := [4,4,10,10,12,12,12,12,20,32,36]
+def H : List Nat := [6,6,6,6,8,16,16,18,18,24,40]
+def plus : List Nat → List Nat → List Nat
+  | [], ys => ys
+  | xs, [] => xs
+  | x::xs, y::ys => (x+y) :: plus xs ys
+def times (p : List Nat) : List Nat → List Nat
+  | [] => []
+  | x::xs => plus (p.map (· * x)) (0 :: times p xs)
+def ring : Nat → List Nat
+  | 0 => [2]
+  | 1 => [1]
+  | n+2 => plus (ring (n+1)) (0 :: ring n)
+def matching : List Nat → List Nat
+  | [] => [1]
+  | n::ns => times (ring n) (matching ns)
+def sign (a b : Nat) : Int := if a < b then -1 else if b < a then 1 else 0
+def update (i : Nat) : List Nat → List Nat
+  | [] => []
+  | [_] => []
+  | a::b::xs => (i*a+(i+1)*b) :: update (i+1) (b::xs)
+def draws : Nat → List Nat → List Nat
+  | 0, _ => []
+  | _+1, [] => []
+  | d+1, a::xs => a :: draws d (update 0 (a::xs))
+def counts (g : List Nat) :=
+  draws 98 ((List.replicate 82 0 ++ (matching g).reverse).take 98)
+end Coupon.Example
+namespace Coupon.Example
+open Coupon
+def base (g : List Nat) := List.replicate 82 0 ++ (matching g).reverse
+def atIndex (xs : List Nat) (i : Nat) : Int :=
+  (xs[i]?.getD 0 : Nat)
+def coeffDiff (i : Nat) := atIndex (base G) i - atIndex (base H) i
+def pattern (i : Nat) (x : Int) :=
+  (x < 0 → (i = 83 ∨ (86 ≤ i ∧ i ≤ 92))) ∧
+  (0 < x → (84 ≤ i ∧ i ≤ 85) ∨ (93 ≤ i ∧ i ≤ 160))
+instance (i : Nat) (x : Int) : Decidable (pattern i x) := by unfold pattern; infer_instance
+end Coupon.Example
+namespace Coupon.CycleCount
+def words : Nat → List (List Bool)
+  | 0 => [[]]
+  | n+1 => (words n).map (false :: ·) ++ (words n).map (true :: ·)
+def valid (l r : Bool) : List Bool → Bool
+  | [] => !(l && r)
+  | b :: w => !(l && b) && valid b r w
+def cyclic : List Bool → Bool
+  | [] => true
+  | b :: w => valid b b w
+def count (l r : Bool) (n k : Nat) : Nat :=
+  (words n).countP fun w => valid l r w && (w.count true == k)
+def coeff (n k : Nat) : Nat :=
+  (words n).countP fun w => cyclic w && (w.count true == k)
+def matchings (n k : Nat) : List (List Bool) :=
+  (words n).filter fun w => cyclic w && (w.count true == k)
+def path (n k : Nat) := count false false n k
+def binom : Nat → Nat → Nat
+  | _, 0 => 1
+  | 0, _+1 => 0
+  | n+1, k+1 => binom n (k+1) + binom n k
+def entry (p : List Nat) (i : Nat) := p[i]?.getD 0
+end Coupon.CycleCount
+namespace Coupon.Words
+def words (A : List Nat) : Nat → List (List Nat)
+  | 0 => [[]]
+  | d+1 => A.flatMap (fun x => (words A d).map (x :: ·))
+def seen (w : List Nat) : Nat → Prop := fun x => x ∈ w
+def total {α : Type} (L : List α) (f : α → Int) : Int := (L.map f).sum
+noncomputable def flag (P : Prop) : Int := by
+  classical
+  exact if P then 1 else 0
+noncomputable def count {α : Type} (L : List α) (p : α → Prop) : Nat := by
+  classical
+  exact (L.filter (fun x => decide (p x))).length
+def subsets : List Nat → List (List Nat)
+  | [] => [[]]
+  | x :: A => subsets A ++ (subsets A).map (x :: ·)
+def picked (A w : List Nat) := A.filter (fun x => decide (x ∈ w))
+noncomputable def successes (A : List Nat) (ok : (Nat → Prop) → Prop) (d : Nat) : Nat :=
+  count (words A d) (fun w => ok (seen w))
+noncomputable def feasible (A : List Nat) (ok : (Nat → Prop) → Prop) (k : Nat) : Nat :=
+  count (subsets A) (fun S => S.length = k ∧ ok (seen S))
+def complement (A S : List Nat) := A.filter (fun x => decide (x ∉ S))
+def covered {V : Type} (a b : V → Nat) (P : Nat → Prop) : Prop :=
+  ∀ v, P (a v) ∨ P (b v)
+def matching {V : Type} (a b : V → Nat) (M : List Nat) : Prop :=
+  ∀ v, ¬(a v ∈ M ∧ b v ∈ M)
+noncomputable def matchings {V : Type} (A : List Nat) (a b : V → Nat) (j : Nat) : Nat :=
+  count (subsets A) (fun M => M.length = j ∧ matching a b M)
+end Coupon.Words
+namespace Coupon.Words
+def mask (A S : List Nat) : List Bool := A.map fun x => decide (x ∈ S)
+end Coupon.Words
+namespace Coupon.Unions
+open CycleCount
+def ok : List Nat → List Bool → Prop
+  | [], w => w = []
+  | n :: g, w => n ≤ w.length ∧ cyclic (w.take n) = true ∧ ok g (w.drop n)
+def block (P Q : List (List Bool)) :=
+  P.flatMap (fun u => Q.map (u ++ ·))
+def split (n : Nat) (R : Nat → List (List Bool)) (j : Nat) : Nat → List (List Bool)
+  | 0 => block (matchings n 0) (R j)
+  | k+1 => block (matchings n (k+1)) (R j) ++ split n R (j+1) k
+def masks : List Nat → Nat → List (List Bool)
+  | [], 0 => [[]]
+  | [], _+1 => []
+  | n::g, k => split n (masks g) 0 k
+def admissible (g : List Nat) : Prop := ∀ n ∈ g, n % 2 = 0 ∧ 4 ≤ n
+def supports (g : List Nat) : List Nat :=
+  List.replicate (g.sum/2) 0 ++ (Example.matching g).reverse
+def following : List Nat → Nat → Nat
+  | [], i => i
+  | n::g, i => if i < n then (i+1) % n else n + following g (i-n)
+def left (g : List Nat) (v : Fin g.sum) : Nat := v.val
+def right (g : List Nat) (v : Fin g.sum) : Nat := following g v.val
+noncomputable def successes (g : List Nat) (d : Nat) : Nat :=
+  Words.successes (List.range g.sum) (Words.covered (left g) (right g)) d
+def incident (g : List Nat) (x : Nat) (v : Fin g.sum) : Prop :=
+  left g v = x ∨ right g v = x
+end Coupon.Unions
+namespace Coupon.DrawExample
+open Example Unions
+def alphabet := List.range 164
+noncomputable def diff (d : Nat) : Int := (successes G d : Int) - successes H d
+def lower (b : Nat → Int) (m : Int) (i : Nat) : Int :=
+  m * b i - (if i = 83 then 1 else 0)
+end Coupon.DrawExample
+namespace Coupon.GraphVariation
+open Unions
+noncomputable def m (g : List Nat) (j : Nat) : Nat :=
+  Words.matchings (List.range g.sum) (left g) (right g) j
+noncomputable def matchDiff (g h : List Nat) (j : Nat) : Int := (m g j : Int) - m h j
+noncomputable def drawDiff (g h : List Nat) (d : Nat) : Int :=
+  (successes g d : Int) - successes h d
+def factorial : Nat → Nat
+  | 0 => 1
+  | i+1 => (i+1) * factorial i
+def stirling : Nat → Nat → Nat
+  | 0, i => if i = 0 then 1 else 0
+  | _+1, 0 => 0
+  | d+1, i+1 => (i+1) * stirling d (i+1) + stirling d i
+def reversedDiff (g h : List Nat) (i : Nat) : Int :=
+  ((supports g)[i]?.getD 0 : Int) - (supports h)[i]?.getD 0
+def denominator (g : List Nat) (d : Nat) : Nat := (Words.words (List.range g.sum) d).length
+noncomputable def cross (g h : List Nat) (d : Nat) : Int :=
+  ((successes g d * denominator h d : Nat) : Int) -
+  ((successes h d * denominator g d : Nat) : Int)
+def atLeast (f : Nat → Int) (r : Nat) : Prop := r = 0 ∨ ∃ s, Alt f (r+1) s 0
+def changeCount (f : Nat → Int) (r : Nat) : Prop :=
+  atLeast f r ∧ ∀ q, atLeast f q → q ≤ r
+end Coupon.GraphVariation
 namespace Coupon.LogSwitch
 open Real Finset
 noncomputable section
@@ -203,246 +373,6 @@ theorem lemma5_lists (z : σ → List ℤ) (K h : ℕ) (hmin : 2 ≤ h) (hk : h 
            4*x^(2*K) * ∑ i ∈ range (columns z), |(coeff z s i : ℝ) - coeff z l i| := by sorry
 end
 end Coupon.LogSwitch
-namespace Coupon.RootOrder
-open Real Filter Topology
-theorem region {r : ℕ} (x : Fin r → ℝ) (a b k : ℝ)
-    (ha : 1 ≤ |a|) (hk : 4 ≤ k) (hb : (k + 2*r)*|b| ≤ 1)
-    (roots : |b| * (∏ i, exp (-x i)) = |a|) :
-    ∑ i, x i ≤ -log (4 + 2*(r:ℝ)) := by sorry
-theorem first_bound {r : ℕ} (hr : 0 < r) (x : Fin r → ℝ) (sorted : Monotone x)
-    (hx : ∑ i, x i ≤ -log (4 + 2*(r:ℝ))) :
-    x ⟨0,hr⟩ ≤ -log (4+2*(r:ℝ)) / (r:ℝ) := by sorry
-theorem diagonal {r : ℕ} (hr : 0 < r) :
-    (∑ _i : Fin r, -log (4+2*(r:ℝ)) / (r:ℝ)) = -log (4+2*(r:ℝ)) := by sorry
-def inside {r : ℕ} (x : Fin r → ℝ) (δ : ℝ) (i : Fin r) :=
-  x i - δ * ((r:ℝ) - i.val)
-theorem inside_order {r : ℕ} (x : Fin r → ℝ) (sorted : Monotone x)
-    (δ : ℝ) (hδ : 0 < δ) : StrictMono (inside x δ) := by sorry
-theorem inside_budget {r : ℕ} (hr : 0 < r) (x : Fin r → ℝ)
-    (hx : ∑ i, x i ≤ -log (4 + 2*(r:ℝ))) (δ : ℝ) (hδ : 0 < δ) :
-    ∑ i, inside x δ i < -log (4+2*(r:ℝ)) := by sorry
-theorem inside_limit {r : ℕ} (x : Fin r → ℝ) (i : Fin r) :
-    Tendsto (fun δ : ℝ => inside x δ i) (𝓝[>] 0) (𝓝 (x i)) := by sorry
-theorem leading_budget {r : ℕ} (x : Fin r → ℝ)
-    (hx : ∑ i, x i < -log (4 + 2*(r:ℝ))) :
-    (4+2*(r:ℝ)) * (∏ i, exp (x i)) < 1 := by sorry
-theorem root_iff {r : ℕ} (x : Fin r → ℝ) (w : ℝ) :
-    (∏ i, (1 - exp (x i) * w)) = 0 ↔ ∃ i, w = exp (-x i) := by sorry
-theorem diagonal_inside {r : ℕ} (hr : 0 < r) :
-    let x : Fin r → ℝ := fun _ => -log (4+2*(r:ℝ)) / (r:ℝ)
-    (∀ δ > 0, StrictMono (inside x δ) ∧ (4+2*(r:ℝ)) * (∏ i, exp (inside x δ i)) < 1)
-    ∧ (∀ i, Tendsto (fun δ : ℝ => inside x δ i) (𝓝[>] 0) (𝓝 (x i))) := by sorry
-theorem after_normalization {r : ℕ} {a b : ℝ} (u v k m : ℕ → ℝ)
-    (lower : ∀ n, 1 ≤ |u n|) (upper : ∀ n, (k n + 2*r)*|v n| ≤ 1)
-    (short : ∀ n, 4 ≤ k n) (pos : ∀ n, 0 < m n)
-    (lim₀ : Tendsto (fun n => u n / m n) atTop (𝓝 a))
-    (lim₁ : Tendsto (fun n => v n / m n) atTop (𝓝 b)) :
-    (4+2*(r:ℝ))*|b| ≤ |a| := by sorry
-theorem normalized_region {r : ℕ} (x : Fin r → ℝ) (a b : ℝ) (hb : b ≠ 0)
-    (bound : (4+2*(r:ℝ))*|b| ≤ |a|)
-    (roots : |b| * (∏ i, exp (-x i)) = |a|) :
-    ∑ i, x i ≤ -log (4 + 2*(r:ℝ)) := by sorry
-end Coupon.RootOrder
-namespace Coupon.RolleZeros
-open Filter Set
-open scoped Topology
-abbrev Domains := ℕ → Set ℝ
-abbrev Field := ℕ → ℝ → ℝ
-abbrev Frame := ℕ → Field
-def along (I : Domains) : Filter (ℕ × ℝ) :=
-  (atTop : Filter ℕ).bind fun n => (𝓟 (I n)).map (Prod.mk n)
-theorem along_iff (I : Domains) (p : ℕ × ℝ → Prop) :
-    (∀ᶠ t in along I, p t) ↔ ∀ᶠ n in atTop, ∀ x ∈ I n, p (n,x) := by sorry
-def Limit (I : Domains) (c : ℝ) (h : Field) :=
-  Tendsto (fun t : ℕ × ℝ => h t.1 t.2) (along I) (𝓝 c)
-def Euler (I : Domains) (h k : Field) :=
-  ∀ᶠ t in along I, HasDerivAt (h t.1) (k t.1 t.2 / t.2) t.2
-def Jet (I : Domains) : ℕ → ℝ → Field → Prop
-  | 0, c, h => Limit I c h
-  | m+1, c, h => Limit I c h ∧ ∃ k, Euler I h k ∧ Jet I m 0 k
-variable {I : Domains} {m : ℕ} {c d : ℝ} {h g : Field}
-theorem jet_limit (u : Jet I m c h) : Limit I c h := by sorry
-theorem jet_trim (u : Jet I (m+1) c h) : Jet I m c h := by sorry
-theorem jet_const (I : Domains) (m : ℕ) (c : ℝ) :
-    Jet I m c (fun _ _ => c) := by sorry
-theorem jet_add (u : Jet I m c h) (v : Jet I m d g) :
-    Jet I m (c+d) (fun n x => h n x + g n x) := by sorry
-theorem jet_mul (u : Jet I m c h) (v : Jet I m d g) :
-    Jet I m (c*d) (fun n x => h n x * g n x) := by sorry
-theorem jet_div (u : Jet I m c h) (v : Jet I m d g) (hd : d ≠ 0) :
-    Jet I m (c/d) (fun n x => h n x / g n x) := by sorry
-def Good (I : Domains) (r : ℕ) (H : Frame) :=
-  ∀ j ≤ r, Jet I r 1 (H j)
-noncomputable def mix (r : ℕ) (H : Frame) (c : ℕ → ℝ) (n : ℕ) (x : ℝ) :=
-  ∑ j ∈ Finset.range (r+1), c j * x^j * H j n x
-noncomputable def next (a : ℕ → ℝ) (j : ℕ) := ((j+1 : ℕ) : ℝ) * a (j+1)
-noncomputable def normalized (r : ℕ) (H : Frame) (c : ℕ → ℝ) (n : ℕ) (x : ℝ) :=
-  (∑ j ∈ Finset.range (r+1), c (j+1) * x^(j+1) * (H (j+1) n x / H 0 n x)) + c 0
-theorem normalized_zero {r n : ℕ} {H : Frame} {a : ℕ → ℝ} {x : ℝ}
-    (hne : H 0 n x ≠ 0) (hz : mix (r+1) H a n x = 0) :
-    normalized r H a n x = 0 := by sorry
-theorem term_derivative {x : ℝ} (hx : 0 < x) (j : ℕ) (c k : ℝ) (f : ℝ → ℝ)
-    (hf : HasDerivAt f (k/x) x) :
-    HasDerivAt (fun y => c * y^(j+1) * f y)
-      (((j+1 : ℕ) : ℝ) * c * x^j * (f x + k / ((j+1 : ℕ) : ℝ))) x := by sorry
-theorem descent {r : ℕ} {H : Frame} (hp : ∀ n, ∀ x ∈ I n, 0 < x)
-    (u : Good I (r+1) H) :
-    ∃ G : Frame, Good I r G ∧
-      ∀ᶠ n in atTop, ∀ x ∈ I n, H 0 n x ≠ 0 ∧ ∀ a : ℕ → ℝ,
-        HasDerivAt (normalized r H a n) (mix r G (next a) n x) x := by sorry
-def Roots (J : Set ℝ) (f : ℝ → ℝ) (p : ℕ) (x : ℕ → ℝ) : Prop :=
-  (∀ i < p, x i ∈ J ∧ f (x i) = 0) ∧ ∀ i, i+1 < p → x i < x (i+1)
-def Between (p : ℕ) (x y : ℕ → ℝ) := ∀ i < p, y i ∈ Ioo (x i) (x (i+1))
-theorem rolle_step {p : ℕ} {J : Set ℝ} {f F g : ℝ → ℝ} {x : ℕ → ℝ}
-    (hc : J.OrdConnected) (hx : Roots J f (p+1) x)
-    (hz : ∀ t ∈ J, f t = 0 → F t = 0)
-    (hd : ∀ t ∈ J, HasDerivAt F (g t) t) :
-    ∃ y, Roots J g p y ∧ Between p x y := by sorry
-theorem mix_step {r p n : ℕ} {H G : Frame} {x : ℕ → ℝ} {a : ℕ → ℝ}
-    (hc : (I n).OrdConnected) (hx : Roots (I n) (mix (r+1) H a n) (p+1) x)
-    (hd : ∀ t ∈ I n, H 0 n t ≠ 0 ∧ ∀ b : ℕ → ℝ,
-      HasDerivAt (normalized r H b n) (mix r G (next b) n t) t) :
-    ∃ y, Roots (I n) (mix r G (next a) n) p y ∧ Between p x y := by sorry
-theorem zero_bound {r : ℕ} {H : Frame} (hc : ∀ n, (I n).OrdConnected)
-    (hp : ∀ n, ∀ x ∈ I n, 0 < x) (u : Good I r H) :
-    ∀ᶠ n in atTop, ∀ a x, Roots (I n) (mix r H a n) (r+2) x → ∀ i ≤ r, a i = 0 := by sorry
-def Cluster (I : Domains) (F : Field) (p : ℕ) (z : ℝ) :=
-  ∃ x : ℕ → ℕ → ℝ, (∀ᶠ n in atTop, Roots (I n) (F n) p (x n)) ∧
-    ∀ i < p, Tendsto (fun n => x n i) atTop (𝓝 z)
-noncomputable def poly (r : ℕ) (c : ℕ → ℝ) (x : ℝ) :=
-  ∑ j ∈ Finset.range (r+1), c j * x^j
-theorem poly_deriv (r : ℕ) (a : ℕ → ℝ) :
-    deriv (poly (r+1) a) = poly r (next a) := by sorry
-theorem sample_limit {z : ℝ} {F : Field} (h : Limit I z F) {x : ℕ → ℝ}
-    (hx : ∀ᶠ n in atTop, x n ∈ I n) : Tendsto (fun n => F n (x n)) atTop (𝓝 z) := by sorry
-theorem cluster_root {r p : ℕ} {H : Frame} {a : ℕ → ℕ → ℝ} {b : ℕ → ℝ} {z : ℝ}
-    (u : Good I r H) (ha : ∀ i ≤ r, Tendsto (fun n => a n i) atTop (𝓝 (b i)))
-    (cl : Cluster I (fun n => mix r H (a n) n) (p+1) z) : poly r b z = 0 := by sorry
-theorem cluster_step {r p : ℕ} {H : Frame} {a : ℕ → ℕ → ℝ} {z : ℝ}
-    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ x ∈ I n, 0 < x)
-    (u : Good I (r+1) H) (cl : Cluster I (fun n => mix (r+1) H (a n) n) (p+1) z) :
-    ∃ G, Good I r G ∧ Cluster I (fun n => mix r G (next (a n)) n) p z := by sorry
-theorem iterated_zero (j : ℕ) :
-    (deriv^[j]) (fun _ : ℝ => (0 : ℝ)) = (fun _ : ℝ => (0 : ℝ)) := by sorry
-theorem cluster_multiplicity {r p : ℕ} {H : Frame} {a : ℕ → ℕ → ℝ} {b : ℕ → ℝ} {z : ℝ}
-    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ x ∈ I n, 0 < x)
-    (u : Good I r H) (ha : ∀ i ≤ r, Tendsto (fun n => a n i) atTop (𝓝 (b i)))
-    (cl : Cluster I (fun n => mix r H (a n) n) p z) :
-    ∀ j < p, ((deriv^[j]) (poly r b)) z = 0 := by sorry
-noncomputable def eulerD (f : Field) : Field := fun n x => x * deriv (f n) x
-def Small (I : Domains) (r : ℕ) (f : Field) :=
-  (∀ j ≤ r, Limit I 0 ((eulerD^[j]) f)) ∧
-  (∀ j < r, ∀ᶠ t in along I, DifferentiableAt ℝ (((eulerD^[j]) f) t.1) t.2)
-theorem jet_of_small (hp : ∀ n, ∀ x ∈ I n, 0 < x) (u : Small I m h) :
-    Jet I m 0 h := by sorry
-theorem good_errors {r : ℕ} {ε : Frame} (hp : ∀ n, ∀ x ∈ I n, 0 < x)
-    (small : ∀ i ≤ r, Small I r (ε i)) :
-    Good I r (fun i n x => 1 + ε i n x) := by sorry
-theorem perturbed_monomials {r : ℕ} {ε : Frame}
-    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ x ∈ I n, 0 < x)
-    (small : ∀ i ≤ r, Small I r (ε i)) :
-    (∀ᶠ n in atTop, ∀ (a x : ℕ → ℝ), Roots (I n)
-      (fun y => ∑ i ∈ Finset.range (r+1), a i * y^i * (1 + ε i n y)) (r+2) x →
-        ∀ i ≤ r, a i = 0) ∧
-    (∀ (p : ℕ) (z : ℝ) (a : ℕ → ℕ → ℝ) (b : ℕ → ℝ),
-      (∀ i ≤ r, Tendsto (fun n => a n i) atTop (𝓝 (b i))) →
-      Cluster I (fun n y => ∑ i ∈ Finset.range (r+1), a n i * y^i * (1 + ε i n y)) p z →
-      ∀ j < p, ((deriv^[j]) (poly r b)) z = 0) := by sorry
-end Coupon.RolleZeros
-namespace Coupon.RootParam
-open Real Set Filter Coupon.LogSwitch
-open scoped Topology ContDiff
-noncomputable def param (t : ℝ) : ℝ := X (exp t - 1)
-noncomputable def back (x : ℝ) : ℝ := (1 - √x)^2 / √x
-theorem sqrt_bounds {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : 0 < √x ∧ √x < 1 := by sorry
-theorem back_pos {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : 0 < back x := by sorry
-theorem back_strict : StrictAntiOn back (Ioo (0 : ℝ) 1) := by sorry
-theorem X_mem {y : ℝ} (hy : 0 < y) : X y ∈ Ioo (0 : ℝ) 1 := by sorry
-theorem back_X {y : ℝ} (hy : 0 < y) : back (X y) = y := by sorry
-theorem X_back {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : X (back x) = x := by sorry
-theorem X_strict : StrictAntiOn X (Ioi (0 : ℝ)) := by sorry
-theorem X_image : X '' Ioi (0 : ℝ) = Ioo 0 1 := by sorry
-theorem exp_sub_pos {t : ℝ} (ht : 0 < t) : 0 < exp t - 1 := by sorry
-theorem param_mem {t : ℝ} (ht : 0 < t) : param t ∈ Ioo (0 : ℝ) 1 := by sorry
-theorem param_strict : StrictAntiOn param (Ioi (0 : ℝ)) := by sorry
-theorem param_preimage {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) :
-    0 < log (back x + 1) ∧ param (log (back x + 1)) = x := by sorry
-theorem param_image : param '' Ioi (0 : ℝ) = Ioo 0 1 := by sorry
-theorem sqrt_smooth {z : ℝ} (hz : 0 < z) : ContDiffAt ℝ ∞ Real.sqrt z := by sorry
-theorem X_smooth {y : ℝ} (hy : 0 < y) : ContDiffAt ℝ ∞ X y := by sorry
-theorem back_smooth {x : ℝ} (hx : 0 < x) : ContDiffAt ℝ ∞ back x := by sorry
-theorem param_smooth {t : ℝ} (ht : 0 < t) : ContDiffAt ℝ ∞ param t := by sorry
-theorem param_smoothOn : ContDiffOn ℝ ∞ param (Ioi (0 : ℝ)) := by sorry
-theorem param_continuous : ContinuousOn param (Ioi (0 : ℝ)) := by sorry
-theorem X_continuous : ContinuousOn X (Ioi (0 : ℝ)) := by sorry
-theorem inverse_derivative {y : ℝ} (hy : 0 < y) :
-    deriv back (X y) * deriv X y = 1 := by sorry
-theorem X_deriv_neg {y : ℝ} (hy : 0 < y) : deriv X y < 0 := by sorry
-theorem param_deriv {t : ℝ} (ht : 0 < t) :
-    HasDerivAt param (deriv X (exp t - 1) * exp t) t := by sorry
-theorem param_deriv_neg {t : ℝ} (ht : 0 < t) : deriv param t < 0 := by sorry
-theorem param_deriv_ne {t : ℝ} (ht : 0 < t) : deriv param t ≠ 0 := by sorry
-theorem param_at_zero : Tendsto param (𝓝[>] (0 : ℝ)) (𝓝 1) := by sorry
-theorem param_at_top : Tendsto param atTop (𝓝 0) := by sorry
-end Coupon.RootParam
-namespace Coupon.DiskZeros
-open Metric Set
-variable {s M : ℝ} {c : ℂ} {f : ℂ → ℂ}
-theorem max_closed {K : Set ℂ} (hc : IsClosed K) (hb : Bornology.IsBounded K)
-    (hd : DifferentiableOn ℂ f K) (h : ∀ z ∈ frontier K, ‖f z‖ ≤ M) :
-    ∀ z ∈ K, ‖f z‖ ≤ M := by sorry
-theorem remove_one (hs : 0 < s) {a : ℂ} (ha : dist a c ≤ s) (hz : f a = 0)
-    (hd : DifferentiableOn ℂ f (closedBall c (5*s)))
-    (hb : ∀ z ∈ closedBall c (5*s), ‖f z‖ ≤ M) :
-    DifferentiableOn ℂ (dslope f a) (closedBall c (5*s)) ∧
-    ∀ z ∈ closedBall c (5*s), ‖dslope f a z‖ ≤ M / (4*s) := by sorry
-theorem disk_decay (hs : 0 < s) (Z : Finset ℂ)
-    (hd : DifferentiableOn ℂ f (closedBall c (5*s)))
-    (hb : ∀ z ∈ closedBall c (5*s), ‖f z‖ ≤ M)
-    (hz : ∀ z ∈ Z, dist z c ≤ s ∧ f z = 0) :
-    ∀ z ∈ closedBall c s, ‖f z‖ ≤ M / 2^Z.card := by sorry
-theorem double_disk (hs : 0 < s) (hm : 0 ≤ M) (q : ℕ)
-    (hd : DifferentiableOn ℂ f (closedBall c (5*s)))
-    (hb : ∀ z ∈ closedBall c (5*s), ‖f z‖ ≤ M)
-    (hi : ∀ z ∈ closedBall c s, ‖f z‖ ≤ M / 2^(2*q)) :
-    ∀ z ∈ closedBall c (2*s), ‖f z‖ ≤ M / 2^q := by sorry
-theorem dist_real (x y : ℝ) : dist (x : ℂ) (y : ℂ) = |x-y| := by sorry
-theorem step_center {a b x y : ℝ} {k : ℕ} (hs : 0 < s)
-    (hx : x ∈ Icc a b) (hy : y ∈ Icc a b) (h : |x-y| ≤ (↑(k+1 : ℕ) : ℝ)*s) :
-    ∃ t ∈ Icc a b, |t-x| ≤ s ∧ |t-y| ≤ (k : ℝ)*s := by sorry
-theorem chain {a b x y : ℝ} (k q : ℕ) (hs : 0 < s) (hm : 0 ≤ M)
-    (hd : ∀ t ∈ Icc a b, DifferentiableOn ℂ f (closedBall (t : ℂ) (5*s)))
-    (hb : ∀ t ∈ Icc a b, ∀ z ∈ closedBall (t : ℂ) (5*s), ‖f z‖ ≤ M)
-    (hx : x ∈ Icc a b) (hy : y ∈ Icc a b) (h : |x-y| ≤ (k : ℝ)*s)
-    (hi : ∀ z ∈ closedBall (x : ℂ) s, ‖f z‖ ≤ M / 2^(2^k*q)) :
-    ‖f (y : ℂ)‖ ≤ M / 2^q := by sorry
-theorem disk_count {a b x y C N : ℝ} (k : ℕ) (hs : 0 < s) (hn : 2 ≤ N)
-    (hd : ∀ t ∈ Icc a b, DifferentiableOn ℂ f (closedBall (t : ℂ) (5*s)))
-    (hb : ∀ t ∈ Icc a b, ∀ z ∈ closedBall (t : ℂ) (5*s), ‖f z‖ ≤ N^C)
-    (hx : x ∈ Icc a b) (hy : y ∈ Icc a b) (h : |x-y| ≤ (k : ℝ)*s)
-    (hl : N^(-C) ≤ ‖f (y : ℂ)‖) (Z : Finset ℂ)
-    (hz : ∀ z ∈ Z, dist z (x : ℂ) ≤ s ∧ f z = 0) :
-    (Z.card : ℝ) ≤ (2:ℝ)^k * (2*C + 1) / Real.log 2 * Real.log N := by sorry
-theorem cover_count {a b B : ℝ} (k : ℕ) (hs : 0 < s) (hB : 0 ≤ B)
-    (hlen : b-a ≤ (k:ℝ)*s) (Z : Finset ℝ) (hz : ∀ z ∈ Z, z ∈ Icc a b)
-    (localBound : ∀ x ∈ Icc a b, ∀ T : Finset ℝ, T ⊆ Z →
-      (∀ z ∈ T, |z-x| ≤ s) → (T.card : ℝ) ≤ B) :
-    (Z.card : ℝ) ≤ ((k:ℝ)+1) * B := by sorry
-theorem interval_count {a b y C N : ℝ} (k : ℕ) (hs : 0 < s) (hn : 2 ≤ N)
-    (hC : 0 ≤ C) (hlen : b-a ≤ (k:ℝ)*s)
-    (hd : ∀ t ∈ Icc a b, DifferentiableOn ℂ f (closedBall (t : ℂ) (5*s)))
-    (hb : ∀ t ∈ Icc a b, ∀ z ∈ closedBall (t : ℂ) (5*s), ‖f z‖ ≤ N^C)
-    (hy : y ∈ Icc a b) (hl : N^(-C) ≤ ‖f (y : ℂ)‖)
-    (Z : Finset ℝ) (hz : ∀ z ∈ Z, z ∈ Icc a b ∧ f (z : ℂ) = 0) :
-    (Z.card : ℝ) ≤ ((k:ℝ)+1) * ((2:ℝ)^k * (2*C+1) / Real.log 2) * Real.log N := by sorry
-theorem logarithmic_zero_bound (a b C : ℝ) (hC : 0 ≤ C) (U : Set ℂ)
-    (ho : IsOpen U) (hu : ∀ t ∈ Icc a b, (t : ℂ) ∈ U) :
-    ∃ B : ℝ, 0 < B ∧ ∀ N : ℝ, 2 ≤ N → ∀ f : ℂ → ℂ,
-      DifferentiableOn ℂ f U → (∀ z ∈ U, ‖f z‖ ≤ N^C) →
-      (∃ y ∈ Icc a b, N^(-C) ≤ ‖f (y : ℂ)‖) →
-      {x : ℝ | x ∈ Icc a b ∧ f (x : ℂ) = 0}.Finite ∧
-      ({x : ℝ | x ∈ Icc a b ∧ f (x : ℂ) = 0}.ncard : ℝ) ≤ B * Real.log N := by sorry
-end Coupon.DiskZeros
 namespace Coupon.WordSeries
 open Finset Real
 noncomputable section
@@ -523,3 +453,107 @@ theorem event_total (sets : List ℕ → List (List ℕ))
     event p A (sets A) = 1 := by sorry
 end
 end Coupon.WordSeries
+namespace Coupon.WordBridgeTest
+open WordSeries Unions Real
+noncomputable section
+theorem factorial_eq (k : ℕ) : GraphVariation.factorial k = k.factorial := by sorry
+theorem stirling_eq (d k : ℕ) :
+    GraphVariation.stirling d k = WordSeries.stirling d k := by sorry
+theorem count_law (g : List ℕ) (hg : admissible g) :
+    CountLaw g.sum (g.sum/2) (GraphVariation.m g) (successes g) := by sorry
+theorem graph_series (g : List ℕ) (hg : admissible g) (hn : 0 < g.sum) (t : ℝ) :
+    HasSum (fun d : ℕ => (g.sum:ℝ)^d *
+      ((successes g d:ℝ) / GraphVariation.denominator g d) * t^d / d.factorial)
+      (Q g.sum (g.sum/2) (GraphVariation.m g) (exp t - 1)) := by sorry
+def good (g : List ℕ) : List (List ℕ) := by
+  classical
+  let A := List.range g.sum
+  exact (Words.subsets A).filter (fun M =>
+    decide (Words.covered (left g) (right g) (Words.seen (Words.complement A M))))
+theorem good_mem (g M : List ℕ) : M ∈ good g ↔
+    M.Sublist (List.range g.sum) ∧ Words.matching (left g) (right g) M := by sorry
+theorem good_nodup (g : List ℕ) : (good g).Nodup := by sorry
+theorem hist_good (g : List ℕ) (j : ℕ) : hist (good g) j = GraphVariation.m g j := by sorry
+theorem full_event (g : List ℕ) (p : ℝ) :
+    event p (List.range g.sum) (Words.subsets (List.range g.sum)) = 1 := by sorry
+theorem graph_retention (g : List ℕ) (hg : admissible g) (t : ℝ) (ht : 0 ≤ t) :
+    let p := 1-exp (-t)
+    0 ≤ p ∧ p ≤ 1 ∧
+    event p (List.range g.sum) (good g) =
+      exp (-(g.sum:ℝ)*t) * Q g.sum (g.sum/2) (GraphVariation.m g) (exp t - 1) := by sorry
+def wt (g : List ℕ) (y : ℝ) (w : List Bool) : ℝ := by
+  classical
+  exact if ok g w then y^(w.count false) else 0
+theorem count_bits (w : List Bool) : w.count false + w.count true = w.length := by sorry
+open scoped Classical in
+theorem wt_mask (g : List ℕ) (y : ℝ) (M : List ℕ)
+    (hm : M ∈ Words.subsets (List.range g.sum)) :
+    wt g y (Words.mask (List.range g.sum) M) =
+      (if Words.covered (left g) (right g)
+        (Words.seen (Words.complement (List.range g.sum) M)) then y^(g.sum-M.length) else 0) := by sorry
+theorem Q_masks (g : List ℕ) (hg : admissible g) (y : ℝ) :
+    Q g.sum (g.sum/2) (GraphVariation.m g) y =
+      ((CycleCount.words g.sum).map (wt g y)).sum := by sorry
+theorem same_valid (a b : Bool) (w : List Bool) :
+    CycleCount.valid a b w = LogSwitch.valid a b w := by sorry
+theorem same_cyclic (w : List Bool) :
+    CycleCount.cyclic w = LogSwitch.cyclic w := by sorry
+theorem same_words (n : ℕ) :
+    CycleCount.words n = LogSwitch.words n := by sorry
+theorem wt_append (g : List ℕ) (y : ℝ) (u v : List Bool) :
+    wt (u.length::g) y (u++v) =
+      LogSwitch.cyclicWeight y u * wt g y v := by sorry
+theorem map_block (b : Bool) (P R : List (List Bool)) :
+    block (P.map (b :: ·)) R = (block P R).map (b :: ·) := by sorry
+theorem words_block (n m : ℕ) :
+    CycleCount.words (n+m) = block (CycleCount.words n) (CycleCount.words m) := by sorry
+theorem block_sum (g : List ℕ) (y : ℝ) (n : ℕ) (P R : List (List Bool))
+    (size : ∀ u ∈ P, u.length = n) :
+    ((block P R).map (wt (n::g) y)).sum =
+      (P.map (LogSwitch.cyclicWeight y)).sum * (R.map (wt g y)).sum := by sorry
+theorem masks_product (g : List ℕ) (hg : admissible g) (y : ℝ) :
+    ((CycleCount.words g.sum).map (wt g y)).sum = LogSwitch.coverProduct y g := by sorry
+theorem Q_product (g : List ℕ) (hg : admissible g) (y : ℝ) :
+    Q g.sum (g.sum/2) (GraphVariation.m g) y = LogSwitch.coverProduct y g := by sorry
+theorem union_product (g h : List ℕ) (hg : admissible g) (hh : admissible h) (y : ℝ) :
+    Q (g++h).sum ((g++h).sum/2) (GraphVariation.m (g++h)) y =
+      Q g.sum (g.sum/2) (GraphVariation.m g) y * Q h.sum (h.sum/2) (GraphVariation.m h) y := by sorry
+theorem graph_series_product (g : List ℕ) (hg : admissible g) (hn : 0 < g.sum) (t : ℝ) :
+    HasSum (fun d : ℕ => (g.sum:ℝ)^d *
+      ((successes g d:ℝ) / GraphVariation.denominator g d) * t^d / d.factorial)
+      (LogSwitch.coverProduct (exp t - 1) g) := by sorry
+theorem graph_retention_product (g : List ℕ) (hg : admissible g) (t : ℝ) (ht : 0 ≤ t) :
+    event (1-exp (-t)) (List.range g.sum) (good g) =
+      exp (-(g.sum:ℝ)*t) * LogSwitch.coverProduct (exp t - 1) g := by sorry
+end
+end Coupon.WordBridgeTest
+namespace Coupon.SmallProbability
+open Real LogSwitch Unions
+noncomputable section
+theorem log_step (x : ℝ) (hx : 0 < x) :
+    1 ≤ (x + 1/2) * (log (x+1) - log x) := by sorry
+theorem factorial_bound (n : ℕ) (hn : 0 < n) :
+    log (n.factorial : ℝ) ≤ 1 + ((n:ℝ)+1/2) * log n - n := by sorry
+theorem poisson_mass (n : ℕ) (hn : 0 < n) :
+    exp (-1) / √(n:ℝ) ≤ exp (-(n:ℝ)) * (n:ℝ)^n / n.factorial := by sorry
+theorem power_sum (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (j : ℕ) (hj : 1 ≤ j) :
+    a^j+b^j ≤ (a+b)^j := by sorry
+theorem pair_cap (g : List ℕ) (hg : admissible g) (a b : ℝ) :
+    0 ≤ F a b g ∧ F a b g ≤ (a^2+b^2)^(g.sum/2) := by sorry
+theorem signed_counts :
+    DrawExample.diff 83 = -4096 * (Nat.factorial 83 : ℤ) ∧
+    DrawExample.diff 84 = 58060800 * (Nat.factorial 83 : ℤ) := by sorry
+def prob (g : List ℕ) (d : ℕ) : ℝ := (successes g d:ℝ) / GraphVariation.denominator g d
+theorem cap (g : List ℕ) (hg : admissible g) (t : ℝ) (ht : 0 < t) :
+    exp (-(g.sum:ℝ)*t) * coverProduct (exp t-1) g ≤ (1-exp (-2*t))^(g.sum/2) := by sorry
+theorem single (g : List ℕ) (hg : admissible g) (hn : 0 < g.sum)
+    (d : ℕ) (t : ℝ) (ht : 0 < t) (hh : (g.sum:ℝ)*t=d) :
+    exp (-(d:ℝ)) * (d:ℝ)^d / d.factorial * prob g d ≤ (1-exp (-2*t))^(g.sum/2) := by sorry
+theorem compact_cap (g : List ℕ) (hg : admissible g) (hn : 0 < g.sum)
+    (d : ℕ) (hd : 0 < d) (b : ℝ) (hdn : (d:ℝ) ≤ b * g.sum) :
+    exp (-1) / √(d:ℝ) * prob g d ≤ exp (-(exp (-2*b)/2) * g.sum) := by sorry
+theorem exponential (b : ℝ) (hb : 0 < b) :
+    ∃ C c : ℝ, 0 < C ∧ 0 < c ∧ ∀ g : List ℕ, admissible g → 0 < g.sum →
+      ∀ d : ℕ, 0 < d → (d:ℝ) ≤ b * g.sum → prob g d ≤ C * exp (-c * g.sum) := by sorry
+end
+end Coupon.SmallProbability

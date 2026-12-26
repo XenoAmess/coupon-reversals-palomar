@@ -2,15 +2,13 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Analytic lemmas supporting the fair coupon collection manuscript.
-They include cycle weights, log comparisons for the simultaneous
-construction, the root parametrization, a logarithmic zero bound
-on a compact interval and a perturbed Rolle argument.
+Connecting finite draws and analytic generating functions
+for labelled unions of cycles. The independent retention probability
+and exact draw-count law refer to the same graphs. We also prove
+an exponential bound at bounded density and two exact signed counts.
 
-This snapshot checks auxiliary analytic results. It does not
-certify the saddle point estimates or the three main theorems.
-The distinct combinatorial snapshot is preserved at
-https://github.com/XenoAmess/coupon-reversals-palomar/tree/00aa7d866284bba85523f63115d55b96a9cf11ae
+This snapshot verifies the comparison targets in theorems.json.
+The asymptotic main theorems are still outside the verified scope.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
