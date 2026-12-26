@@ -5603,8 +5603,8 @@ theorem pair_sum {t : ℝ} (ht : 0 < t) : HasSum (pair t) (1-exp (-2*t)) := by
     have hj : j = 0 := by omega
     subst i j
     simp [pair,poisson,← Real.exp_add,show -t + -t = -2*t by ring]
-def hit {n : ℕ} (c : Fin n → ℕ) := ∀ i : ℕ, ∀ h : 2*i+1 < n,
-  0 < c ⟨2*i,by omega⟩ + c ⟨2*i+1,h⟩
+def hit {n : ℕ} (c : Fin n → ℕ) := ∀ i : ℕ, ∀ l : 2*i < n, ∀ h : 2*i+1 < n,
+  0 < c ⟨2*i,l⟩ + c ⟨2*i+1,h⟩
 theorem shift {n : ℕ} (u v : ℕ) (c : Fin n → ℕ) :
     hit (Fin.cons u (Fin.cons v c)) ↔ 0 < u+v ∧ hit c := by
   have next_pair (i : ℕ) (h : 2*i+1 < n) :
@@ -5619,16 +5619,16 @@ theorem shift {n : ℕ} (u v : ℕ) (c : Fin n → ℕ) :
     simp only [Fin.cons_succ]
   constructor
   · intro e
-    refine ⟨?_,fun i hi => ?_⟩
-    · simpa using e 0 (by omega)
+    refine ⟨?_,fun i _ hi => ?_⟩
+    · simpa using e 0 (by omega) (by omega)
     · rw [← next_pair i hi]
-      exact e _ _
-  · rintro ⟨p,q⟩ i hi
+      exact e _ _ _
+  · rintro ⟨p,q⟩ i _ hi
     cases i with
     | zero => simpa using p
     | succ i =>
       rw [next_pair i (by omega)]
-      exact q _ _
+      exact q _ _ _
 open scoped Classical in
 def mass (t : ℝ) {n : ℕ} (c : Fin n → ℕ) := if hit c then joint t c else 0
 theorem two_more (t : ℝ) {n : ℕ} (x : ℕ × ℕ) (c : Fin n → ℕ) :
@@ -5685,13 +5685,13 @@ def selected (g : List ℕ) (c : Fin g.sum → ℕ) :=
 theorem iff_hit (g : List ℕ) (hg : admissible g) (c : Fin g.sum → ℕ) :
     selected g c ↔ hit c := by
   constructor
-  · intro h i hi
+  · intro h i _ hi
     have e := h ⟨2*i,by omega⟩ (by simp)
     simpa only [successor g hg (2*i) (by omega) (by omega)] using e
   · rintro h ⟨i,hi⟩ p
     change i%2=0 at p
     have ev := even_sum g hg
-    have e := h (i/2) (by omega)
+    have e := h (i/2) (by omega) (by omega)
     simp only [show 2*(i/2)=i by omega] at e
     simpa only [successor g hg i hi p] using e
 theorem partition (g : List ℕ) (hg : admissible g) (i : Fin g.sum) :

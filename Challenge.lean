@@ -629,8 +629,8 @@ def pair (t : ℝ) (p : ℕ × ℕ) :=
   if 0 < p.1+p.2 then poisson t p.1 * poisson t p.2 else 0
 theorem pair_pos {t : ℝ} (ht : 0 < t) : 0 ≤ pair t := by sorry
 theorem pair_sum {t : ℝ} (ht : 0 < t) : HasSum (pair t) (1-exp (-2*t)) := by sorry
-def hit {n : ℕ} (c : Fin n → ℕ) := ∀ i : ℕ, ∀ h : 2*i+1 < n,
-  0 < c ⟨2*i,by omega⟩ + c ⟨2*i+1,h⟩
+def hit {n : ℕ} (c : Fin n → ℕ) := ∀ i : ℕ, ∀ l : 2*i < n, ∀ h : 2*i+1 < n,
+  0 < c ⟨2*i,l⟩ + c ⟨2*i+1,h⟩
 theorem shift {n : ℕ} (u v : ℕ) (c : Fin n → ℕ) :
     hit (Fin.cons u (Fin.cons v c)) ↔ 0 < u+v ∧ hit c := by sorry
 open scoped Classical in
