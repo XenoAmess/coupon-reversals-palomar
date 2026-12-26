@@ -7,21 +7,14 @@ public import Mathlib.Analysis.Calculus.Deriv.MeanValue
 public import Mathlib.Analysis.Calculus.Deriv.Star
 public import Mathlib.Analysis.Calculus.InverseFunctionTheorem.Deriv
 public import Mathlib.Analysis.Calculus.MeanValue
-public import Mathlib.Analysis.Calculus.ParametricIntervalIntegral
 public import Mathlib.Analysis.Complex.CauchyIntegral
 public import Mathlib.Analysis.Complex.Liouville
 public import Mathlib.Analysis.Complex.RealDeriv
 public import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
-public import Mathlib.Analysis.SpecialFunctions.ExpDeriv
-public import Mathlib.Analysis.SpecialFunctions.Exponential
-public import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
-public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
-public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
-public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
 public import Mathlib.Tactic.FieldSimp
 public import Mathlib.Tactic.Linarith
@@ -229,245 +222,355 @@ def LB (B : ℂ → ℂ) (n : ℕ) (α z : ℝ) : ℝ :=
   psi B z - (n : ℝ) * α * z + Real.log (IB B B n α (Real.exp z)).re
 end
 end Coupon.ExactInterpolation
-namespace Coupon.ContourAnalytic
-open Set Filter Metric MeasureTheory Complex Real
-open scoped Topology Interval
-noncomputable section
-def rotation (θ : ℝ) : ℂ := Complex.exp ((θ:ℂ) * I)
-def phase (n : ℕ) (α : ℂ) (θ : ℝ) : ℂ :=
-  Complex.exp (-((n:ℂ)*α) * ((θ:ℂ)*I))
-def integrand (B P t : ℂ → ℂ) (n : ℕ) (α : ℂ) (θ : ℝ) : ℂ :=
-  P (t α * rotation θ) / B (t α) * phase n α θ
-def integrandDeriv (B P t : ℂ → ℂ) (n : ℕ) (α : ℂ) (θ : ℝ) : ℂ :=
-  (deriv P (t α * rotation θ) * (deriv t α * rotation θ) * B (t α) -
-    P (t α * rotation θ) * (deriv B (t α) * deriv t α)) / B (t α)^2 *
-      phase n α θ +
-    P (t α * rotation θ) / B (t α) * (phase n α θ * (-(n:ℂ)*((θ:ℂ)*I)))
-def IB (B P : ℂ → ℂ) (n : ℕ) (t : ℂ → ℂ) (α : ℂ) : ℂ :=
-  1 / (2 * (π : ℂ)) * ∫ θ : ℝ in -π..π, integrand B P t n α θ
-variable {U : Set ℂ} {B P t : ℂ → ℂ}
-open scoped ComplexConjugate
-def principalRoot (v : ℂ) : ℂ := v ^ ((1:ℂ)/2)
-def gaussian (ψ Z : ℂ → ℂ) (α : ℂ) :=
-  principalRoot (2 * (π:ℂ) * deriv (deriv ψ) (Z α))
-def LB (B ψ Z : ℂ → ℂ) (n : ℕ) (α : ℂ) :=
-  ψ (Z α) - (n:ℂ)*α*Z α + Complex.log (IB B B n (Complex.exp ∘ Z) α)
-variable {ψ Z : ℂ → ℂ}
-end
-end Coupon.ContourAnalytic
-namespace Coupon.LocalGaussian
-open Set MeasureTheory
-noncomputable def quad (b : ℂ) (θ : ℝ) : ℂ := -b * (θ : ℂ)^2 / 2
-end Coupon.LocalGaussian
-namespace Coupon.CubicTaylor
-open Complex Metric Set LocalGaussian
-noncomputable def phase (f : ℂ → ℂ) (z : ℂ) (θ : ℝ) : ℂ :=
-  f (z + I*θ) - f z - deriv f z*(I*θ)
-end Coupon.CubicTaylor
-namespace Coupon.GaussianTail
-open Set MeasureTheory LocalGaussian
-noncomputable def gauss (b : ℂ) (x : ℝ) := Complex.exp (quad b x)
-end Coupon.GaussianTail
-namespace Coupon.SaddleArcs
-open Metric Set QuantInverse UniformSaddle LogConjugate ContourAnalytic
-open scoped Interval
-noncomputable section
-def B (A : List ℝ) (w : ℂ) := (A.map fun a : ℝ => Complex.exp w + (a:ℂ)).prod
-end
-end Coupon.SaddleArcs
-namespace Coupon.ArcBound
-open Real
-noncomputable def ray (R θ : ℝ) : ℂ := R * Complex.exp (θ * Complex.I)
-end Coupon.ArcBound
-namespace Coupon.SaddleDecay
-open Set Metric Filter UniformSaddle LogConjugate FamilyLog SaddleArcs
-open scoped Topology
-noncomputable section
-def K (u : ℝ) := ((floorD u)⁻¹ * 3 * Real.exp 1) / radius u
-def error (u H : ℝ) := K u * (2*H) * Real.exp (-(u/2*H))
-def cost (u c : ℝ) := coef u 2 * 4 / c^2
-open Real
-end
-end Coupon.SaddleDecay
-namespace Coupon.OuterIntegral
-open Set Metric Filter UniformSaddle LogConjugate SaddleArcs SaddleDecay ContourAnalytic
-open scoped Topology
-noncomputable section
-def sumExp (s : Finset ℕ) (p : ℕ → ℝ) (w : ℂ) :=
-  ∑ j ∈ s, (p j:ℂ) * (Complex.exp w-1)^j
-open Real
-open scoped Interval
-end
-end Coupon.OuterIntegral
-namespace Coupon.RelativeError
-open Real
-noncomputable section
-def budget (C b : ℝ) := 27*(1+2*C)^4/b^3
-def total (C b d v M : ℝ) :=
-  budget C (b*d^2/2) + (16*M/v^2/(2*π) + 1/(π*d*v)*budget C (v*d^2/2))
-end
-end Coupon.RelativeError
-namespace Coupon.SaddleRelative
-open Real Set Metric LogConjugate UniformSaddle SaddleArcs ContourAnalytic
-noncomputable section
-def beta (u : ℝ) := (u/2)/(8*π^2)
-def cap (u : ℝ) := 2*π*coef u 2
-def constant (C u c δ : ℝ) :=
-  |RelativeError.total C (beta u) (δ/4) (c/2) (coef u 3)| * √(cap u)
-structure Settings (C u c δ ε : ℝ) : Prop where
-  Cpos : 0 < C
-  upos : 0 < u
-  cpos : 0 < c
-  dpos : 0 < δ
-  small : δ ≤ 1/64
-  third : 2 * coef u 3 * δ ≤ c
-  epos : 0 < ε
-  inverse : ε ≤ δ*c/2
-  cut : ε ≤ c*(δ/4)/4
-  phase : ε ≤ beta u*(δ/4)/4
-  loss : SaddleDecay.cost u c * ε^2 ≤ beta u*(δ/4)^2/4
-  half : ε ≤ 1/2
-structure Model (a u c δ : ℝ) (n l : ℕ) (g : List ℕ)
-    (A : List ℝ) (x : Ici a → ℝ) (Z : ℂ → ℂ) : Prop where
-  positive : 0 < n
-  cycles : SaddleFamily.even g
-  count : 2*l + g.sum = n
-  length : A.length = n-l
-  range : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3
-  product : ∀ y : ℝ, y^l * LogSwitch.coverProduct y g =
-    (A.map (fun j => y+1+j)).prod
-  field : ∀ y : ℝ, F A y = (SaddleFamily.field l g y:ℂ)
-  centers_eq : ∀ i, deriv (SaddleFamily.field l g) (x i) = n * centers a i ∧
-    u * size a i ≤ Real.exp (x i)
-  bounds : Estimates a u c δ n A x Z
-theorem choose_settings {a C : ℝ} (ha : 1/2 < a) (hC : 0 < C) :
-    ∃ u c δ ε, Settings C u c δ ε ∧
-    ∀ (l : ℕ) (g : List ℕ), SaddleFamily.even g → ∀ n : ℕ, 0 < n → 2*l + g.sum = n →
-    ∃ A x Z, Model a u c δ n l g A x Z := by sorry
-theorem root {b : ℂ} {u R : ℝ} (hp : 0 < b.re) (hi : ‖b‖ ≤ coef u 2*R) :
-    let G := principalRoot (2*(π:ℂ)*b)
-    G ≠ 0 ∧ ‖G^2‖ ≤ cap u * R := by sorry
-variable {a C u c δ ε : ℝ} {n l : ℕ} {g : List ℕ} {A : List ℝ}
-    {x : Ici a → ℝ} {Z : ℂ → ℂ}
-theorem even_count (M : Model a u c δ n l g A x Z) : ∃ m, n = 2*m := by sorry
-theorem scales (i : Ici a) (h : 1 ≤ size a i)
-    {α : ℂ} (hα : α ∈ ball (centers a i:ℂ) ε) (he : ε ≤ 1/2) :
-    1/2 ≤ 1+α.re ∧ size a i/2 ≤ 1+α.re ∧ 1+α.re ≤ 2*size a i := by sorry
-theorem localized (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
-    (large : constant C u c δ ^ 2 < n)
-    (i : Ici a) (hi : centers a i ≤ C * Real.log n)
-    {α : ℂ} (hα : α ∈ ball (centers a i:ℂ) ε) :
-    ‖IB (B A) (B A) n (Complex.exp ∘ Z) α * gaussian (F A) Z α - 1‖ ≤
-        constant C u c δ / √(n*size a i) ∧
-    constant C u c δ / √(n*size a i) < 1 := by sorry
-def window (a C ε : ℝ) (n : ℕ) : Set ℂ :=
-  {α | ∃ i : Ici a, centers a i ≤ C * Real.log n ∧ α ∈ ball (centers a i:ℂ) ε}
-theorem opened (a C ε : ℝ) (n : ℕ) : IsOpen (window a C ε n) := by sorry
-theorem thickening {t : ℝ} (ht : t ∈ Set.Icc a (C * Real.log n)) :
-    ball (t:ℂ) ε ⊆ window a C ε n := by sorry
-theorem inside (S : Settings C u c δ ε) :
-    window a C ε n ⊆ QuantInverse.tube (centers a) (δ*c/2) := by sorry
-theorem relative (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
-    (large : constant C u c δ ^ 2 < n)
-    {α : ℂ} (hα : α ∈ window a C ε n) :
-    let val := ‖IB (B A) (B A) n (Complex.exp ∘ Z) α * gaussian (F A) Z α - 1‖
-    val < 1 ∧ val ≤ 2*constant C u c δ / √(n*(1+α.re)) := by sorry
-theorem curvature (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
-    {α : ℂ} (hα : α ∈ window a C ε n) :
-    1/2 ≤ 1+α.re ∧ deriv (F A) (Z α) = (n:ℂ)*α ∧
-    c/4*n*(1+α.re) ≤ (deriv (deriv (F A)) (Z α)).re ∧
-    ‖deriv (deriv (F A)) (Z α)‖ ≤ 2*coef u 2*n*(1+α.re) := by sorry
-theorem radius_limit (S : Settings C u c δ ε) {η : ℝ} (hη : 0 < η) :
-    ∃ L : ℝ, ∀ {n l : ℕ} {g : List ℕ} {A : List ℝ}
-      {x : Ici a → ℝ} {Z : ℂ → ℂ}, Model a u c δ n l g A x Z →
-      ∀ α ∈ window a C ε n, L ≤ α.re →
-      ‖Complex.exp (Z α) - (n:ℂ)*α/((n-l:ℕ):ℂ)‖ < η := by sorry
-end
-end Coupon.SaddleRelative
-namespace Coupon.TubeInterpolation
-open Set Metric LogConjugate UniformSaddle SaddleArcs ContourAnalytic SaddleRelative
+namespace Coupon.ConvexFamily
+open Metric Set DiskEstimates LogConjugate FamilyLog QuantInverse UniformSaddle
 open scoped ComplexConjugate
 noncomputable section
-theorem conjugate (A : List ℝ) (z : ℂ) : B A (conj z) = conj (B A z) := by sorry
-variable {a C u c δ ε : ℝ} {n l : ℕ} {g : List ℕ} {A : List ℝ}
-    {x : Ici a → ℝ} {Z : ℂ → ℂ}
-theorem real_branch (M : Model a u c δ n l g A x Z) (t : ℝ) :
-    F A t = (ExactInterpolation.psi (B A) t : ℂ) ∧
-    ∃ b : ℝ, 0 < b ∧ B A (Real.exp t) = (b:ℂ) := by sorry
-theorem branch (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
-    {α : ℂ} (ha : α ∈ window a C ε n) :
-    AnalyticAt ℂ (F A) (Z α) ∧ Complex.exp (F A (Z α)) = B A (Complex.exp (Z α)) := by sorry
-theorem axis (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
-    {t : ℝ} (ht : (t:ℂ) ∈ window a C ε n) :
-    ∃ z : ℝ, Z t = (z:ℂ) := by sorry
-theorem integral_positive (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
-    (large : constant C u c δ ^ 2 < n) {t : ℝ} (ht : (t:ℂ) ∈ window a C ε n) :
-    0 < (IB (B A) (B A) n (Complex.exp ∘ Z) t).re ∧
-    (IB (B A) (B A) n (Complex.exp ∘ Z) t).im = 0 ∧
-    LB (B A) (F A) Z n t = (ExactInterpolation.LB (B A) n t (Z t).re : ℂ) := by sorry
-theorem grid (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
-    (large : constant C u c δ ^ 2 < n)
-    (P : ℂ → ℂ) (hP : Differentiable ℂ P) (d : ℕ)
-    (hd : (((d:ℝ)/n:ℝ):ℂ) ∈ window a C ε n) :
-    let t := (((d:ℝ)/n:ℝ):ℂ)
-    0 < (ExactInterpolation.coeff (B A) d).re ∧
-    (ExactInterpolation.coeff (B A) d).im = 0 ∧
-    LB (B A) (F A) Z n t = (Real.log (ExactInterpolation.coeff (B A) d).re : ℂ) ∧
-    IB (B A) P n (Complex.exp ∘ Z) t / IB (B A) (B A) n (Complex.exp ∘ Z) t =
-      ExactInterpolation.coeff P d / ExactInterpolation.coeff (B A) d := by sorry
-theorem holomorphic (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
-    (large : constant C u c δ ^ 2 < n) (P : ℂ → ℂ) (hP : Differentiable ℂ P) :
-    AnalyticOnNhd ℂ (IB (B A) P n (Complex.exp ∘ Z)) (window a C ε n) ∧
-    AnalyticOnNhd ℂ (LB (B A) (F A) Z n) (window a C ε n) ∧
-    AnalyticOnNhd ℂ (fun α => IB (B A) P n (Complex.exp ∘ Z) α /
-      IB (B A) (B A) n (Complex.exp ∘ Z) α) (window a C ε n) := by sorry
-theorem real_product (M : Model a u c δ n l g A x Z) (t : ℝ) :
-    B A t = (((Real.exp t-1)^l * LogSwitch.coverProduct (Real.exp t-1) g : ℝ):ℂ) := by sorry
-structure Conclusion (a C ε c V K : ℝ) (n l : ℕ) (g : List ℕ)
-    (A : List ℝ) (Z : ℂ → ℂ) : Prop where
-  product : ∀ t : ℝ, B A t =
-    (((Real.exp t-1)^l * LogSwitch.coverProduct (Real.exp t-1) g : ℝ):ℂ)
-  entire : Differentiable ℂ (B A)
-  saddle : AnalyticOnNhd ℂ Z (window a C ε n)
-  branch : ∀ α ∈ window a C ε n,
-    AnalyticAt ℂ (F A) (Z α) ∧ Complex.exp (F A (Z α)) = B A (Complex.exp (Z α))
-  bounds : ∀ α ∈ window a C ε n,
-    1/2 ≤ 1+α.re ∧ deriv (F A) (Z α) = (n:ℂ)*α ∧
-    c*n*(1+α.re) ≤ (deriv (deriv (F A)) (Z α)).re ∧
-    ‖deriv (deriv (F A)) (Z α)‖ ≤ V*n*(1+α.re)
-  gaussian_error : ∀ α ∈ window a C ε n,
-    let val := ‖IB (B A) (B A) n (Complex.exp ∘ Z) α * gaussian (F A) Z α - 1‖
-    val < 1 ∧ val ≤ K / Real.sqrt (n*(1+α.re))
-  integrals : ∀ P : ℂ → ℂ, Differentiable ℂ P →
-    AnalyticOnNhd ℂ (IB (B A) P n (Complex.exp ∘ Z)) (window a C ε n) ∧
-    AnalyticOnNhd ℂ (LB (B A) (F A) Z n) (window a C ε n) ∧
-    AnalyticOnNhd ℂ (fun α => IB (B A) P n (Complex.exp ∘ Z) α /
-      IB (B A) (B A) n (Complex.exp ∘ Z) α) (window a C ε n)
-  real_axis : ∀ t : ℝ, (t:ℂ) ∈ window a C ε n →
-    (∃ z : ℝ, Z t = (z:ℂ)) ∧
-    0 < (IB (B A) (B A) n (Complex.exp ∘ Z) t).re ∧
-    (IB (B A) (B A) n (Complex.exp ∘ Z) t).im = 0 ∧
-    LB (B A) (F A) Z n t = (ExactInterpolation.LB (B A) n t (Z t).re : ℂ)
-  grid : ∀ P : ℂ → ℂ, Differentiable ℂ P → ∀ d : ℕ,
-    (((d:ℝ)/n:ℝ):ℂ) ∈ window a C ε n →
-    let t := (((d:ℝ)/n:ℝ):ℂ)
-    0 < (ExactInterpolation.coeff (B A) d).re ∧
-    (ExactInterpolation.coeff (B A) d).im = 0 ∧
-    LB (B A) (F A) Z n t = (Real.log (ExactInterpolation.coeff (B A) d).re : ℂ) ∧
-    IB (B A) P n (Complex.exp ∘ Z) t / IB (B A) (B A) n (Complex.exp ∘ Z) t =
-      ExactInterpolation.coeff P d / ExactInterpolation.coeff (B A) d
-theorem conclude (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
-    (large : constant C u c δ ^ 2 < n) :
-    Conclusion a C ε (c/4) (2*coef u 2) (2*constant C u c δ) n l g A Z := by sorry
-theorem uniform_contour (ha : 1/2 < a) (hC : 0 < C) :
-    ∃ (ε c V K : ℝ) (n₀ : ℕ) (L : Set.Ioi (0:ℝ) → ℝ),
-      0 < ε ∧ 0 < c ∧ 0 < V ∧ 0 ≤ K ∧ 0 < n₀ ∧
-      ∀ n : ℕ, n₀ ≤ n →
-        IsOpen (window a C ε n) ∧
-        (∀ t ∈ Set.Icc a (C * Real.log n), ball (t:ℂ) ε ⊆ window a C ε n) ∧
-        ∀ (l : ℕ) (g : List ℕ), SaddleFamily.even g → 2*l+g.sum = n →
-        ∃ A Z, Conclusion a C ε c V K n l g A Z ∧
-        ∀ η : Set.Ioi (0:ℝ), ∀ α ∈ window a C ε n, L η ≤ α.re →
-          ‖Complex.exp (Z α) - (n:ℂ)*α/((n-l:ℕ):ℂ)‖ < η.val := by sorry
+def blend (w : ℝ) (A B : List ℝ) (z : ℂ) :=
+  ((1-w : ℝ) : ℂ) * F A z + (w : ℂ) * F B z
+def weightedN (w : ℝ) (A B : List ℝ) : ℝ :=
+  (1-w) * A.length + w * B.length
+def errorCoef (u : ℝ) (j : ℕ) :=
+  (j.factorial * ((floorD u)⁻¹ * 3 * Real.exp 1) / radius u ^ j)
+variable {w u x H : ℝ} {A B : List ℝ} {z : ℂ} {n : ℕ}
+theorem mix_mono (hw : w ∈ Icc (0:ℝ) 1) {a b c d : ℝ} (ha : a ≤ c) (hb : b ≤ d) :
+    (1-w)*a + w*b ≤ (1-w)*c + w*d := by sorry
+theorem mix_lower (hw : w ∈ Icc (0:ℝ) 1) {a b c : ℝ} (ha : c ≤ a) (hb : c ≤ b) :
+    c ≤ (1-w)*a + w*b := by sorry
+theorem mix_upper (hw : w ∈ Icc (0:ℝ) 1) {a b c : ℝ} (ha : a ≤ c) (hb : b ≤ c) :
+    (1-w)*a + w*b ≤ c := by sorry
+theorem mix_norm (hw : w ∈ Icc (0:ℝ) 1) {a b : ℂ} {c d : ℝ} (ha : ‖a‖ ≤ c) (hb : ‖b‖ ≤ d) :
+    ‖((1-w:ℝ):ℂ)*a + (w:ℂ)*b‖ ≤ (1-w)*c + w*d := by sorry
+theorem hol (w : ℝ) (ha : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3) (hb : ∀ j ∈ B, -1 ≤ j ∧ j ≤ 3)
+    (x : ℝ) : DifferentiableOn ℂ (blend w A B) (ball (x:ℂ) (1/16)) := by sorry
+theorem mix_deriv (w : ℝ) (ha : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3) (hb : ∀ j ∈ B, -1 ≤ j ∧ j ≤ 3)
+    (hz : ‖z-x‖ < 1/16) (j : ℕ) :
+    iteratedDeriv j (blend w A B) z =
+      ((1-w:ℝ):ℂ) * iteratedDeriv j (F A) z + (w:ℂ) * iteratedDeriv j (F B) z := by sorry
+theorem first (w : ℝ) (ha : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3) (hb : ∀ j ∈ B, -1 ≤ j ∧ j ≤ 3)
+    (hz : ‖z-x‖ < 1/16) :
+    deriv (blend w A B) z =
+      ((1-w:ℝ):ℂ) * deriv (F A) z + (w:ℂ) * deriv (F B) z := by sorry
+theorem symmetry (w : ℝ) (ha : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3)
+    (hb : ∀ j ∈ B, -1 ≤ j ∧ j ≤ 3) (hz : ‖z-x‖ < 1/16) :
+    deriv (blend w A B) (conj z) = conj (deriv (blend w A B) z) := by sorry
+theorem residual (hw : w ∈ Icc (0:ℝ) 1) {a b : ℂ} {K : ℝ}
+    (ha : ‖a - (A.length:ℂ) * Complex.exp z‖ ≤ A.length * K)
+    (hb : ‖b - (B.length:ℂ) * Complex.exp z‖ ≤ B.length * K) :
+    ‖((1-w:ℝ):ℂ)*a + (w:ℂ)*b - (weightedN w A B:ℂ)*Complex.exp z‖ ≤ weightedN w A B * K := by sorry
+theorem remainder (hw : w ∈ Icc (0:ℝ) 1) (hu : 0 < u) (hx : u ≤ Real.exp x)
+    (ha : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3) (hb : ∀ j ∈ B, -1 ≤ j ∧ j ≤ 3)
+    (hz : ‖z-x‖ < 1/16) :
+    ‖blend w A B z - (weightedN w A B:ℂ)*Complex.exp z‖ ≤
+      weightedN w A B * (floorD u)⁻¹ * 3 * Real.exp (-(Complex.exp z).re) := by sorry
+theorem asymptotic (hw : w ∈ Icc (0:ℝ) 1) (hu : 0 < u) (hx : u ≤ Real.exp x)
+    (ha : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3) (hb : ∀ j ∈ B, -1 ≤ j ∧ j ≤ 3)
+    (hz : ‖z-x‖ < 1/32) (j : ℕ) :
+    ‖iteratedDeriv j (blend w A B) z - (weightedN w A B:ℂ)*Complex.exp z‖ ≤
+      errorCoef u j * weightedN w A B * Real.exp x ^ j * Real.exp (-(Complex.exp z).re) := by sorry
+theorem majorant (hw : w ∈ Icc (0:ℝ) 1) (hu : 0 < u) (hx : u ≤ Real.exp x)
+    (hx' : Real.exp x ≤ 2*H) (ha : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3)
+    (hb : ∀ j ∈ B, -1 ≤ j ∧ j ≤ 3) (hla : A.length ≤ n) (hlb : B.length ≤ n)
+    (hz : ‖z-x‖ < 1/32) (j : ℕ) :
+    ‖iteratedDeriv j (blend w A B) z‖ ≤ coef u j * n * H := by sorry
+structure Model (n : ℕ) where
+  l : ℕ
+  g : List ℕ
+  even : SaddleFamily.even g
+  size_eq : 2*l + g.sum = n
+def params (P : Model n) := Classical.epsilon fun A : List ℝ =>
+  A.length = P.l + P.g.sum ∧ (∀ j ∈ A, -1 ≤ j ∧ j ≤ 3) ∧
+  ∀ y : ℝ, y^P.l * LogSwitch.coverProduct y P.g = (A.map (fun a => y+1+a)).prod
+def logReal (P : Model n) := SaddleFamily.field P.l P.g
+def realBlend (w : ℝ) (P Q : Model n) (t : ℝ) :=
+  (1-w) * logReal P t + w * logReal Q t
+def mean (w : ℝ) (P Q : Model n) (t : ℝ) :=
+  (1-w) * deriv (logReal P) t + w * deriv (logReal Q) t
+theorem params_length (P : Model n) : (params P).length = n-P.l := by sorry
+theorem params_bounds (P : Model n) : ∀ j ∈ params P, -1 ≤ j ∧ j ≤ 3 := by sorry
+theorem params_product (P : Model n) (y : ℝ) :
+    y^P.l * LogSwitch.coverProduct y P.g = ((params P).map (fun a => y+1+a)).prod := by sorry
+theorem weighted_size (P Q : Model n) (w : ℝ) :
+    weightedN w (params P) (params Q) =
+      (1-w) * ((n:ℝ)-P.l) + w * ((n:ℝ)-Q.l) := by sorry
+theorem weighted_bounds (P Q : Model n) (hw : w ∈ Icc (0:ℝ) 1) :
+    (n:ℝ)/2 ≤ weightedN w (params P) (params Q) ∧ weightedN w (params P) (params Q) ≤ n := by sorry
+theorem real_value (P : Model n) (t : ℝ) : F (params P) t = (logReal P t:ℂ) := by sorry
+theorem blend_real (P Q : Model n) (w t : ℝ) :
+    blend w (params P) (params Q) t = (realBlend w P Q t:ℂ) := by sorry
+theorem log_deriv (P : Model n) (t : ℝ) :
+    deriv (F (params P)) (t:ℂ) = ((deriv (logReal P) t:ℝ):ℂ) := by sorry
+theorem log_second (P : Model n) (t : ℝ) :
+    deriv (deriv (F (params P))) (t:ℂ) = ((deriv (deriv (logReal P)) t:ℝ):ℂ) := by sorry
+theorem blend_deriv (P Q : Model n) (w t : ℝ) :
+    deriv (blend w (params P) (params Q)) (t:ℂ) = (mean w P Q t:ℂ) := by sorry
+theorem blend_second (P Q : Model n) (w t : ℝ) :
+    (deriv (deriv (blend w (params P) (params Q))) (t:ℂ)).re =
+      (1-w) * deriv (deriv (logReal P)) t + w * deriv (deriv (logReal Q)) t := by sorry
+theorem real_deriv (P Q : Model n) (w : ℝ) : deriv (realBlend w P Q) = mean w P Q := by sorry
+theorem mean_cont (P Q : Model n) (w : ℝ) : Continuous (mean w P Q) := by sorry
+theorem model_strict (P : Model n) (hn : 0 < n) : StrictMono (deriv (logReal P)) := by sorry
+theorem mean_strict (P Q : Model n) (hn : 0 < n) (hw : w ∈ Icc (0:ℝ) 1) :
+    StrictMono (mean w P Q) := by sorry
+theorem real_inj (P Q : Model n) (hn : 0 < n) (hw : w ∈ Icc (0:ℝ) 1) :
+    InjOn (deriv (blend w (params P) (params Q))) {z | z.im = 0} := by sorry
+theorem bracket (P Q : Model n) (hn : 0 < n) (hw : w ∈ Icc (0:ℝ) 1)
+    {s t β : ℝ} (hs : deriv (logReal P) s = β) (ht : deriv (logReal Q) t = β) :
+    ∃ y ∈ Icc (min s t) (max s t), mean w P Q y = β := by sorry
+theorem model_curvature (P : Model n) (hn : 0 < n) (hu : 0 < u) (hx : u ≤ Real.exp x) :
+    (n:ℝ)/2 * Real.exp x * VarianceLower.factor u ≤ deriv (deriv (logReal P)) x := by sorry
+theorem curvature (P Q : Model n) (hn : 0 < n) (hw : w ∈ Icc (0:ℝ) 1)
+    (hu : 0 < u) (hx : u ≤ Real.exp x) :
+    (n:ℝ)/2 * Real.exp x * VarianceLower.factor u ≤
+      (deriv (deriv (blend w (params P) (params Q))) (x:ℂ)).re := by sorry
+theorem real_uniform {a : ℝ} (ha : 1/2 < a) :
+    ∃ u c : ℝ, 0 < u ∧ 0 < c ∧ ∀ n : ℕ, 0 < n → ∀ (P Q : Model n),
+      ∀ w ∈ Icc (0:ℝ) 1, ∀ α : ℝ, a ≤ α →
+      (∃! x, mean w P Q x = n * α) ∧
+      ∀ x : ℝ, mean w P Q x = n * α →
+        u * (1+α) ≤ Real.exp x ∧ Real.exp x ≤ 2*α ∧
+        c*n*(1+α) ≤ (deriv (deriv (blend w (params P) (params Q))) (x:ℂ)).re := by sorry
+theorem saddle_shift (hw : w ∈ Icc (0:ℝ) 1) (hu : 0 < u) (hx : u ≤ Real.exp x)
+    (ha : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3) (hb : ∀ j ∈ B, -1 ≤ j ∧ j ≤ 3)
+    (hN : 0 < weightedN w A B) (hz : ‖z-x‖ < 1/32) {α : ℂ}
+    (eq : deriv (blend w A B) z = (n:ℂ)*α) :
+    ‖Complex.exp z - (n:ℂ)*α/(weightedN w A B:ℂ)‖ ≤
+      errorCoef u 1 * Real.exp x * Real.exp (-(Complex.exp z).re) := by sorry
+def Estimates (a u c δ w : ℝ) (P Q : Model n) (x : Ici a → ℝ) (Z : ℂ → ℂ) :=
+  let L := blend w (params P) (params Q)
+  let N := weightedN w (params P) (params Q)
+  AnalyticOnNhd ℂ Z (tube (centers a) (δ*c/2)) ∧
+  ∀ i : Ici a, 1 ≤ size a i ∧ u*size a i ≤ Real.exp (x i) ∧
+    Real.exp (x i) ≤ 2*centers a i ∧
+    mean w P Q (x i) = n * centers a i ∧ Z (centers a i) = (x i:ℂ) ∧
+    ∀ α ∈ ball (centers a i:ℂ) (δ*c/2),
+      Z α ∈ ball (x i:ℂ) (δ/size a i) ∧ deriv L (Z α) = (n:ℂ)*α ∧
+      (∀ z ∈ ball (x i:ℂ) (δ/size a i), deriv L z = (n:ℂ)*α → z = Z α) ∧
+      ‖Z α - (x i:ℂ)‖ ≤ 2*‖α-(centers a i:ℂ)‖ / (c*size a i) ∧
+      |(Z α).im| ≤ 2*‖α-(centers a i:ℂ)‖ / (c*size a i) ∧
+      HasDerivAt Z ((n:ℂ) / deriv (deriv L) (Z α)) α ∧
+      c*n*size a i/2 ≤ (deriv (deriv L) (Z α)).re ∧
+      ‖Complex.exp (Z α) - (n:ℂ)*α/(N:ℂ)‖ ≤
+        errorCoef u 1 * Real.exp (x i) * Real.exp (-(Complex.exp (Z α)).re) ∧
+      ∀ j : ℕ, ‖iteratedDeriv j L (Z α)‖ ≤ coef u j * n * size a i ∧
+        ‖iteratedDeriv j L (Z α) - (N:ℂ)*Complex.exp (Z α)‖ ≤
+          errorCoef u j * N * Real.exp (x i)^j * Real.exp (-(Complex.exp (Z α)).re)
+theorem estimates {a c δ : ℝ} (hu : 0 < u) (hc : 0 < c) (hd : 0 < δ)
+    (hr : δ ≤ 1/64) (hs : 2*coef u 3*δ ≤ c)
+    (P Q : Model n) (hn : 0 < n) (hw : w ∈ Icc (0:ℝ) 1)
+    (X : Ici a → ℝ) (sz : ∀ i, 1 ≤ size a i)
+    (ht : ∀ i, u*size a i ≤ Real.exp (X i) ∧ Real.exp (X i) ≤ 2*centers a i)
+    (eq : ∀ i, mean w P Q (X i) = n * centers a i)
+    (lo : ∀ i, c*n*size a i ≤
+      (deriv (deriv (blend w (params P) (params Q))) (X i)).re) :
+    ∃ Z, Estimates a u c δ w P Q X Z := by sorry
+theorem uniform {a : ℝ} (ha : 1/2 < a) :
+    ∃ u c δ : ℝ, 0 < u ∧ 0 < c ∧ 0 < δ ∧ δ ≤ 1/64 ∧ 2 * coef u 3 * δ ≤ c ∧
+      ∀ n : ℕ, 0 < n → ∀ P Q : Model n, ∀ w ∈ Icc (0:ℝ) 1,
+      ∃ (X : Ici a → ℝ) (Z : ℂ → ℂ), Estimates a u c δ w P Q X Z := by sorry
+theorem real_second (P Q : Model n) (w t : ℝ) :
+    deriv (deriv (realBlend w P Q)) t =
+      (deriv (deriv (blend w (params P) (params Q))) (t:ℂ)).re := by sorry
+theorem errorCoef_pos (hu : 0 < u) (j : ℕ) : 0 < errorCoef u j := by sorry
+theorem decay (hz : ‖z-x‖ < 1/32) :
+    Real.exp x * Real.exp (-(Complex.exp z).re) ≤ 2 * Real.exp (-(Real.exp x)/4) := by sorry
+theorem uniform_shift {a c δ ε : ℝ} (hu : 0 < u) (hd : 0 < δ) (hr : δ ≤ 1/64)
+    (he : 0 < ε) :
+    ∃ R : ℝ, ∀ (n : ℕ) (P Q : Model n) (w : ℝ) (X : Ici a → ℝ) (Z : ℂ → ℂ),
+      Estimates a u c δ w P Q X Z →
+      ∀ α ∈ tube (centers a) (δ*c/2), R ≤ α.re →
+        ‖Complex.exp (Z α) - (n:ℂ)*α/(weightedN w (params P) (params Q):ℂ)‖ < ε := by sorry
+theorem asymptotic_t (hw : w ∈ Icc (0:ℝ) 1) (hu : 0 < u) (hx : u ≤ Real.exp x)
+    (ha : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3) (hb : ∀ j ∈ B, -1 ≤ j ∧ j ≤ 3)
+    (hz : ‖z-x‖ < 1/32) (j : ℕ) :
+    ‖iteratedDeriv j (blend w A B) z - (weightedN w A B:ℂ)*Complex.exp z‖ ≤
+      (2^j * errorCoef u j) * weightedN w A B * ‖Complex.exp z‖^j *
+        Real.exp (-(Complex.exp z).re) := by sorry
+theorem tube_bounds {a c δ : ℝ} (hu : 0 < u) (hc : 0 < c)
+    {P Q : Model n} {X : Ici a → ℝ} {Z : ℂ → ℂ} (est : Estimates a u c δ w P Q X Z)
+    {α : ℂ} (hα : α ∈ tube (centers a) (min (δ*c/2) (1/2))) :
+    let L := blend w (params P) (params Q)
+    1/2 ≤ 1+α.re ∧ c*n*(1+α.re)/4 ≤ (deriv (deriv L) (Z α)).re ∧
+    (∀ j, ‖iteratedDeriv j L (Z α)‖ ≤ 2 * coef u j * n * (1+α.re)) ∧
+    |(Z α).im| ≤ 4 * min (δ*c/2) (1/2) / (c * (1+α.re)) := by sorry
 end
-end Coupon.TubeInterpolation
+end Coupon.ConvexFamily
+namespace Coupon.PaddingError
+open Real Set
+noncomputable section
+def value (f g : ℝ → ℝ) (M d x : ℝ) := M*f x - d*x + g x
+def score (f g : ℝ → ℝ) (M d x : ℝ) := M*deriv f x + deriv g x - d
+def baseVar (f : ℝ → ℝ) (M x : ℝ) := M*deriv (deriv f) x
+def variance (f g : ℝ → ℝ) (M x : ℝ) := baseVar f M x + deriv (deriv g) x
+def twice (f : ℝ → ℝ) (x y : ℝ) : Prop :=
+  ∀ t ∈ uIcc x y, DifferentiableAt ℝ f t ∧ DifferentiableAt ℝ (deriv f) t
+theorem mvt {F D : ℝ → ℝ} {x y : ℝ}
+    (hd : ∀ t ∈ uIcc x y, HasDerivAt F (D t) t) :
+    ∃ t ∈ uIcc x y, F y - F x = D t * (y-x) := by sorry
+theorem value_deriv {f g : ℝ → ℝ} {M d x y : ℝ}
+    (hf : twice f x y) (hg : twice g x y) (t : ℝ) (ht : t ∈ uIcc x y) :
+    HasDerivAt (value f g M d) (score f g M d t) t := by sorry
+theorem score_deriv {f g : ℝ → ℝ} {M d x y : ℝ}
+    (hf : twice f x y) (hg : twice g x y) (t : ℝ) (ht : t ∈ uIcc x y) :
+    HasDerivAt (score f g M d) (variance f g M t) t := by sorry
+theorem residual {f g : ℝ → ℝ} {M b α d x w K₁ K₂ : ℝ}
+    (hx : deriv f x = b*α) (hd : |d-M*b*α| ≤ K₁*w) (hg : |deriv g x| ≤ K₂*w) :
+    |score f g M d x| ≤ (K₁+K₂)*w := by sorry
+theorem base_variation {f : ℝ → ℝ} {x y M C R : ℝ}
+    (hs : ∀ t ∈ uIcc x y, DifferentiableAt ℝ (deriv (deriv f)) t)
+    (hb : ∀ t ∈ uIcc x y, |M*deriv (deriv (deriv f)) t| ≤ C*R) :
+    |baseVar f M y - baseVar f M x| ≤ C*R*|y-x| := by sorry
+theorem displacement {D V : ℝ → ℝ} {x y c R K w : ℝ}
+    (hc : 0 < c) (hR : 0 < R)
+    (hd : ∀ t ∈ uIcc x y, HasDerivAt D (V t) t)
+    (hv : ∀ t ∈ uIcc x y, c*R ≤ V t)
+    (hx : |D x| ≤ K*w) (hy : D y = 0) :
+    |y-x| ≤ (K/c)*w/R := by sorry
+theorem stationary_change {F D V : ℝ → ℝ} {x y c R K w : ℝ}
+    (hc : 0 < c) (hR : 0 < R)
+    (hf : ∀ t ∈ uIcc x y, HasDerivAt F (D t) t)
+    (hd : ∀ t ∈ uIcc x y, HasDerivAt D (V t) t)
+    (hv : ∀ t ∈ uIcc x y, c*R ≤ V t)
+    (hx : |D x| ≤ K*w) (hy : D y = 0) :
+    |F y - F x| ≤ (K^2/c)*w^2/R := by sorry
+theorem log_distance {L u v : ℝ} (hL : 0 < L) (hu : L ≤ u) (hv : L ≤ v) :
+    |Real.log v - Real.log u| ≤ |v-u|/L := by sorry
+theorem log_relative {T ε : ℝ} (h : |T-1| ≤ ε) (he : ε ≤ 1/2) :
+    0 < T ∧ |Real.log T| ≤ 2*ε := by sorry
+theorem log_normalization {V J ε : ℝ} (hv : 0 < V)
+    (h : |J * √(2*π*V) - 1| ≤ ε) (he : ε ≤ 1/2) :
+    0 < J ∧ |Real.log J + (1/2)*Real.log (2*π*V)| ≤ 2*ε := by sorry
+theorem base_lower {f g : ℝ → ℝ} {M x c C R w : ℝ}
+    (hv : c*R ≤ variance f g M x) (hg : |deriv (deriv g) x| ≤ C*w)
+    (hsmall : C*w ≤ c*R/2) : c*R/2 ≤ baseVar f M x := by sorry
+theorem variance_change {f g : ℝ → ℝ} {M x y c C R w K : ℝ}
+    (hR : 0 < R) (hC : 0 ≤ C) (hxy : |y-x| ≤ (K/c)*w/R)
+    (hb : |baseVar f M y - baseVar f M x| ≤ C*R*|y-x|)
+    (hg : |deriv (deriv g) y| ≤ C*w) :
+    |variance f g M y - baseVar f M x| ≤ C*(1+K/c)*w := by sorry
+theorem log_variance {u v c C K R w : ℝ}
+    (hc : 0 < c) (hR : 0 < R) (hu : c*R/2 ≤ u) (hv : c*R ≤ v)
+    (h : |v-u| ≤ C*(1+K/c)*w) :
+    |(1/2)*Real.log (2*π*v) - (1/2)*Real.log (2*π*u)| ≤
+      (C*(1+K/c)/c)*w/R := by sorry
+def mainTerm (f g : ℝ → ℝ) (M d x : ℝ) :=
+  value f g M d x - (1/2)*Real.log (2*π*baseVar f M x)
+def budget (c C K : ℝ) : ℝ := K^2/c + C*(1+K/c)/c
+theorem budget_nonneg {c C K : ℝ} (hc : 0 < c) (hC : 0 ≤ C) (hK : 0 ≤ K) :
+    0 ≤ budget c C K := by sorry
+theorem combine {A B U V J Q c C K R w ε : ℝ}
+    (hc : 0 < c) (hC : 0 ≤ C) (hK : 0 ≤ K) (hR : 0 < R) (hw : 1 ≤ w)
+    (hstationary : |B-A| ≤ (K^2/c)*w^2/R)
+    (hvariance : |V-U| ≤ C*(1+K/c)*w) (hu : c*R/2 ≤ U) (hv : c*R ≤ V)
+    (hrel : |J*√(2*π*V) - 1| ≤ ε) (herr : ε ≤ 1/2)
+    (heq : Q = Real.exp B * J) :
+    0 < J ∧ 0 < Q ∧
+    |Real.log Q - (A - (1/2)*Real.log (2*π*U))| ≤ budget c C K * w^2/R + 2*ε := by sorry
+theorem padding_of_residual {f g : ℝ → ℝ} {M d x y c C K R w ε J Q : ℝ}
+    (hc : 0 < c) (hC : 0 ≤ C) (hK : 0 ≤ K) (hR : 0 < R) (hw : 1 ≤ w)
+    (hf : twice f x y) (hg : twice g x y)
+    (hx : |score f g M d x| ≤ K*w) (hy : score f g M d y = 0)
+    (hv : ∀ t ∈ uIcc x y, c*R ≤ variance f g M t)
+    (hb : |baseVar f M y - baseVar f M x| ≤ C*R*|y-x|)
+    (hg₂ : ∀ t ∈ uIcc x y, |deriv (deriv g) t| ≤ C*w)
+    (hsmall : C*w ≤ c*R/2)
+    (hrel : |J*√(2*π*variance f g M y) - 1| ≤ ε) (herr : ε ≤ 1/2)
+    (heq : Q = Real.exp (value f g M d y) * J) :
+    |y-x| ≤ (K/c)*w/R ∧ 0 < J ∧ 0 < Q ∧
+    |Real.log Q - mainTerm f g M d x| ≤ budget c C K * w^2/R + 2*ε := by sorry
+theorem rescale {M R D L w : ℝ} (hm : 0 < M) (hmr : M ≤ R)
+    (hD : 0 ≤ D) (hL : 0 ≤ L) :
+    D*w^2/R + 2*(L/√R) ≤ D*w^2/M + 2*L/√M := by sorry
+theorem padding_real {f g : ℝ → ℝ} {M b α d x y c C K₁ K₂ L w J Q : ℝ}
+    (hM : 0 < M) (hb : 1 ≤ b) (hw : 1 ≤ w)
+    (hc : 0 < c) (hC : 0 ≤ C) (hK₁ : 0 ≤ K₁) (hK₂ : 0 ≤ K₂) (hL : 0 ≤ L)
+    (hf : twice f x y) (hg : twice g x y)
+    (hx : deriv f x = b*α) (hd : |d-M*b*α| ≤ K₁*w) (hg₁ : |deriv g x| ≤ K₂*w)
+    (hy : M*deriv f y + deriv g y = d)
+    (hv : ∀ t ∈ uIcc x y, c*(M*b) ≤ variance f g M t)
+    (hf₃ : ∀ t ∈ uIcc x y, DifferentiableAt ℝ (deriv (deriv f)) t)
+    (h₃ : ∀ t ∈ uIcc x y, |M*deriv (deriv (deriv f)) t| ≤ C*(M*b))
+    (hg₂ : ∀ t ∈ uIcc x y, |deriv (deriv g) t| ≤ C*w)
+    (hsmall : C*w ≤ c*(M*b)/2)
+    (hrel : |J*√(2*π*variance f g M y) - 1| ≤ L/√(M*b))
+    (herr : L/√(M*b) ≤ 1/2)
+    (heq : Q = Real.exp (value f g M d y) * J) :
+    |y-x| ≤ ((K₁+K₂)/c)*w/(M*b) ∧ 0 < J ∧ 0 < Q ∧
+    |Real.log Q - mainTerm f g M d x| ≤
+      budget c C (K₁+K₂) * w^2/M + 2*L/√M := by sorry
+open scoped ComplexConjugate
+open ExactInterpolation
+theorem axis_reflection {B : ℂ → ℂ} (hB : Differentiable ℂ B)
+    (hr : ∀ t : ℝ, 0 < t → conj (B t) = B t) (z : ℂ) :
+    B (conj z) = conj (B z) := by sorry
+def padded (B U : ℂ → ℂ) (M : ℕ) (t : ℂ) := B t ^ M * U t
+def axisLog (B : ℂ → ℂ) (f : ℝ → ℝ) : Prop :=
+  ∀ t : ℝ, B (Real.exp t) = ((Real.exp (f t) : ℝ) : ℂ)
+def normalized (P : ℂ → ℂ) (N d : ℕ) (y : ℝ) :=
+  IB P P N ((d : ℝ)/N) (Real.exp y)
+theorem padded_axis {B U : ℂ → ℂ} {f g : ℝ → ℝ} (hf : axisLog B f) (hg : axisLog U g)
+    (M : ℕ) (y : ℝ) :
+    padded B U M (Real.exp y) = ((Real.exp (M*f y + g y) : ℝ) : ℂ) := by sorry
+theorem iterated_conj {P : ℂ → ℂ} (hp : ∀ z, P (conj z) = conj (P z)) (d : ℕ) :
+    conj ∘ iteratedDeriv d P ∘ conj = iteratedDeriv d P := by sorry
+theorem padded_coeff_real {B U : ℂ → ℂ}
+    (hb : ∀ z, B (conj z) = conj (B z)) (hu : ∀ z, U (conj z) = conj (U z)) (M d : ℕ) :
+    (coeff (padded B U M) d).im = 0 := by sorry
+theorem extract_padded {B U : ℂ → ℂ} {f g : ℝ → ℝ}
+    (hB : Differentiable ℂ B) (hU : Differentiable ℂ U)
+    (hf : axisLog B f) (hg : axisLog U g)
+    {N : ℕ} (hn : 0 < N) (M d : ℕ) (y : ℝ) :
+    coeff (padded B U M) d =
+      (Real.exp (value f g M d y) : ℂ) * normalized (padded B U M) N d y := by sorry
+theorem reflection_of_axis {B : ℂ → ℂ} {f : ℝ → ℝ} (hB : Differentiable ℂ B)
+    (hf : axisLog B f) (z : ℂ) : B (conj z) = conj (B z) := by sorry
+theorem real_relative {J : ℂ} {V ε : ℝ}
+    (h : ‖J * (√(2*π*V) : ℂ) - 1‖ ≤ ε) :
+    |J.re * √(2*π*V) - 1| ≤ ε := by sorry
+end
+end Coupon.PaddingError
+namespace Coupon.DensityWindow
+open Real Filter Asymptotics
+open scoped Topology
+theorem density_error {M b m N d α D K : ℝ} (hm : 0 ≤ m) (hn : 0 < N)
+    (hN : N = M*b+m) (ha : 0 ≤ α) (hD : α ≤ D)
+    (hd : |d-M*b*α| ≤ K*(m+1)) :
+    |d/N-α| ≤ (K+D)*(m+1)/N := by sorry
+theorem density {a₀ a α D m M b N K d : ℝ}
+    (ha₀ : 1/2 < a₀) (ha : a₀ < a) (hα : a ≤ α) (hD : α ≤ D)
+    (hm : 0 ≤ m) (hM : 1 ≤ M) (hb : 1 ≤ b) (hN : N = M*b+m)
+    (hK : 0 ≤ K) (hd : |d-M*b*α| ≤ K*(m+1))
+    (hsmall : (K+D)*(m+1) ≤ min 1 (a-a₀)*M) :
+    a₀ ≤ d/N ∧ d/N ≤ D+1 := by sorry
+theorem relative_small {M b L : ℝ} (hM : 0 < M) (hb : 1 ≤ b) (hL : 0 ≤ L)
+    (hs : (2*L)^2 ≤ M) : L / √(M*b) ≤ 1/2 := by sorry
+variable {ι : Type*} {l : Filter ι} {M m : ι → ℝ}
+theorem relative_scale (hM : Tendsto M l atTop)
+    (hm : m =o[l] (fun i => √(M i))) :
+    Tendsto (fun i => (m i+1)/√(M i)) l (𝓝 0) := by sorry
+theorem linear_scale (hM : Tendsto M l atTop)
+    (hm : m =o[l] (fun i => √(M i))) :
+    Tendsto (fun i => (m i+1)/M i) l (𝓝 0) := by sorry
+theorem quadratic_scale (hM : Tendsto M l atTop)
+    (hm : m =o[l] (fun i => √(M i))) :
+    Tendsto (fun i => (m i+1)^2/M i) l (𝓝 0) := by sorry
+theorem padding_error_tends_to_zero (hM : Tendsto M l atTop)
+    (hm : m =o[l] (fun i => √(M i))) (A L : ℝ) :
+    Tendsto (fun i => A*(m i+1)^2/M i + 2*L/√(M i)) l (𝓝 0) := by sorry
+theorem eventually_linear (hM : Tendsto M l atTop)
+    (hm : m =o[l] (fun i => √(M i))) (A : ℝ) {η : ℝ} (hη : 0 < η) :
+    ∀ᶠ i in l, A*(m i+1) ≤ η*M i := by sorry
+theorem thresholds (hM : Tendsto M l atTop) (hm : m =o[l] (fun i => √(M i)))
+    {a₀ a c b L : ℝ} (ha : a₀ < a) (hc : 0 < c) (hb : 1 ≤ b) (hL : 0 ≤ L)
+    (K D C : ℝ) :
+    ∀ᶠ i in l, 1 ≤ M i ∧
+      (K+D)*(m i+1) ≤ min 1 (a-a₀)*M i ∧
+      C*(m i+1) ≤ c*(M i*b)/2 ∧ L/√(M i*b) ≤ 1/2 := by sorry
+theorem eventual_window (hM : Tendsto M l atTop) (hm : m =o[l] (fun i => √(M i)))
+    (hm₀ : ∀ᶠ i in l, 0 ≤ m i)
+    {a₀ a c b L K : ℝ} (ha₀ : 1/2 < a₀) (ha : a₀ < a) (hc : 0 < c)
+    (hb : 1 ≤ b) (hL : 0 ≤ L) (hK : 0 ≤ K) (D C : ℝ) :
+    ∀ᶠ i in l, 1 ≤ M i ∧ C*(m i+1) ≤ c*(M i*b)/2 ∧ L/√(M i*b) ≤ 1/2 ∧
+      ∀ α d : ℝ, a ≤ α → α ≤ D → |d-M i*b*α| ≤ K*(m i+1) →
+        a₀ ≤ d/(M i*b+m i) ∧ d/(M i*b+m i) ≤ D+1 := by sorry
+end Coupon.DensityWindow

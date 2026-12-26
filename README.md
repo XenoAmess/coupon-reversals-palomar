@@ -2,12 +2,12 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Uniform saddle interpolation for the actual auxiliary products on
-a common complex neighborhood of the growing density interval,
-with a relative error, positivity and exact coefficient extraction.
+Analytic estimates for convex combinations, stationary value and
+variance perturbations, and uniform density thresholds for the
+repeated graph construction.
 
-The targets include the uniform contour result. The perturbation
-estimate for remainders and the three main theorems are separate.
+The abstract perturbation estimates require derivative estimates
+and a bound for the relative error as inputs.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
