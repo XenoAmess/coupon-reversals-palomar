@@ -2,14 +2,13 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Auxiliary proofs for fair pair sampling on disjoint unions of even cycles.
-They include a support criterion, variation diminution, cycle recurrences,
-switch identities, count budgets and the finite 164-vertex example at the
-level of integer coefficient arrays.
+Combinatorial proofs for fair coupon collection. We enumerate actual
+draw words, count cyclic matchings and disjoint unions, and prove
+the exact comparison for the 164-vertex example at every draw count.
+We also formalize deletion and reinsertion bounds for support events.
 
-The main probability and asymptotic theorems are not fully formalized.
-In particular the recurrence checks for the finite example do not by
-themselves identify the coefficients with the draw probabilities.
+The finite probability comparisons use integer cross multiplication
+with positive denominators. The asymptotic theorems are not covered.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
