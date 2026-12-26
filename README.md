@@ -2,12 +2,12 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Uniform completion probability in the typical window of
-Section 7, including the exact integer draw counts and all admissible
-graphs. A direct proof via Poisson averages and monotonicity.
+Integer-mean Poisson mode and concentration in Section 5.
+Truncation of the Poisson sum with the rounded parameters of the
+uniform tail comparison in Section 7.2.
 
-The common leading probability alone does not determine
-reversal locations or the signs of small probability differences.
+The comparison of graph coefficients also needs the
+combinatorial identification of the kernel and the word counts.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
