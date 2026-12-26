@@ -227,6 +227,90 @@ structure Represents (P : ℂ → ℂ) (n : ℕ) (p : ℕ → ℝ) : Prop where
 def scale (n d : ℕ) : ℝ := (n:ℝ)^d / d.factorial
 end
 end Coupon.SeriesCoefficient
+namespace Coupon.RankBernstein
+open Filter Finset Polynomial
+open scoped unitInterval Topology
+noncomputable section
+def rounded {n : ℕ} (q : Fin (n+1) → ℚ) : Polynomial ℚ :=
+  ∑ k : Fin (n+1), Polynomial.C (q k) * bernsteinPolynomial ℚ n k
+end
+end Coupon.RankBernstein
+namespace Coupon.RankInteger
+open Finset Polynomial
+noncomputable section
+variable {σ : Type} [Fintype σ]
+def den (p : Polynomial ℚ) : ℕ := ∏ j ∈ p.support, (p.coeff j).den
+def common (P : σ → Polynomial ℚ) : ℕ := ∏ i, den (P i)
+theorem positive (P : σ → Polynomial ℚ) : 0 < common P := by sorry
+theorem divides (P : σ → Polynomial ℚ) (i : σ) (j : ℕ) (h : j ∈ (P i).support) :
+    ((P i).coeff j).den ∣ common P := by sorry
+def adjusted (N : ℕ) (a : ℚ) : ℤ := (↑(N / a.den):ℤ)*a.num
+theorem cast_adjusted {N : ℕ} {a : ℚ} (h : a.den ∣ N) :
+    (adjusted N a:ℝ) = (N:ℝ)*(a:ℝ) := by sorry
+def scaled (N : ℕ) (p : Polynomial ℚ) : Polynomial ℤ :=
+  ∑ j ∈ p.support, Polynomial.monomial j (adjusted N (p.coeff j))
+theorem clear (P : σ → Polynomial ℚ) (i : σ) (x : ℝ) :
+    eval₂ (Int.castRingHom ℝ) x (scaled (common P) (P i)) =
+      (common P:ℝ) * eval₂ (Rat.castHom ℝ) x (P i) := by sorry
+theorem gap (P : σ → Polynomial ℚ) (i j : σ) (x a b : ℝ)
+    (h : b+1 ≤ a) (hi : |eval₂ (Rat.castHom ℝ) x (P i) - a| < 1/4)
+    (hj : |eval₂ (Rat.castHom ℝ) x (P j) - b| < 1/4) :
+    (common P:ℝ)/2 < eval₂ (Int.castRingHom ℝ) x (scaled (common P) (P i)) -
+      eval₂ (Int.castRingHom ℝ) x (scaled (common P) (P j)) := by sorry
+end
+end Coupon.RankInteger
+namespace Coupon.RankLinear
+open Finset
+noncomputable section
+variable {ι : Type} [Fintype ι]
+variable (a b : ι → ℝ)
+def ramp (i j : ι) (x : ℝ) :=
+  if b i < a j then (a j-x)/(a j-b i)
+  else if b j < a i then (x-b j)/(a i-b j)
+  else 1
+def hat (i : ι) (x : ℝ) :=
+  max 0 (univ.inf' (show (univ : Finset ι).Nonempty from ⟨i,mem_univ i⟩) (fun j => ramp a b i j x))
+def score (z : ι → ℝ) (x : ℝ) := ∑ i, hat a b i x * z i
+theorem continuous (z : ι → ℝ) : Continuous (score a b z) := by sorry
+theorem one (i : ι) (hi : a i ≤ b i) (x : ℝ)
+    (h : ∀ j, b i < a j → x ≤ b i) (h' : ∀ j, b j < a i → a i ≤ x) :
+    hat a b i x = 1 := by sorry
+theorem zero (i j : ι) (hi : a i ≤ b i) (hj : a j ≤ b j) (x : ℝ)
+    (h : (b i < a j ∧ a j ≤ x) ∨ (b j < a i ∧ x ≤ b j)) :
+    hat a b i x = 0 := by sorry
+theorem fixed (z : ι → ℝ) (h : ∀ i, a i ≤ b i)
+    (sep : ∀ i j, i ≠ j → b i < a j ∨ b j < a i) (i : ι) (x : ℝ)
+    (l : ∀ j, b j < a i → a i ≤ x) (u : ∀ j, b i < a j → x ≤ b i) :
+    score a b z x = z i := by sorry
+theorem min_eq (i j : ι) (x t : ℝ) (ht : 0 ≤ t)
+    (eq : ramp a b i j x = t) (le : ∀ m, t ≤ ramp a b i m x) :
+    hat a b i x = t := by sorry
+theorem gap (z : ι → ℝ) (h : ∀ i, a i ≤ b i)
+    (i j : ι) (ij : b i < a j)
+    (adj : ∀ m, m ≠ i → m ≠ j → b m < a i ∨ b j < a m)
+    (x : ℝ) (l : b i ≤ x) (u : x ≤ a j) :
+    score a b z x = (a j-x)/(a j-b i)*z i + (x-b i)/(a j-b i)*z j := by sorry
+theorem extension (z : ι → ℝ) (h : ∀ i, a i ≤ b i)
+    (sep : ∀ i j, i ≠ j → Disjoint (Set.Icc (a i) (b i)) (Set.Icc (a j) (b j))) :
+    Continuous (score a b z) ∧
+    (∀ i, ∀ x ∈ Set.Icc (a i) (b i), score a b z x = z i) ∧
+    (∀ i, (∀ j, a i ≤ a j) → ∀ x ≤ a i, score a b z x = z i) ∧
+    (∀ i, (∀ j, b j ≤ b i) → ∀ x ≥ b i, score a b z x = z i) ∧
+    (∀ i j, b i < a j → (∀ m, m ≠ i → m ≠ j → b m < a i ∨ b j < a m) →
+      ∀ x ∈ Set.Icc (b i) (a j),
+      score a b z x = (a j-x)/(a j-b i)*z i + (x-b i)/(a j-b i)*z j) := by sorry
+open scoped unitInterval
+open Polynomial RankInteger
+theorem scores {τ : Type} [Fintype τ] (z : τ → ι → ℝ)
+    (h : ∀ i, a i ≤ b i)
+    (sep : ∀ i j, i ≠ j → Disjoint (Set.Icc (a i) (b i)) (Set.Icc (a j) (b j))) :
+    ∃ D : ℕ, 0 < D ∧ ∃ P : τ → Polynomial ℤ,
+      ∀ i, ∀ x : I, (x:ℝ) ∈ Set.Icc (a i) (b i) → ∀ u v,
+        z v i + 1 ≤ z u i →
+        (D:ℝ)/2 < eval₂ (Int.castRingHom ℝ) (x:ℝ) (P u) -
+          eval₂ (Int.castRingHom ℝ) (x:ℝ) (P v) := by sorry
+end
+end Coupon.RankLinear
 namespace Coupon
 def Sign (s : Bool) (x : Int) : Prop := if s then 0 < x else x < 0
 def Alt (f : Nat → Int) : Nat → Bool → Nat → Prop
@@ -365,6 +449,7 @@ def supports (g : List Nat) : List Nat :=
 def following : List Nat → Nat → Nat
   | [], i => i
   | n::g, i => if i < n then (i+1) % n else n + following g (i-n)
+theorem following_lt (g : List Nat) (i : Nat) (hi : i < g.sum) : following g i < g.sum := by sorry
 def left (g : List Nat) (v : Fin g.sum) : Nat := v.val
 def right (g : List Nat) (v : Fin g.sum) : Nat := following g v.val
 noncomputable def successes (g : List Nat) (d : Nat) : Nat :=
@@ -476,24 +561,6 @@ def coefficient (g : List ℕ) (d : ℕ) :=
   iteratedDeriv d (fun t : ℝ => LogSwitch.coverProduct (exp t-1) g) 0 / (d.factorial:ℝ)
 end
 end Coupon.ProbabilityBridge
-namespace Coupon
-open Lean.Grind
-variable {R : Type} [Lean.Grind.CommRing R]
-def cycle (y : R) : Nat → R
-  | 0 => 2
-  | 1 => y
-  | r+2 => y*(cycle y (r+1) + cycle y r)
-def pairs : List Nat → List (Nat × Nat)
-  | [] => [(0,0)]
-  | r::rs => (pairs rs).map (fun (i,j) => (r+i,j)) ++
-      (pairs rs).map (fun (i,j) => (i,r+j))
-def termSum (w : Nat × Nat → R) : List (Nat × Nat) → R
-  | [] => 0
-  | p::ps => w p + termSum w ps
-def coverProduct (y : R) : List Nat → R
-  | [] => 1
-  | r::rs => cycle y r * coverProduct y rs
-end Coupon
 namespace Coupon.TailCounts
 open Deletion TailWindow Real Filter Finset
 noncomputable section
@@ -511,169 +578,92 @@ def singletons (A : List ℕ) := A.map fun i => [i]
 def weight (d k : ℕ) : ℝ := (k.factorial : ℝ) * WordSeries.stirling d k
 end
 end Coupon.TailOnto
-namespace Coupon.TailTrace
-open TailWindow TailOnto Real Filter
+namespace Coupon.Occupancy
+open Finset Real MixtureMoments
 noncomputable section
-def tr (W : ℕ → ℝ) : ℕ → ℕ → ℝ
-  | 0, j => W j + W j
-  | 1, j => W (j+1)
-  | r+2, j => tr W (r+1) (j+1) + tr W r (j+1)
-def prod (W : ℕ → ℝ) : List ℕ → ℕ → ℝ
-  | [] => W
-  | r :: g => tr (prod W g) r
-def rest (g : List ℕ) (r : ℕ) := if r = 0 then g else r :: g
-def K (g : List ℕ) (j r d : ℕ) := prod (weight d) (rest g r) j
+variable {n : ℕ}
+def occ (w : List (Fin n)) (i : Fin n) := w.count i
+def total (c : Fin n → ℕ) := ∑ i, c i
+def fac (c : Fin n → ℕ) := ∏ i, (c i).factorial
+def drop (c : Fin n → ℕ) (i j : Fin n) := if j=i then c i-1 else c j
+def sample (n d : ℕ) := Deletion.words (List.finRange n) d
+def num (c : Fin n → ℕ) (d : ℕ) :=
+  (sample n d).countP (fun w => decide (occ w = c))
+theorem to_words (n d : ℕ) :
+    (sample n d).map (List.map Fin.val) = Words.words (List.range n) d := by sorry
+theorem cardinal (n d : ℕ) : (sample n d).length = n^d := by sorry
+theorem total_occ (w : List (Fin n)) : total (occ w) = w.length := by sorry
+theorem uncons (c : Fin n → ℕ) (i : Fin n) (w : List (Fin n)) :
+    occ (i::w) = c ↔ 0 < c i ∧ occ w = drop c i := by sorry
+theorem total_drop (c : Fin n → ℕ) (i : Fin n) (p : 0 < c i) :
+    total (drop c i)+1 = total c := by sorry
+theorem fac_drop (c : Fin n → ℕ) (i : Fin n) (p : 0 < c i) :
+    fac c = fac (drop c i) * c i := by sorry
+theorem step (c : Fin n → ℕ) (d : ℕ) :
+    num c (d+1) = ∑ i, if 0 < c i then num (drop c i) d else 0 := by sorry
+theorem multinomial (c : Fin n → ℕ) (d : ℕ) (hc : total c = d) :
+    num c d * fac c = d.factorial := by sorry
+def joint (t : ℝ) (c : Fin n → ℕ) := ∏ i, poisson t (c i)
+theorem product (t : ℝ) (c : Fin n → ℕ) :
+    joint t c = exp (-(n*t)) * t^(total c)/(fac c:ℝ) := by sorry
+theorem atom (t : ℝ) (hn : 0 < n) (d : ℕ) (c : Fin n → ℕ) (hc : total c = d) :
+    joint t c = poisson (n*t) d * ((num c d : ℝ) / (n:ℝ)^d) := by sorry
+theorem num_zero (c : Fin n → ℕ) (d : ℕ) (h : total c ≠ d) : num c d = 0 := by sorry
+theorem occurrences (W : List (List (Fin n))) :
+    HasSum (fun c => ((W.countP fun w => decide (occ w=c) : ℕ) : ℝ)) (W.length:ℝ) := by sorry
+theorem total_mass (t : ℝ) (hn : 0 < n) (d : ℕ) :
+    HasSum (fun c : Fin n → ℕ => if total c = d then joint t c else 0)
+      (poisson (n*t) d) := by sorry
+theorem conditional (t : ℝ) (ht : 0 < t) (hn : 0 < n) (d : ℕ) (c : Fin n → ℕ) :
+    (if total c = d then joint t c else 0) /
+      (∑' a : Fin n → ℕ, if total a = d then joint t a else 0) =
+      (num c d : ℝ) / (sample n d).length := by sorry
 end
-end Coupon.TailTrace
-namespace Coupon.TailKernel
-open TailTrace TailWindow TailOnto Real Filter
+end Coupon.Occupancy
+namespace Coupon.Alternating
+open Filter Real Finset Occupancy
+open MixtureMoments (poisson)
 noncomputable section
-def egf (W : ℕ → ℝ) (t v : ℝ) :=
-  HasSum (fun d : ℕ => W d * t^d / d.factorial) v
-def Bfun (g : List ℕ) (j r : ℕ) (t : ℝ) :=
-  let y := exp t - 1
-  coverProduct y g * y^j * (if r = 0 then 1 else Coupon.cycle y r)
-def kernel (g : List ℕ) (j r d : ℕ) :=
-  (d.factorial : ℝ) * (iteratedDeriv d (Bfun g j r) 0 / d.factorial)
+theorem joint_mass (t : ℝ) (n : ℕ) : HasSum (joint (n:=n) t) 1 := by sorry
+def pair (t : ℝ) (p : ℕ × ℕ) :=
+  if 0 < p.1+p.2 then poisson t p.1 * poisson t p.2 else 0
+theorem pair_pos {t : ℝ} (ht : 0 < t) : 0 ≤ pair t := by sorry
+theorem pair_sum {t : ℝ} (ht : 0 < t) : HasSum (pair t) (1-exp (-2*t)) := by sorry
+def hit {n : ℕ} (c : Fin n → ℕ) := ∀ i : ℕ, ∀ h : 2*i+1 < n,
+  0 < c ⟨2*i,by omega⟩ + c ⟨2*i+1,h⟩
+theorem shift {n : ℕ} (u v : ℕ) (c : Fin n → ℕ) :
+    hit (Fin.cons u (Fin.cons v c)) ↔ 0 < u+v ∧ hit c := by sorry
+open scoped Classical in
+def mass (t : ℝ) {n : ℕ} (c : Fin n → ℕ) := if hit c then joint t c else 0
+theorem two_more (t : ℝ) {n : ℕ} (x : ℕ × ℕ) (c : Fin n → ℕ) :
+    mass t (Fin.cons x.1 (Fin.cons x.2 c)) = pair t x * mass t c := by sorry
+theorem probability {t : ℝ} (ht : 0 < t) (n : ℕ) (he : n%2 = 0) :
+    HasSum (mass (n:=n) t) ((1-exp (-2*t))^(n/2)) := by sorry
+open Unions
+theorem successor (g : List ℕ) (hg : admissible g) (i : ℕ)
+    (hi : i < g.sum) (he : i%2 = 0) : following g i = i+1 := by sorry
+def selected (g : List ℕ) (c : Fin g.sum → ℕ) :=
+  ∀ v : Fin g.sum, v.val%2=0 →
+    0 < c v + c ⟨following g v.val,following_lt g v.val v.isLt⟩
+theorem iff_hit (g : List ℕ) (hg : admissible g) (c : Fin g.sum → ℕ) :
+    selected g c ↔ hit c := by sorry
+theorem partition (g : List ℕ) (hg : admissible g) (i : Fin g.sum) :
+    ∃! v : Fin g.sum, v.val%2=0 ∧ (left g v = i.val ∨ right g v = i.val) := by sorry
+open scoped Classical
+theorem selected_mass (g : List ℕ) (hg : admissible g) (t : ℝ) (ht : 0 < t) :
+    HasSum (fun c : Fin g.sum → ℕ => if selected g c then joint t c else 0)
+      ((1-exp (-2*t))^(g.sum/2)) := by sorry
+def full (g : List ℕ) (c : Fin g.sum → ℕ) :=
+  ∀ v : Fin g.sum, 0 < c v + c ⟨following g v.val,following_lt g v.val v.isLt⟩
+theorem full_occ (g : List ℕ) (w : List (Fin g.sum)) :
+    Words.covered (left g) (right g) (Words.seen (w.map Fin.val)) ↔ full g (occ w) := by sorry
+theorem success_sum (g : List ℕ) (d : ℕ) :
+    HasSum (fun c : Fin g.sum → ℕ => if full g c then (num c d:ℝ) else 0)
+      (successes g d:ℝ) := by sorry
+theorem conditioned_cap (g : List ℕ) (hg : admissible g) (hn : 0 < g.sum)
+    (d : ℕ) (hd : 0 < d) :
+    poisson d d * ProbabilityBridge.probability g d ≤ (1-exp (-2*d/(g.sum:ℝ)))^(g.sum/2) := by sorry
+theorem mode_lower (d : ℕ) (hd : 0 < d) :
+    (3:ℝ)/20 / √(d:ℝ) ≤ poisson d d := by sorry
 end
-end Coupon.TailKernel
-namespace Coupon.TailWords
-open TailKernel WordSeries WordBridgeTest Unions Real
-noncomputable section
-def blocks (g : List ℕ) (j r : ℕ) := List.replicate j 1 ++ TailTrace.rest g r
-def clauses (g : List ℕ) :=
-  (List.finRange g.sum).map fun v => [left g v, right g v]
-def hits (g : List ℕ) (P : ℕ → Prop) := Words.covered (left g) (right g) P
-open TailOnto
-def renumber := codeLetter (codeLetter (id : ℕ → ℕ))
-end
-end Coupon.TailWords
-namespace Coupon.TailSign
-open Finset Real Filter TailKernel TailWindow
-noncomputable section
-def sequence (g : List ℕ) (m k d i : ℕ) :=
-  kernel g (k+2*i) (m-2*(k+2*i)) d
-end
-end Coupon.TailSign
-namespace Coupon.TailSubsets
-open Finset Filter
-noncomputable section
-def choices (g : List ℕ) (j : ℕ) :=
-  (pairs g).countP (fun p => decide (p.2 = j))
-def diff (l r : List ℕ) (j : ℕ) := (choices l j:ℝ) - choices r j
-end
-end Coupon.TailSubsets
-namespace Coupon.TailPair
-open Finset TailSubsets
-noncomputable section
-theorem member (g : List ℕ) (p : ℕ × ℕ) (h : p ∈ pairs g) :
-    p.1+p.2 = g.sum := by sorry
-theorem flipped (g : List ℕ) :
-    ((pairs g).map Prod.swap).Perm (pairs g) := by sorry
-theorem mirror (g : List ℕ) (j : ℕ) (h : j ≤ g.sum) :
-    choices g (g.sum-j) = choices g j := by sorry
-theorem parity (g : List ℕ) (hg : ∀ r ∈ g, r%2=0) (j : ℕ) (hj : j%2 ≠ 0) :
-    choices g j = 0 := by sorry
-theorem group (u v : ℂ) (m : ℕ) (l : List (ℕ × ℕ))
-    (h : ∀ p ∈ l, p.1+p.2 = m) :
-    termSum (fun p => u^p.1*v^p.2) l =
-      ∑ j ∈ Finset.range (m+1), (l.countP fun p => decide (p.2=j) : ℂ)*(u^(m-j)*v^j) := by sorry
-theorem product (g : List ℕ) (y u v : ℂ) (a : u+v=y) (b : u*v= -y) :
-    coverProduct y g =
-      ∑ j ∈ Finset.range (g.sum+1), (choices g j:ℂ)*(u^(g.sum-j)*v^j) := by sorry
-def fold (m : ℕ) (F : ℕ → ℂ) (j : ℕ) :=
-  (if 2*j ≤ m then F j else 0) + (if 2*j < m then F (m-j) else 0)
-theorem pack (F : ℕ → ℂ) (m : ℕ) :
-    ∑ j ∈ Finset.range (m+1), F j = ∑ j ∈ Finset.range (m+1), fold m F j := by sorry
-theorem roots (y : ℝ) : ∃ u v : ℂ, u+v=y ∧ u*v= -(y:ℂ) := by sorry
-def part (l r : List ℕ) (u v : ℂ) (i : ℕ) :=
-  (diff l r i:ℂ) * (u^(l.sum-i)*v^i)
-theorem signed (l r : List ℕ) (e : r.sum = l.sum)
-    (y u v : ℂ) (a : u+v=y) (b : u*v= -y) :
-    coverProduct y l - coverProduct y r =
-      ∑ i ∈ Finset.range (l.sum+1), fold l.sum (part l r u v) i := by sorry
-theorem even_term (l r : List ℕ) (e : r.sum = l.sum)
-    (y u v : ℂ) (a : u+v=y) (b : u*v= -y) (i : ℕ) (p : i%2=0) (hi : 2*i ≤ l.sum) :
-    fold l.sum (part l r u v) i = (diff l r i:ℂ)*y^i*
-      (if l.sum-2*i = 0 then 1 else Coupon.cycle y (l.sum-2*i)) := by sorry
-theorem vanish (l r : List ℕ) (k j : ℕ) (e : r.sum = l.sum)
-    (hk : 0 < k) (hl : ∀ i ∈ l, k ≤ i) (hr : ∀ i ∈ r, k ≤ i)
-    (el : ∀ i ∈ l, i%2=0) (er : ∀ i ∈ r, i%2=0)
-    (h : j < k ∨ j%2 ≠ 0) (hj : 2*j ≤ l.sum) (u v : ℂ) :
-    fold l.sum (part l r u v) j = 0 := by sorry
-theorem restrict (l r : List ℕ) (k : ℕ) (e : r.sum = l.sum)
-    (hk : 0 < k) (ek : k%2=0) (sk : 2*k ≤ l.sum)
-    (hl : ∀ i ∈ l, k ≤ i) (hr : ∀ i ∈ r, k ≤ i)
-    (el : ∀ i ∈ l, i%2=0) (er : ∀ i ∈ r, i%2=0) (u v : ℂ) :
-    ∑ j ∈ Finset.range (l.sum+1), fold l.sum (part l r u v) j =
-      ∑ i ∈ Finset.range ((l.sum-2*k)/4+1), fold l.sum (part l r u v) (k+2*i) := by sorry
-theorem coe_cycle (y : ℝ) (r : ℕ) : ((Coupon.cycle y r:ℝ):ℂ) = Coupon.cycle (y:ℂ) r := by sorry
-theorem coe_product (y : ℝ) (g : List ℕ) :
-    ((Coupon.coverProduct y g:ℝ):ℂ) = Coupon.coverProduct (y:ℂ) g := by sorry
-theorem real_difference (l r : List ℕ) (k : ℕ) (e : r.sum = l.sum)
-    (hk : 0 < k) (ek : k%2=0) (sk : 2*k ≤ l.sum)
-    (hl : ∀ i ∈ l, k ≤ i) (hr : ∀ i ∈ r, k ≤ i)
-    (el : ∀ i ∈ l, i%2=0) (er : ∀ i ∈ r, i%2=0) (y : ℝ) :
-    coverProduct y l - coverProduct y r =
-      ∑ i ∈ Finset.range ((l.sum-2*k)/4+1),
-        diff l r (k+2*i) * y^(k+2*i) *
-          (if l.sum-2*(k+2*i) = 0 then 1 else Coupon.cycle y (l.sum-2*(k+2*i))) := by sorry
-end
-end Coupon.TailPair
-namespace Coupon.TailDifference
-open TailKernel TailSubsets TailPair Finset Unions Real Filter
-noncomputable section
-theorem append (y : ℝ) (g a : List ℕ) :
-    Coupon.coverProduct y (g++a) = Coupon.coverProduct y g * Coupon.coverProduct y a := by sorry
-theorem perm (y : ℝ) {g h : List ℕ} (e : g.Perm h) :
-    Coupon.coverProduct y g = Coupon.coverProduct y h := by sorry
-def good (g : List ℕ) (k : ℕ) := ∀ i ∈ g, k ≤ i ∧ i%2 = 0
-def sum (g l r : List ℕ) (k d : ℕ) :=
-  ∑ i ∈ Finset.range ((l.sum-2*k)/4+1),
-    diff l r (k+2*i) * TailSign.sequence g l.sum k d i
-def value (g l r : List ℕ) (t : ℝ) :=
-  let y := exp t-1
-  Coupon.coverProduct y g * (Coupon.coverProduct y l - Coupon.coverProduct y r)
-theorem series (g l r : List ℕ) (k : ℕ) (e : r.sum = l.sum)
-    (hk : 0 < k) (ek : k%2 = 0) (sk : 2*k ≤ l.sum) (hl : good l k) (hr : good r k)
-    (t : ℝ) :
-    egf (sum g l r k) t (value g l r t) := by sorry
-theorem unique {U V : ℕ → ℝ} {f : ℝ → ℝ}
-    (a : ∀ t, egf U t (f t)) (b : ∀ t, egf V t (f t)) (d : ℕ) : U d = V d := by sorry
-theorem actual (A B g l r : List ℕ) (k d : ℕ) (e : r.sum = l.sum)
-    (ha : admissible A) (hb : admissible B)
-    (pa : A.Perm (g++l)) (pb : B.Perm (g++r))
-    (hk : 0 < k) (ek : k%2 = 0) (sk : 2*k ≤ l.sum) (hl : good l k) (hr : good r k) :
-    (successes A d:ℝ) - successes B d = sum g l r k d := by sorry
-end
-end Coupon.TailDifference
-namespace Coupon.TailFinish
-open TailDifference TailSubsets ProbabilityBridge Unions Filter
-noncomputable section
-def common (A B : List ℕ) := A.diff (A.diff B)
-theorem cancel (A B : List ℕ) :
-    A.Perm (common A B ++ A.diff B) ∧ B.Perm (common A B ++ B.diff A) := by sorry
-theorem at_least (g : List ℕ) (k : ℕ) (h : ∀ i ∈ g, k ≤ i) :
-    k*g.length ≤ g.sum := by sorry
-theorem lower (A B : List ℕ) (k : ℕ) (ha : admissible A)
-    (h : ∀ i < k, A.count i = B.count i) : good (A.diff B) k := by sorry
-theorem size (l r : List ℕ) (k : ℕ) (e : r.sum = l.sum)
-    (hk : 0 < k) (hl : good l k) (hr : good r k) (cl : 0 < l.count k) (cr : r.count k = 0) :
-    2*k ≤ l.sum := by sorry
-theorem finish :
-    ∀ᶠ n : ℕ in atTop, ∀ (A B : List ℕ) (k d : ℕ),
-      admissible A → admissible B → A.sum = n → B.sum = n →
-      (∀ i < k, A.count i = B.count i) → B.count k < A.count k →
-      TailWindow.start n 20 ≤ d → probability B d < probability A d := by sorry
-theorem equal {A B : List ℕ} (ha : admissible A) (hb : admissible B)
-    (h : ∀ i, A.count i = B.count i) (d : ℕ) : probability A d = probability B d := by sorry
-theorem direction :
-    ∀ᶠ n : ℕ in atTop, ∀ (A B : List ℕ),
-      admissible A → admissible B → A.sum = n → B.sum = n →
-      (∀ d : ℕ, probability A d = probability B d) ∨
-      ∃ k : ℕ, (∀ i < k, A.count i = B.count i) ∧ A.count k ≠ B.count k ∧
-        ∀ d : ℕ, TailWindow.start n 20 ≤ d →
-        ((B.count k < A.count k ∧ probability B d < probability A d) ∨
-         (A.count k < B.count k ∧ probability A d < probability B d)) := by sorry
-end
-end Coupon.TailFinish
+end Coupon.Alternating

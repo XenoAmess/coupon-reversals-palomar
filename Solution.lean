@@ -2281,6 +2281,280 @@ theorem comparison_from_integrals (hn : 0 < n) (hp : Represents P n p) (hq : Rep
     log_exp_ratio hn hp hq d x y hP hQ ha hb, exp_threshold_iff hn hp hq d x y hP hQ ha hb⟩
 end
 end Coupon.SeriesCoefficient
+namespace Coupon.RankBernstein
+open Filter Finset Polynomial
+open scoped unitInterval Topology
+noncomputable section
+theorem weights (n : ℕ) (x : I) :
+    (∀ k : Fin (n+1), 0 ≤ bernstein n k x) ∧
+    (∑ k : Fin (n+1), bernstein n k x) = 1 :=
+  ⟨fun _ => bernstein_nonneg, bernstein.probability n x⟩
+theorem variance {n : ℕ} (hn : 0 < n) (x : I) :
+    (∑ k : Fin (n+1), ((x:ℝ) - (k:ℝ)/n)^2 * bernstein n k x) ≤ 1/(4*(n:ℝ)) := by
+  change (∑ k : Fin (n+1), ((x:ℝ) - (bernstein.z k:ℝ))^2 * bernstein n k x) ≤ _
+  rw [bernstein.variance hn.ne',div_le_div_iff₀ (by positivity) (by positivity)]
+  nlinarith [mul_nonneg (Nat.cast_nonneg (α := ℝ) n) (sq_nonneg (2*(x:ℝ)-1))]
+theorem uniform (f : C(I, ℝ)) {ε : ℝ} (hε : 0 < ε) :
+    ∀ᶠ n : ℕ in atTop, ∀ x : I, |bernsteinApproximation n f x - f x| < ε := by
+  filter_upwards [(bernsteinApproximation_uniform f).eventually
+    (Metric.ball_mem_nhds f hε)] with n hn
+  intro x
+  rw [← Real.dist_eq]
+  exact lt_of_le_of_lt (ContinuousMap.dist_apply_le_dist x) (Metric.mem_ball.mp hn)
+def rounded {n : ℕ} (q : Fin (n+1) → ℚ) : Polynomial ℚ :=
+  ∑ k : Fin (n+1), Polynomial.C (q k) * bernsteinPolynomial ℚ n k
+theorem rounded_value {n : ℕ} (q : Fin (n+1) → ℚ) (x : I) :
+    eval₂ (Rat.castHom ℝ) (x:ℝ) (rounded q) =
+      ∑ k : Fin (n+1), bernstein n k x * q k := by
+  rw [rounded,eval₂_finsetSum]
+  apply sum_congr rfl
+  intro k _
+  simp [bernsteinPolynomial,bernstein_apply,eval₂_pow,eval₂_sub]
+  ring
+theorem perturb {n : ℕ} (f : C(I, ℝ)) (q : Fin (n+1) → ℚ) {D : ℝ}
+    (hq : ∀ k, |(q k:ℝ) - f (bernstein.z k)| ≤ D) (x : I) :
+    |eval₂ (Rat.castHom ℝ) (x:ℝ) (rounded q) - bernsteinApproximation n f x| ≤ D := by
+  rw [rounded_value,bernsteinApproximation.apply,← sum_sub_distrib]
+  apply (abs_sum_le_sum_abs _ _).trans
+  have h : (∑ k : Fin (n+1), bernstein n k x * D) = D := by
+    rw [← sum_mul,bernstein.probability,one_mul]
+  refine le_trans (sum_le_sum ?_) h.le
+  intro k _
+  rw [smul_eq_mul,← mul_sub,abs_mul,abs_of_nonneg bernstein_nonneg]
+  exact mul_le_mul_of_nonneg_left (hq k) bernstein_nonneg
+theorem rational (f : C(I, ℝ)) {ε : ℝ} (hε : 0 < ε) :
+    ∀ᶠ n : ℕ in atTop, ∃ q : Fin (n+1) → ℚ,
+      ∀ x : I, |eval₂ (Rat.castHom ℝ) (x:ℝ) (rounded q) - f x| < ε := by
+  filter_upwards [uniform f (half_pos hε)] with n hn
+  choose q hq using fun k : Fin (n+1) => exists_rat_btwn
+    (show f (bernstein.z k)-ε/2 < f (bernstein.z k)+ε/2 by linarith)
+  have h (k) : |(q k:ℝ) - f (bernstein.z k)| ≤ ε/2 :=
+    abs_le.mpr ⟨by linarith [(hq k).1],by linarith [(hq k).2]⟩
+  refine ⟨q,fun x => ?_⟩
+  apply lt_of_le_of_lt (abs_sub_le _ (bernsteinApproximation n f x) _)
+  linarith [perturb f q h x,hn x]
+end
+end Coupon.RankBernstein
+namespace Coupon.RankInteger
+open Finset Polynomial
+noncomputable section
+variable {σ : Type} [Fintype σ]
+def den (p : Polynomial ℚ) : ℕ := ∏ j ∈ p.support, (p.coeff j).den
+def common (P : σ → Polynomial ℚ) : ℕ := ∏ i, den (P i)
+theorem positive (P : σ → Polynomial ℚ) : 0 < common P := by
+  exact Finset.prod_pos fun i _ => Finset.prod_pos fun j _ => Rat.den_pos _
+theorem divides (P : σ → Polynomial ℚ) (i : σ) (j : ℕ) (h : j ∈ (P i).support) :
+    ((P i).coeff j).den ∣ common P :=
+  dvd_trans (Finset.dvd_prod_of_mem (fun t => ((P i).coeff t).den) h)
+    (Finset.dvd_prod_of_mem (fun t => den (P t)) (Finset.mem_univ i))
+def adjusted (N : ℕ) (a : ℚ) : ℤ := (↑(N / a.den):ℤ)*a.num
+theorem cast_adjusted {N : ℕ} {a : ℚ} (h : a.den ∣ N) :
+    (adjusted N a:ℝ) = (N:ℝ)*(a:ℝ) := by
+  unfold adjusted
+  rw [Rat.cast_def]
+  rw [Int.cast_mul,Int.cast_natCast]
+  rw [← mul_div_assoc,eq_div_iff (by positivity : (a.den:ℝ) ≠ 0)]
+  have e : (↑(N/a.den):ℝ) * a.den = N := by exact_mod_cast Nat.div_mul_cancel h
+  rw [mul_right_comm, e]
+def scaled (N : ℕ) (p : Polynomial ℚ) : Polynomial ℤ :=
+  ∑ j ∈ p.support, Polynomial.monomial j (adjusted N (p.coeff j))
+theorem clear (P : σ → Polynomial ℚ) (i : σ) (x : ℝ) :
+    eval₂ (Int.castRingHom ℝ) x (scaled (common P) (P i)) =
+      (common P:ℝ) * eval₂ (Rat.castHom ℝ) x (P i) := by
+  rw [scaled,eval₂_finsetSum,eval₂_eq_sum,Polynomial.sum_def,Finset.mul_sum]
+  apply Finset.sum_congr rfl
+  intro j hj
+  rw [eval₂_monomial,Int.coe_castRingHom,Rat.coe_castHom,cast_adjusted (divides P i j hj),mul_assoc]
+theorem gap (P : σ → Polynomial ℚ) (i j : σ) (x a b : ℝ)
+    (h : b+1 ≤ a) (hi : |eval₂ (Rat.castHom ℝ) x (P i) - a| < 1/4)
+    (hj : |eval₂ (Rat.castHom ℝ) x (P j) - b| < 1/4) :
+    (common P:ℝ)/2 < eval₂ (Int.castRingHom ℝ) x (scaled (common P) (P i)) -
+      eval₂ (Int.castRingHom ℝ) x (scaled (common P) (P j)) := by
+  rw [clear,clear,← mul_sub,div_eq_mul_one_div]
+  apply mul_lt_mul_of_pos_left _ (by exact_mod_cast positive P)
+  linarith [(abs_lt.mp hi).1, (abs_lt.mp hj).2]
+end
+end Coupon.RankInteger
+namespace Coupon.RankLinear
+open Finset
+noncomputable section
+variable {ι : Type} [Fintype ι]
+variable (a b : ι → ℝ)
+def ramp (i j : ι) (x : ℝ) :=
+  if b i < a j then (a j-x)/(a j-b i)
+  else if b j < a i then (x-b j)/(a i-b j)
+  else 1
+def hat (i : ι) (x : ℝ) :=
+  max 0 (univ.inf' (show (univ : Finset ι).Nonempty from ⟨i,mem_univ i⟩) (fun j => ramp a b i j x))
+def score (z : ι → ℝ) (x : ℝ) := ∑ i, hat a b i x * z i
+theorem continuous (z : ι → ℝ) : Continuous (score a b z) := by
+  apply continuous_finsetSum
+  intro i _
+  apply Continuous.mul _ continuous_const
+  have c : Continuous (univ.inf' (show (univ : Finset ι).Nonempty from ⟨i,mem_univ i⟩) (ramp a b i)) := by
+    apply Continuous.finset_inf'
+    intro j _
+    unfold ramp
+    split_ifs <;> fun_prop
+  have h : Continuous (fun x => univ.inf' (show (univ : Finset ι).Nonempty from ⟨i,mem_univ i⟩) (fun j => ramp a b i j x)) := by
+    have e : (fun x => univ.inf' (show (univ : Finset ι).Nonempty from ⟨i,mem_univ i⟩) (fun j => ramp a b i j x)) =
+        univ.inf' (show (univ : Finset ι).Nonempty from ⟨i,mem_univ i⟩) (ramp a b i) := by
+      funext x
+      rw [Finset.inf'_apply]
+    rw [e]
+    exact c
+  exact (continuous_const (y:=(0:ℝ))).max h
+theorem one (i : ι) (hi : a i ≤ b i) (x : ℝ)
+    (h : ∀ j, b i < a j → x ≤ b i) (h' : ∀ j, b j < a i → a i ≤ x) :
+    hat a b i x = 1 := by
+  unfold hat
+  have he : (univ.inf' (show (univ : Finset ι).Nonempty from ⟨i,mem_univ i⟩) (fun j => ramp a b i j x)) = 1 := by
+    apply le_antisymm
+    · apply le_trans (Finset.inf'_le _ (mem_univ i))
+      simp [ramp,not_lt.mpr hi]
+    · apply Finset.le_inf'
+      intro j _
+      unfold ramp
+      split
+      next e => rw [le_div_iff₀ (by linarith : 0 < a j - b i)]; linarith [h j e]
+      next =>
+        split
+        next e => rw [le_div_iff₀ (by linarith : 0 < a i - b j)]; linarith [h' j e]
+        next => exact le_rfl
+  rw [he,max_eq_right zero_le_one]
+theorem zero (i j : ι) (hi : a i ≤ b i) (hj : a j ≤ b j) (x : ℝ)
+    (h : (b i < a j ∧ a j ≤ x) ∨ (b j < a i ∧ x ≤ b j)) :
+    hat a b i x = 0 := by
+  apply max_eq_left
+  apply le_trans (Finset.inf'_le _ (mem_univ j))
+  unfold ramp
+  rcases h with ⟨e,f⟩ | ⟨e,f⟩
+  · rw [ite_eq_left e]
+    exact div_nonpos_of_nonpos_of_nonneg (by linarith) (by linarith)
+  · rw [ite_eq_right (by linarith : ¬ b i < a j), ite_eq_left e]
+    exact div_nonpos_of_nonpos_of_nonneg (by linarith) (by linarith)
+theorem fixed (z : ι → ℝ) (h : ∀ i, a i ≤ b i)
+    (sep : ∀ i j, i ≠ j → b i < a j ∨ b j < a i) (i : ι) (x : ℝ)
+    (l : ∀ j, b j < a i → a i ≤ x) (u : ∀ j, b i < a j → x ≤ b i) :
+    score a b z x = z i := by
+  unfold score
+  rw [Finset.sum_eq_single i, one a b i (h i) x u l, one_mul]
+  · intro j _ e
+    have hz := zero a b j i (h j) (h i) x (by
+      rcases sep j i e with p|p
+      · exact .inl ⟨p,l j p⟩
+      · exact .inr ⟨p,u j p⟩)
+    rw [hz,zero_mul]
+  · simp
+theorem min_eq (i j : ι) (x t : ℝ) (ht : 0 ≤ t)
+    (eq : ramp a b i j x = t) (le : ∀ m, t ≤ ramp a b i m x) :
+    hat a b i x = t := by
+  apply le_antisymm
+  · exact max_le ht ((Finset.inf'_le _ (mem_univ j)).trans eq.le)
+  · exact le_trans (Finset.le_inf' (show (univ : Finset ι).Nonempty from ⟨i,mem_univ i⟩) (fun m => ramp a b i m x) (fun m _ => le m)) (le_max_right _ _)
+theorem gap (z : ι → ℝ) (h : ∀ i, a i ≤ b i)
+    (i j : ι) (ij : b i < a j)
+    (adj : ∀ m, m ≠ i → m ≠ j → b m < a i ∨ b j < a m)
+    (x : ℝ) (l : b i ≤ x) (u : x ≤ a j) :
+    score a b z x = (a j-x)/(a j-b i)*z i + (x-b i)/(a j-b i)*z j := by
+  classical
+  have hi := h i
+  have hj := h j
+  have p : 0 < a j - b i := by linarith
+  have ei : i ≠ j := by intro e; subst j; linarith
+  have t : (a j-x)/(a j-b i) ≤ 1 := by rw [div_le_iff₀ p]; linarith
+  have v : (x-b i)/(a j-b i) ≤ 1 := by rw [div_le_iff₀ p]; linarith
+  have fi : hat a b i x = (a j-x)/(a j-b i) := by
+    apply min_eq a b i j x _ (div_nonneg (by linarith) p.le) (by simp [ramp,ij])
+    intro m
+    have hm := h m
+    by_cases e : m=i
+    · subst m; simpa [ramp,not_lt.mpr hi] using t
+    by_cases f : m=j
+    · subst m; simp [ramp,ij]
+    rcases adj m e f with g|g
+    · rw [ramp,ite_eq_right (by linarith : ¬ b i < a m),ite_eq_left g]
+      apply t.trans
+      rw [le_div_iff₀ (by linarith : 0 < a i - b m)]
+      linarith
+    · rw [ramp,ite_eq_left (by linarith : b i < a m),
+        div_le_div_iff₀ p (by linarith : 0 < a m-b i)]
+      nlinarith [mul_nonneg (sub_nonneg.mpr l) (show 0 ≤ a m - a j by linarith)]
+  have fj : hat a b j x = (x-b i)/(a j-b i) := by
+    have q : ¬ b j < a i := by linarith
+    apply min_eq a b j i x _ (div_nonneg (by linarith) p.le) (by simp [ramp,ij,q])
+    intro m
+    have hm := h m
+    by_cases e : m=i
+    · subst m; simp [ramp,ij,q]
+    by_cases f : m=j
+    · subst m; simpa [ramp,not_lt.mpr hj] using v
+    rcases adj m e f with g|g
+    · rw [ramp,ite_eq_right (by linarith : ¬ b j < a m),
+        ite_eq_left (by linarith : b m < a j),div_le_div_iff₀ p (by linarith : 0 < a j-b m)]
+      nlinarith [mul_nonneg (sub_nonneg.mpr u) (show 0 ≤ b i - b m by linarith)]
+    · rw [ramp,ite_eq_left g]
+      apply v.trans
+      rw [le_div_iff₀ (by linarith : 0 < a m - b j)]
+      linarith
+  have eq : ∑ m ∈ ({i,j} : Finset ι), hat a b m x * z m = score a b z x := by
+    apply Finset.sum_subset (Finset.subset_univ _)
+    intro m _ e
+    simp only [mem_insert, mem_singleton, not_or] at e
+    rcases adj m e.1 e.2 with g|g
+    · rw [zero a b m i (h m) hi x (.inl ⟨g,by linarith⟩),zero_mul]
+    · rw [zero a b m j (h m) hj x (.inr ⟨g,by linarith⟩),zero_mul]
+  rw [← eq, Finset.sum_pair ei, fi, fj]
+theorem extension (z : ι → ℝ) (h : ∀ i, a i ≤ b i)
+    (sep : ∀ i j, i ≠ j → Disjoint (Set.Icc (a i) (b i)) (Set.Icc (a j) (b j))) :
+    Continuous (score a b z) ∧
+    (∀ i, ∀ x ∈ Set.Icc (a i) (b i), score a b z x = z i) ∧
+    (∀ i, (∀ j, a i ≤ a j) → ∀ x ≤ a i, score a b z x = z i) ∧
+    (∀ i, (∀ j, b j ≤ b i) → ∀ x ≥ b i, score a b z x = z i) ∧
+    (∀ i j, b i < a j → (∀ m, m ≠ i → m ≠ j → b m < a i ∨ b j < a m) →
+      ∀ x ∈ Set.Icc (b i) (a j),
+      score a b z x = (a j-x)/(a j-b i)*z i + (x-b i)/(a j-b i)*z j) := by
+  have p : ∀ i j, i ≠ j → b i < a j ∨ b j < a i := by
+    intro i j e
+    by_contra! f
+    exact Set.disjoint_left.mp (sep i j e) (show max (a i) (a j) ∈ Set.Icc (a i) (b i) from
+      ⟨le_max_left _ _,max_le (h i) f.1⟩) ⟨le_max_right _ _,max_le f.2 (h j)⟩
+  refine ⟨continuous a b z,?_,?_,?_,?_⟩
+  · exact fun i x hx => fixed a b z h p i x (fun _ _ => hx.1) (fun _ _ => hx.2)
+  · intro i m x hx
+    apply fixed a b z h p i x
+    · intro j e; linarith [m j,h j]
+    · exact fun _ _ => hx.trans (h i)
+  · intro i m x hx
+    apply fixed a b z h p i x
+    · exact fun _ _ => (h i).trans hx
+    · intro j e; linarith [m j,h j]
+  · exact fun i j e w x hx => gap a b z h i j e w x hx.1 hx.2
+open scoped unitInterval
+open Polynomial RankInteger
+theorem scores {τ : Type} [Fintype τ] (z : τ → ι → ℝ)
+    (h : ∀ i, a i ≤ b i)
+    (sep : ∀ i j, i ≠ j → Disjoint (Set.Icc (a i) (b i)) (Set.Icc (a j) (b j))) :
+    ∃ D : ℕ, 0 < D ∧ ∃ P : τ → Polynomial ℤ,
+      ∀ i, ∀ x : I, (x:ℝ) ∈ Set.Icc (a i) (b i) → ∀ u v,
+        z v i + 1 ≤ z u i →
+        (D:ℝ)/2 < eval₂ (Int.castRingHom ℝ) (x:ℝ) (P u) -
+          eval₂ (Int.castRingHom ℝ) (x:ℝ) (P v) := by
+  let f : τ → C(I,ℝ) := fun u => ⟨fun x => score a b (z u) x,
+    (continuous a b (z u)).comp continuous_subtypeVal⟩
+  have ex (u : τ) : ∃ p : Polynomial ℚ,
+      ∀ x : I, |eval₂ (Rat.castHom ℝ) (x:ℝ) p - f u x| < 1/4 := by
+    obtain ⟨n,q,hq⟩ := (RankBernstein.rational (f u) (by norm_num : 0 < (1:ℝ)/4)).exists
+    exact ⟨_,hq⟩
+  choose Q hQ using ex
+  refine ⟨common Q,positive Q,fun u => scaled (common Q) (Q u),?_⟩
+  intro i x hx u v e
+  have bnd (w : τ) : |eval₂ (Rat.castHom ℝ) (x:ℝ) (Q w) - z w i| < 1/4 := by
+    rw [← (extension a b (z w) h sep).2.1 i x hx]
+    exact hQ w x
+  exact RankInteger.gap Q u v x _ _ e (bnd u) (bnd v)
+end
+end Coupon.RankLinear
 namespace Coupon
 def Sign (s : Bool) (x : Int) : Prop := if s then 0 < x else x < 0
 def Alt (f : Nat → Int) : Nat → Bool → Nat → Prop
@@ -4984,71 +5258,6 @@ theorem gap {g h : List ℕ} (hg : admissible g) (hh : admissible h)
   rw [← exp_le_exp, log_ratio hg hh hn eq d hp hq, le_div_iff₀ hv]
 end
 end Coupon.ProbabilityBridge
-namespace Coupon
-open Lean.Grind
-variable {R : Type} [Lean.Grind.CommRing R]
-def cycle (y : R) : Nat → R
-  | 0 => 2
-  | 1 => y
-  | r+2 => y*(cycle y (r+1) + cycle y r)
-theorem trace (y u v : R) (a : u+v = y) (b : u*v = -y) (r : Nat) :
-    cycle y r = u^r + v^r := by
-  induction r using Nat.strongRecOn with
-  | ind r hyp =>
-    match r with
-    | 0 => simp only [cycle, Lean.Grind.Semiring.pow_zero]; grind only
-    | 1 => simp only [cycle, Lean.Grind.Semiring.pow_one]; exact a.symm
-    | n+2 =>
-      rw [cycle, hyp n (by omega), hyp (n+1) (by omega)]
-      have hu : u*u = y*(u+1) := by grind only
-      have hv : v*v = y*(v+1) := by grind only
-      simp only [Lean.Grind.Semiring.pow_succ]
-      grind only
-theorem paired (y u v : R) (a : u+v = y) (b : u*v = -y) (j r : Nat) :
-    v^(j+j)*u^(r+(j+j)) + u^(j+j)*v^(r+(j+j)) =
-      y^(j+j)*cycle y r := by
-  have key : u^(j+j)*v^(j+j) = y^(j+j) := by
-    rw [← Lean.Grind.CommSemiring.mul_pow, b]
-    have neg : (-y)^j * (-y)^j = y^j * y^j := by
-      rw [← Lean.Grind.CommSemiring.mul_pow, ← Lean.Grind.CommSemiring.mul_pow, show -y * -y = y*y by grind only]
-    rw [Lean.Grind.Semiring.pow_add, Lean.Grind.Semiring.pow_add, neg]
-  rw [trace y u v a b r, Lean.Grind.Semiring.pow_add u r, Lean.Grind.Semiring.pow_add v r, ← key]
-  grind only
-theorem midpoint (y u v : R) (b : u*v = -y) (j : Nat) :
-    u^(j+j)*v^(j+j) = y^(j+j) := by
-  rw [← Lean.Grind.CommSemiring.mul_pow, b, Lean.Grind.Semiring.pow_add, Lean.Grind.Semiring.pow_add,
-      ← Lean.Grind.CommSemiring.mul_pow, ← Lean.Grind.CommSemiring.mul_pow, show -y * -y = y*y by grind only]
-def pairs : List Nat → List (Nat × Nat)
-  | [] => [(0,0)]
-  | r::rs => (pairs rs).map (fun (i,j) => (r+i,j)) ++
-      (pairs rs).map (fun (i,j) => (i,r+j))
-def termSum (w : Nat × Nat → R) : List (Nat × Nat) → R
-  | [] => 0
-  | p::ps => w p + termSum w ps
-theorem sum_append (w : Nat × Nat → R) (ps qs : List (Nat × Nat)) :
-    termSum w (ps ++ qs) = termSum w ps + termSum w qs := by
-  induction ps with
-  | nil => simp only [List.nil_append, termSum]; grind only
-  | cons p ps ih => rw [List.cons_append, termSum, termSum, ih]; grind only
-theorem term_map (w : Nat × Nat → R) (f : Nat × Nat → Nat × Nat)
-    (s : R) (h : ∀ p, w (f p) = s*w p) (ps : List (Nat × Nat)) :
-    termSum w (ps.map f) = s * termSum w ps := by
-  induction ps with
-  | nil => simp only [List.map_nil, termSum]; grind only
-  | cons p ps ih => rw [List.map_cons, termSum, h, ih, termSum]; grind only
-def coverProduct (y : R) : List Nat → R
-  | [] => 1
-  | r::rs => cycle y r * coverProduct y rs
-theorem expand (y u v : R) (a : u+v = y) (b : u*v = -y) (rs : List Nat) :
-    coverProduct y rs = termSum (fun (i,j) => u^i * v^j) (pairs rs) := by
-  induction rs with
-  | nil => simp only [coverProduct, pairs, termSum, Lean.Grind.Semiring.pow_zero]; grind only
-  | cons r rs ih =>
-    rw [coverProduct, trace y u v a b r, ih, pairs, sum_append]
-    rw [term_map _ _ (u^r) (by intro p; cases p; simp only [Lean.Grind.Semiring.pow_add]; grind only)]
-    rw [term_map _ _ (v^r) (by intro p; cases p; simp only [Lean.Grind.Semiring.pow_add]; grind only)]
-    grind only
-end Coupon
 namespace Coupon.TailCounts
 open Deletion TailWindow Real Filter Finset
 noncomputable section
@@ -5206,1044 +5415,403 @@ theorem egf (k : ℕ) (t : ℝ) :
   WordSeries.onto_hasSum k t
 end
 end Coupon.TailOnto
-namespace Coupon.TailTrace
-open TailWindow TailOnto Real Filter
+namespace Coupon.Occupancy
+open Finset Real MixtureMoments
 noncomputable section
-def tr (W : ℕ → ℝ) : ℕ → ℕ → ℝ
-  | 0, j => W j + W j
-  | 1, j => W (j+1)
-  | r+2, j => tr W (r+1) (j+1) + tr W r (j+1)
-def prod (W : ℕ → ℝ) : List ℕ → ℕ → ℝ
-  | [] => W
-  | r :: g => tr (prod W g) r
-def rest (g : List ℕ) (r : ℕ) := if r = 0 then g else r :: g
-def K (g : List ℕ) (j r d : ℕ) := prod (weight d) (rest g r) j
-theorem lift_tr (U V : ℕ → ℝ) (a b : ℝ) (r j : ℕ)
-    (h : ∀ k : ℕ, 2*j+r ≤ 2*k → k ≤ j+r → a*U k ≤ b*V (k+2)) :
-    a*tr U r j ≤ b*tr V r (j+2) := by
-  induction r using Nat.strongRecOn generalizing j with
-  | ind r ih =>
-    match r with
-    | 0 =>
-      rw [tr,tr,mul_add,mul_add]
-      exact add_le_add (h _ (by omega) (by omega)) (h _ (by omega) (by omega))
-    | 1 =>
-      rw [tr,tr]
-      exact h _ (by omega) (by omega)
-    | r+2 =>
-      rw [tr,tr,mul_add,mul_add]
-      apply add_le_add
-      · exact ih (r+1) (by omega) (j+1) fun k l u => h k (by omega) (by omega)
-      · exact ih r (by omega) (j+1) fun k l u => h k (by omega) (by omega)
-theorem lift_prod (U V : ℕ → ℝ) (a b : ℝ) (g : List ℕ) (j : ℕ)
-    (h : ∀ k : ℕ, 2*j+g.sum ≤ 2*k → k ≤ j+g.sum → a*U k ≤ b*V (k+2)) :
-    a*prod U g j ≤ b*prod V g (j+2) := by
-  induction g generalizing j with
-  | nil => exact h j (by simp) (by simp)
-  | cons r g ih =>
-    rw [List.sum_cons] at h
-    apply lift_tr
-    intro k l u
-    exact ih k fun m x y => h m (by omega) (by omega)
-theorem tr_pos (W : ℕ → ℝ) (r j : ℕ)
-    (h : ∀ k : ℕ, 2*j+r ≤ 2*k → k ≤ j+r → 0 < W k) : 0 < tr W r j := by
-  induction r using Nat.strongRecOn generalizing j with
-  | ind r ih =>
-    match r with
-    | 0 =>
-      rw [tr]
-      exact add_pos (h _ (by omega) (by omega)) (h _ (by omega) (by omega))
-    | 1 => rw [tr]; exact h _ (by omega) (by omega)
-    | r+2 =>
-      rw [tr]
-      exact add_pos (ih (r+1) (by omega) (j+1) fun k l u => h k (by omega) (by omega))
-        (ih r (by omega) (j+1) fun k l u => h k (by omega) (by omega))
-theorem prod_pos (W : ℕ → ℝ) (g : List ℕ) (j : ℕ)
-    (h : ∀ k : ℕ, 2*j+g.sum ≤ 2*k → k ≤ j+g.sum → 0 < W k) :
-    0 < prod W g j := by
-  induction g generalizing j with
-  | nil => exact h j (by simp) (by simp)
-  | cons r g ih =>
-    rw [List.sum_cons] at h
-    apply tr_pos
-    intro k l u
-    exact ih k fun m x y => h m (by omega) (by omega)
-theorem rest_sum (g : List ℕ) (r : ℕ) : (rest g r).sum = r + g.sum := by
-  by_cases e : r=0 <;> simp [rest,e]
-theorem stirling_pos {d k : ℕ} (p : 0 < k) (h : k ≤ d) : 0 < WordSeries.stirling d k := by
-  induction d generalizing k with
-  | zero => omega
-  | succ d ih =>
-    obtain _|k := k
-    · omega
-    rw [WordSeries.stirling]
-    by_cases he : k+1 ≤ d
-    · have : 0 < WordSeries.stirling d (k+1) := ih p he
-      positivity
-    · by_cases hk : k = 0
-      · have : d = 0 := by omega
-        subst k d
-        decide
-      · have : 0 < WordSeries.stirling d k := ih (by omega) (by omega)
-        omega
-theorem positive (g : List ℕ) (j r d : ℕ) (p : 0 < 2*j+r+g.sum)
-    (hd : 2*j+r+g.sum ≤ d) : 0 < K g j r d := by
-  apply prod_pos
-  rw [rest_sum]
-  intro k l u
-  have h := stirling_pos (d:=d) (k:=k) (by omega) (by omega)
-  unfold weight
-  positivity
-theorem step (W : ℕ → ℝ) (r j : ℕ) (h : ∀ k : ℕ, j+1 ≤ k → k ≤ j+r → 0 < W k) :
-    tr W r (j+1) ≤ tr W (r+1) j ∨ r = 0 := by
-  cases r with
-  | zero => exact .inr rfl
-  | succ r =>
-    left
-    conv_rhs => rw [tr]
-    exact le_add_of_nonneg_right (tr_pos W r (j+1) fun k l u => h k (by omega) (by omega)).le
-theorem insert_four (W : ℕ → ℝ) (r j : ℕ)
-    (h : ∀ k : ℕ, j+1 ≤ k → k ≤ j+r+4 → 0 < W k) :
-    (if r = 0 then W (j+4) else tr W r (j+4)) ≤ tr W (r+4) j := by
-  have e3 := (step W (r+3) j fun k l u => h k (by omega) (by omega)).resolve_right (by omega)
-  apply le_trans _ e3
-  have e2' := (step W (r+2) (j+1) fun k l u => h k (by omega) (by omega)).resolve_right (by omega)
-  apply le_trans _ e2'
-  have e1' := (step W (r+1) (j+2) fun k l u => h k (by omega) (by omega)).resolve_right (by omega)
-  apply le_trans _ e1'
-  split
-  · subst r; exact le_rfl
-  · exact (step W r (j+3) fun k l u => h k (by omega) (by omega)).resolve_right (by omega)
-theorem compare (g : List ℕ) (j r d : ℕ) (hd : 2*j+(r+4)+g.sum ≤ d) :
-    K g (j+4) r d ≤ K g j (r+4) d := by
-  have h := insert_four (prod (weight d) g) r j (by
-    intro k l u
-    apply prod_pos
-    intro m x y
-    have p := stirling_pos (d := d) (k := m) (by omega) (by omega)
-    unfold weight
-    positivity)
-  by_cases e : r = 0 <;> simpa [K,rest,prod,e] using h
-theorem uniform (B : ℝ) :
-    ∀ᶠ n : ℕ in atTop, ∀ (g : List ℕ) (j r d : ℕ),
-      n = 2*j+(r+4)+g.sum → start n B ≤ d →
-      0 < K g j (r+4) d ∧ 0 < K g (j+2) r d ∧
-      K g (j+2) r d / K g j (r+4) d ≤ 4*exp (3-B)/n := by
-  filter_upwards [TailOnto.uniform B, TailWindow.numeric B] with n hn hn'
-  intro g j r d e hd
-  have np := hn'.2.1
-  have lo := (hn'.2.2 n (by omega) le_rfl).1
-  unfold rate at lo
-  have nd : n ≤ d := by
-    by_contra! h
-    rw [Nat.sub_eq_zero_of_le (by omega),Nat.cast_zero,zero_div] at lo
-    exact lt_irrefl _ lo
-  have p := positive g j (r+4) d (by omega) (by omega)
-  refine ⟨p, positive _ _ _ _ (by omega) (by omega), ?_⟩
-  rw [div_le_div_iff₀ p (by positivity),mul_comm _ (n:ℝ)]
-  have h := lift_prod (weight d) (weight d) (n:ℝ) (4*exp (3-B)) (rest g r) (j+2) (by
-    rw [rest_sum]
-    intro k l u
-    exact hn k (by omega) (by omega) d hd)
-  exact h.trans (mul_le_mul_of_nonneg_left (compare g j r d (by omega)) (by positivity))
-end
-end Coupon.TailTrace
-namespace Coupon.TailKernel
-open TailTrace TailWindow TailOnto Real Filter
-noncomputable section
-def egf (W : ℕ → ℝ) (t v : ℝ) :=
-  HasSum (fun d : ℕ => W d * t^d / d.factorial) v
-theorem add {U V : ℕ → ℝ} {t u v : ℝ} (a : egf U t u) (b : egf V t v) :
-    egf (fun d => U d + V d) t (u+v) := by
-  unfold egf at *
-  simpa only [add_mul,add_div] using a.add b
-theorem trace_series (W : ℕ → ℕ → ℝ) (t y f : ℝ)
-    (h : ∀ j, egf (fun d => W d j) t (y^j*f)) (r j : ℕ) :
-    egf (fun d => tr (W d) r j) t (y^j*(Coupon.cycle y r*f)) := by
-  induction r using Nat.strongRecOn generalizing j with
-  | ind r ih =>
-    match r with
-    | 0 =>
-      rw [Coupon.cycle,show y^j*(2*f)=y^j*f+y^j*f by ring]
-      exact add (h j) (h j)
-    | 1 =>
-      rw [Coupon.cycle,show y^j*(y*f)=y^(j+1)*f by ring]
-      exact h (j+1)
-    | r+2 =>
-      rw [Coupon.cycle,show y^j*(y*(Coupon.cycle y (r+1)+Coupon.cycle y r)*f)=
-        y^(j+1)*(Coupon.cycle y (r+1)*f)+y^(j+1)*(Coupon.cycle y r*f) by ring]
-      exact add (ih (r+1) (by omega) (j+1)) (ih r (by omega) (j+1))
-theorem prod_series (g : List ℕ) (t : ℝ) (j : ℕ) :
-    egf (fun d => prod (weight d) g j) t ((exp t-1)^j*coverProduct (exp t-1) g) := by
-  induction g generalizing j with
-  | nil => rw [coverProduct,mul_one]; exact TailOnto.egf j t
-  | cons r g ih =>
-    rw [coverProduct]
-    exact trace_series (fun d => prod (weight d) g) t (exp t-1) _ ih r j
-def Bfun (g : List ℕ) (j r : ℕ) (t : ℝ) :=
-  let y := exp t - 1
-  coverProduct y g * y^j * (if r = 0 then 1 else Coupon.cycle y r)
-theorem series (g : List ℕ) (j r : ℕ) (t : ℝ) :
-    egf (K g j r) t (Bfun g j r t) := by
-  have e : Bfun g j r t = (exp t-1)^j*coverProduct (exp t-1) (rest g r) := by
-    by_cases h : r=0
-    · simp [Bfun,rest,h,mul_comm]
-    · simp [Bfun,rest,h,coverProduct]
-      ring
-  rw [e]
-  exact prod_series (rest g r) t j
-def kernel (g : List ℕ) (j r d : ℕ) :=
-  (d.factorial : ℝ) * (iteratedDeriv d (Bfun g j r) 0 / d.factorial)
-theorem coefficient (g : List ℕ) (j r d : ℕ) :
-    kernel g j r d = K g j r d := by
-  have he := SeriesCoefficient.taylor (f := Bfun g j r) (a := fun i => K g j r i/i.factorial)
-    (fun t => by
-      have h := series g j r t
-      unfold egf at h
-      simpa only [div_mul_eq_mul_div] using h) d
-  rw [kernel,he,mul_div_cancel₀ _ (by positivity : (d.factorial : ℝ) ≠ 0)]
-theorem kernel_pos (g : List ℕ) (m j d : ℕ)
-    (hp : 0 < m+g.sum) (hj : 2*j ≤ m) (hd : m+g.sum ≤ d) :
-    0 < kernel g j (m-2*j) d := by
-  rw [coefficient]
-  exact positive _ _ _ _ (by omega) (by omega)
-theorem ratio (B : ℝ) :
-    ∀ᶠ n : ℕ in atTop, ∀ (g : List ℕ) (m j d : ℕ),
-      n = m+g.sum → 2*(j+2) ≤ m → start n B ≤ d →
-      0 < kernel g j (m-2*j) d ∧ 0 < kernel g (j+2) (m-2*(j+2)) d ∧
-      kernel g (j+2) (m-2*(j+2)) d / kernel g j (m-2*j) d ≤ 4*exp (3-B)/n := by
-  filter_upwards [TailTrace.uniform B] with n hn
-  intro g m j d he h hd
-  rw [coefficient,coefficient,show m-2*j = m-2*(j+2)+4 by omega]
-  exact hn g j _ d (by omega) hd
-end
-end Coupon.TailKernel
-namespace Coupon.TailWords
-open TailKernel WordSeries WordBridgeTest Unions Real
-noncomputable section
-theorem law (g : List ℕ) :
-    CountLaw g.sum g.sum (GraphVariation.m g) (successes g) := by
-  intro d
-  apply Int.ofNat_inj.mp
-  rw [successes, Words.matching_formula List.nodup_range (left_mem g) (right_mem g),
-      List.length_range]
-  simp only [TailOnto.transfer, Nat.mul_assoc]
-  exact GraphVariation.dot_as_sum (fun j => (g.sum-j).factorial * stirling d (g.sum-j))
-    (GraphVariation.m g) _
-theorem cutoff (g : List ℕ) (j : ℕ) (h : g.sum < j) : GraphVariation.m g j = 0 := by
-  rw [← hist_good, hist, List.filter_eq_nil_iff.mpr]
-  · rfl
-  intro M hm
-  have hl := ((good_mem g M).mp hm).1.length_le
-  rw [List.length_range] at hl
-  simp [show M.length ≠ j by omega]
-theorem all_masks (g : List ℕ) (y : ℝ) :
-    Q g.sum g.sum (GraphVariation.m g) y =
-      ((CycleCount.words g.sum).map (wt g y)).sum := by
-  classical
-  have e := Words.masks_enum (List.range g.sum) List.nodup_range
-  rw [List.length_range] at e
-  rw [Q_by_support _ (good g) (hist_good g) (cutoff g),
-    ← e, List.map_map]
-  have z := List.map_congr_left (l := Words.subsets (List.range g.sum)) (wt_mask g y)
-  change _ = ((Words.subsets (List.range g.sum)).map
-      (fun M => wt g y (Words.mask (List.range g.sum) M))).sum
-  rw [z, List.sum_map_ite, List.sum_map_zero, add_zero]
-  rfl
-theorem all_product (g : List ℕ) (hg : ∀ i ∈ g, 0 < i) (y : ℝ) :
-    ((CycleCount.words g.sum).map (wt g y)).sum = LogSwitch.coverProduct y g := by
-  induction g with
-  | nil => simp [CycleCount.words, wt, ok, LogSwitch.coverProduct]
-  | cons n g ih =>
-    have hn := hg n (by simp)
-    have htail : ∀ i ∈ g, 0 < i := fun i hi => hg i (by simp [hi])
-    rw [List.sum_cons, words_block, block_sum _ _ _ _ _
-      (fun u hu => (CycleCount.mem_words _ _).mp hu), same_words n, ih htail]
-    cases n with
-    | zero => omega
-    | succ n =>
-      rw [← LogSwitch.cycle_sum]
-      simp [LogSwitch.coverProduct]
-theorem same_cycle (y : ℝ) (r : ℕ) : LogSwitch.cycle y r = Coupon.cycle y r := by
-  rw [LogSwitch.cycle_trace]
-  induction r using Nat.strongRecOn with
-  | ind r ih =>
-    match r with
-    | 0 => norm_num [LogSwitch.trace, LogSwitch.transfer, Coupon.cycle]
-    | 1 => norm_num [LogSwitch.trace, LogSwitch.transfer, Coupon.cycle]
-    | r+2 =>
-      rw [LogSwitch.trace_step, Coupon.cycle, ih r (by omega), ih (r+1) (by omega)]
-theorem same_product (g : List ℕ) (y : ℝ) :
-    LogSwitch.coverProduct y g = Coupon.coverProduct y g := by
-  induction g with
-  | nil => simp [LogSwitch.coverProduct,Coupon.coverProduct]
-  | cons r g ih => simp [LogSwitch.coverProduct,Coupon.coverProduct,same_cycle] at ih ⊢; simp [ih]
-theorem series (g : List ℕ) (hg : ∀ i ∈ g, 0 < i) (t : ℝ) :
-    egf (fun d => (successes g d : ℝ)) t (Coupon.coverProduct (exp t - 1) g) := by
-  rw [← same_product, ← all_product g hg, ← all_masks]
-  exact count_hasSum (law g) t
-def blocks (g : List ℕ) (j r : ℕ) := List.replicate j 1 ++ TailTrace.rest g r
-theorem block_length (g : List ℕ) (j r : ℕ) : (blocks g j r).sum = j + (r + g.sum) := by
-  simp [blocks, TailTrace.rest_sum]
-theorem block_pos {g : List ℕ} (hg : ∀ i ∈ g, 0 < i) (j r : ℕ) :
-    ∀ i ∈ blocks g j r, 0 < i := by
-  intro i hi
-  rw [blocks,List.mem_append] at hi
-  rcases hi with e|e
-  · have := (List.mem_replicate.mp e).2
-    omega
-  by_cases h : r = 0
-  · exact hg _ (by simpa [TailTrace.rest,h] using e)
-  simp only [TailTrace.rest,ite_eq_right h,List.mem_cons] at e
-  rcases e with e|e
-  · omega
-  · exact hg _ e
-theorem required (y : ℝ) (g : List ℕ) (j : ℕ) :
-    Coupon.coverProduct y (List.replicate j 1 ++ g) = y^j * Coupon.coverProduct y g := by
-  induction j with
-  | zero => simp
-  | succ j ih =>
-    rw [List.replicate_succ,List.cons_append,Coupon.coverProduct,Coupon.cycle,ih]
-    ring
-theorem block_product (g : List ℕ) (j r : ℕ) (t : ℝ) :
-    Coupon.coverProduct (exp t-1) (blocks g j r) = Bfun g j r t := by
-  rw [blocks, required]
-  by_cases h : r=0
-  · simp [Bfun,TailTrace.rest,h,mul_comm]
-  · simp [Bfun,TailTrace.rest,h,Coupon.coverProduct]
-    ring
-theorem count_kernel {g : List ℕ} (hg : ∀ i ∈ g, 0 < i) (j r d : ℕ) :
-    kernel g j r d = (successes (blocks g j r) d : ℝ) := by
-  have he := SeriesCoefficient.taylor (f := Bfun g j r)
-    (a := fun i => (successes (blocks g j r) i : ℝ)/i.factorial)
-    (fun t => by
-      have h := series _ (block_pos hg j r) t
-      rw [block_product] at h
-      unfold egf at h
-      simpa only [div_mul_eq_mul_div] using h) d
-  rw [kernel,he,mul_div_cancel₀ _ (by positivity : (d.factorial : ℝ) ≠ 0)]
-def clauses (g : List ℕ) :=
-  (List.finRange g.sum).map fun v => [left g v, right g v]
-theorem cover (g w : List ℕ) :
-    Deletion.covers (clauses g) w = true ↔ Words.covered (left g) (right g) (Words.seen w) := by
-  simp [Deletion.covers_iff, clauses, Words.covered, Words.seen]
-theorem words (A : List ℕ) (d : ℕ) : Deletion.words A d = Words.words A d := by
-  induction d with
-  | zero => rfl
-  | succ d ih => rw [Deletion.words,Deletion.block,Words.words,ih]
-theorem count_eq (g : List ℕ) (d : ℕ) :
-    Deletion.count (List.range g.sum) (Deletion.covers (clauses g)) d = successes g d := by
-  classical
-  rw [Deletion.count, words, List.countP_eq_length_filter,successes,Words.successes,Words.count]
-  congr 1
-  apply List.filter_congr
-  intro w _
-  exact Bool.eq_iff_iff.mpr (by simp only [decide_eq_true_eq,cover])
-theorem deletion {g : List ℕ} (hg : ∀ i ∈ g, 0 < i) (j r s : ℕ) :
-    let N := j+(r+g.sum)
-    ((s-N:ℕ):ℝ) * kernel g j r s ≤ s*(N:ℝ)*kernel g j r (s-1) := by
-  intro N
-  have h := Deletion.cover_deletion (List.range (blocks g j r).sum) (clauses (blocks g j r)) s
-  rw [count_eq,count_eq,List.length_range,block_length] at h
-  rw [count_kernel hg, count_kernel hg]
-  exact_mod_cast h
-def hits (g : List ℕ) (P : ℕ → Prop) := Words.covered (left g) (right g) P
-theorem split (n : ℕ) (g : List ℕ) (P : ℕ → Prop) : hits (n::g) P ↔
-    (∀ i : ℕ, i < n → P i ∨ P ((i+1)%n)) ∧ hits g (fun i => P (n+i)) := by
-  unfold hits Words.covered left right
+variable {n : ℕ}
+def occ (w : List (Fin n)) (i : Fin n) := w.count i
+def total (c : Fin n → ℕ) := ∑ i, c i
+def fac (c : Fin n → ℕ) := ∏ i, (c i).factorial
+def drop (c : Fin n → ℕ) (i j : Fin n) := if j=i then c i-1 else c j
+def sample (n d : ℕ) := Deletion.words (List.finRange n) d
+def num (c : Fin n → ℕ) (d : ℕ) :=
+  (sample n d).countP (fun w => decide (occ w = c))
+theorem to_words (n d : ℕ) :
+    (sample n d).map (List.map Fin.val) = Words.words (List.range n) d := by
+  rw [sample,TailOnto.map_words]
+  have h : (List.finRange n).map Fin.val = List.range n := by
+    apply List.ext_getElem <;> simp
+  rw [h]
+theorem cardinal (n d : ℕ) : (sample n d).length = n^d := by
+  have h := congrArg List.length (to_words n d)
+  simpa only [List.length_map,Words.length_words,List.length_range] using h
+theorem total_occ (w : List (Fin n)) : total (occ w) = w.length := by
+  unfold total occ
+  induction w with
+  | nil => simp
+  | cons i w ih =>
+    simp only [List.count_cons,beq_iff_eq, Finset.sum_add_distrib,ih,List.length_cons]
+    simp
+theorem uncons (c : Fin n → ℕ) (i : Fin n) (w : List (Fin n)) :
+    occ (i::w) = c ↔ 0 < c i ∧ occ w = drop c i := by
   constructor
   · intro h
+    subst c
     constructor
-    · intro i hi
-      have a := h ⟨i,by simp; omega⟩
-      simpa only [following,ite_eq_left hi] using a
-    · intro v
-      have a := h ⟨n+v.val,by simp⟩
-      simpa only [following_tail] using a
-  · rintro ⟨a,b⟩ ⟨i,hi⟩
-    change P i ∨ P (following _ i)
+    · simp [occ]
+    · funext j
+      by_cases e : j=i
+      · subst j; simp [occ,drop]
+      · simp [occ,drop,e,Ne.symm e]
+  · rintro ⟨p,h⟩
+    funext j
+    have a := congrFun h j
+    by_cases e : j=i
+    · subst j; simp [occ,drop] at a ⊢; omega
+    · simpa [occ,drop,e,Ne.symm e] using a
+theorem total_drop (c : Fin n → ℕ) (i : Fin n) (p : 0 < c i) :
+    total (drop c i)+1 = total c := by
+  unfold total
+  rw [← Finset.sum_erase_add _ _ (mem_univ i), ← Finset.sum_erase_add _ c (mem_univ i)]
+  have e : ∑ j ∈ univ.erase i, drop c i j = ∑ j ∈ univ.erase i, c j :=
+    Finset.sum_congr rfl (fun j hj => by simp [drop,(mem_erase.mp hj).1])
+  rw [e,drop,ite_eq_left rfl]; omega
+theorem fac_drop (c : Fin n → ℕ) (i : Fin n) (p : 0 < c i) :
+    fac c = fac (drop c i) * c i := by
+  unfold fac
+  rw [← Finset.prod_erase_mul _ _ (mem_univ i),
+    ← Finset.prod_erase_mul _ (fun j => (drop c i j).factorial) (mem_univ i)]
+  have e : ∏ j ∈ univ.erase i, (drop c i j).factorial =
+      ∏ j ∈ univ.erase i, (c j).factorial :=
+    Finset.prod_congr rfl (fun j hj => by simp [drop,(mem_erase.mp hj).1])
+  have q : (c i).factorial = c i * (c i-1).factorial := by
+    simpa [Nat.sub_add_cancel p] using Nat.factorial_succ (c i-1)
+  rw [e,drop,ite_eq_left rfl,q]
+  ring
+theorem step (c : Fin n → ℕ) (d : ℕ) :
+    num c (d+1) = ∑ i, if 0 < c i then num (drop c i) d else 0 := by
+  rw [num,sample,Deletion.words,Deletion.block,List.countP_flatMap,
+    ← List.sum_toFinset _ (List.nodup_finRange n)]
+  have he : (List.finRange n).toFinset = Finset.univ := by ext; simp
+  rw [he]
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [Function.comp_apply,List.countP_map]
+  by_cases e : 0 < c i
+  · rw [ite_eq_left e]
+    apply List.countP_congr
+    intro w _
+    simp [uncons,e]
+  · rw [ite_eq_right e]
+    apply List.countP_eq_zero.mpr
+    intro w _
+    simp [uncons,e]
+theorem multinomial (c : Fin n → ℕ) (d : ℕ) (hc : total c = d) :
+    num c d * fac c = d.factorial := by
+  induction d generalizing c with
+  | zero =>
+    have e : c = fun _ => 0 := by
+      funext i
+      have h : c i ≤ total c := Finset.single_le_sum (f:=c) (fun _ _ => Nat.zero_le _) (mem_univ i)
+      omega
+    rw [e]
+    have z : occ ([]:List (Fin n)) = fun _ => 0 := by funext; simp [occ]
+    simp [num,sample,Deletion.words,z,fac]
+  | succ d ih =>
+    rw [step,Finset.sum_mul,Nat.factorial_succ]
+    calc
+      _ = ∑ i, c i*d.factorial := by
+        apply Finset.sum_congr rfl
+        intro i _
+        by_cases p : 0 < c i
+        · have a := ih (drop c i) (by have := total_drop c i p;omega)
+          rw [ite_eq_left p,fac_drop c i p, ← mul_assoc,a,mul_comm]
+        · simp [show c i=0 by omega]
+      _ = _ := by rw [← Finset.sum_mul,show ∑ i, c i = d+1 from hc]
+def joint (t : ℝ) (c : Fin n → ℕ) := ∏ i, poisson t (c i)
+theorem product (t : ℝ) (c : Fin n → ℕ) :
+    joint t c = exp (-(n*t)) * t^(total c)/(fac c:ℝ) := by
+  unfold joint poisson total fac
+  rw [prod_mul_distrib,prod_const,prod_div_distrib,prod_pow_eq_pow_sum,
+    Finset.card_univ,Fintype.card_fin,← Real.exp_natCast_mul,mul_neg,← mul_div_assoc]
+  push_cast
+  rfl
+theorem atom (t : ℝ) (hn : 0 < n) (d : ℕ) (c : Fin n → ℕ) (hc : total c = d) :
+    joint t c = poisson (n*t) d * ((num c d : ℝ) / (n:ℝ)^d) := by
+  have F : 0 < fac c := Finset.prod_pos fun _ _ => Nat.factorial_pos _
+  have e : (num c d:ℝ)*(fac c:ℝ) = d.factorial := by exact_mod_cast multinomial c d hc
+  rw [product, hc, poisson,mul_pow]
+  field_simp
+  rw [← e]
+  ring
+theorem num_zero (c : Fin n → ℕ) (d : ℕ) (h : total c ≠ d) : num c d = 0 := by
+  apply List.countP_eq_zero.mpr
+  intro w hw e
+  have a := (Deletion.mem_words (List.finRange n) d w).mp hw
+  apply h
+  rw [← of_decide_eq_true e,total_occ,a.1]
+theorem occurrences (W : List (List (Fin n))) :
+    HasSum (fun c => ((W.countP fun w => decide (occ w=c) : ℕ) : ℝ)) (W.length:ℝ) := by
+  induction W with
+  | nil => simp
+  | cons w W ih =>
+    simpa [List.countP_cons] using ih.add (hasSum_ite_eq' (occ w) (1:ℝ))
+theorem total_mass (t : ℝ) (hn : 0 < n) (d : ℕ) :
+    HasSum (fun c : Fin n → ℕ => if total c = d then joint t c else 0)
+      (poisson (n*t) d) := by
+  have h : HasSum (fun c : Fin n → ℕ => (num c d:ℝ)/(n:ℝ)^d) 1 := by
+    have a := occurrences (sample n d)
+    rw [cardinal,Nat.cast_pow] at a
+    have b := a.div_const ((n:ℝ)^d)
+    rw [div_self (by positivity)] at b
+    exact b
+  have r := h.mul_left (poisson (n*t) d)
+  rw [mul_one] at r
+  apply r.congr_fun
+  intro c
+  by_cases e : total c = d
+  · rw [ite_eq_left e,atom t hn d c e]
+  · simp [e,num_zero c d e]
+theorem conditional (t : ℝ) (ht : 0 < t) (hn : 0 < n) (d : ℕ) (c : Fin n → ℕ) :
+    (if total c = d then joint t c else 0) /
+      (∑' a : Fin n → ℕ, if total a = d then joint t a else 0) =
+      (num c d : ℝ) / (sample n d).length := by
+  rw [(total_mass t hn d).tsum_eq,cardinal,Nat.cast_pow]
+  by_cases h : total c = d
+  · have p : 0 < poisson (n*t) d := by unfold poisson; positivity
+    rw [ite_eq_left h,atom t hn d c h,mul_div_cancel_left₀ _ p.ne']
+  · simp [h,num_zero c d h]
+end
+end Coupon.Occupancy
+namespace Coupon.Alternating
+open Filter Real Finset Occupancy
+open MixtureMoments (poisson)
+noncomputable section
+theorem joint_mass (t : ℝ) (n : ℕ) : HasSum (joint (n:=n) t) 1 := by
+  have a := MixtureMoments.tuple_sum (MixtureMoments.poisson_sum t) n
+  rw [one_pow] at a
+  exact a
+def pair (t : ℝ) (p : ℕ × ℕ) :=
+  if 0 < p.1+p.2 then poisson t p.1 * poisson t p.2 else 0
+theorem pair_pos {t : ℝ} (ht : 0 < t) : 0 ≤ pair t := by
+  intro p
+  change 0 ≤ pair t p
+  unfold pair
+  split
+  · exact mul_nonneg (MixtureMoments.poisson_nonneg ht _) (MixtureMoments.poisson_nonneg ht _)
+  · exact le_rfl
+theorem pair_sum {t : ℝ} (ht : 0 < t) : HasSum (pair t) (1-exp (-2*t)) := by
+  have h := MixtureMoments.poisson_sum t
+  have a := h.mul h (h.summable.mul_of_nonneg h.summable (MixtureMoments.poisson_nonneg ht) (MixtureMoments.poisson_nonneg ht))
+  have e := a.sub (hasSum_ite_eq ((0,0):ℕ × ℕ) (exp (-2*t)))
+  rw [one_mul] at e
+  apply e.congr_fun
+  rintro ⟨i,j⟩
+  by_cases z : 0 < i+j
+  · simp [pair,z,show ¬(i=0 ∧ j=0) by omega]
+  · have hi : i = 0 := by omega
+    have hj : j = 0 := by omega
+    subst i j
+    simp [pair,poisson,← Real.exp_add,show -t + -t = -2*t by ring]
+def hit {n : ℕ} (c : Fin n → ℕ) := ∀ i : ℕ, ∀ h : 2*i+1 < n,
+  0 < c ⟨2*i,by omega⟩ + c ⟨2*i+1,h⟩
+theorem shift {n : ℕ} (u v : ℕ) (c : Fin n → ℕ) :
+    hit (Fin.cons u (Fin.cons v c)) ↔ 0 < u+v ∧ hit c := by
+  have next_pair (i : ℕ) (h : 2*i+1 < n) :
+      (Fin.cons u (Fin.cons v c) : Fin (n+2) → ℕ) (⟨2*(i+1),by omega⟩ : Fin (n+2)) +
+        (Fin.cons u (Fin.cons v c) : Fin (n+2) → ℕ) (⟨2*(i+1)+1,by omega⟩ : Fin (n+2)) =
+      c ⟨2*i,by omega⟩ + c ⟨2*i+1,h⟩ := by
+    have a : (⟨2*(i+1),by omega⟩ : Fin (n+2)) =
+        (⟨2*i,by omega⟩ : Fin n).succ.succ := by ext; simp; omega
+    have b : (⟨2*(i+1)+1,by omega⟩ : Fin (n+2)) =
+        (⟨2*i+1,h⟩ : Fin n).succ.succ := by ext; simp; omega
+    rw [a,b]
+    simp only [Fin.cons_succ]
+  constructor
+  · intro e
+    refine ⟨?_,fun i hi => ?_⟩
+    · simpa using e 0 (by omega)
+    · rw [← next_pair i hi]
+      exact e _ _
+  · rintro ⟨p,q⟩ i hi
+    cases i with
+    | zero => simpa using p
+    | succ i =>
+      rw [next_pair i (by omega)]
+      exact q _ _
+open scoped Classical in
+def mass (t : ℝ) {n : ℕ} (c : Fin n → ℕ) := if hit c then joint t c else 0
+theorem two_more (t : ℝ) {n : ℕ} (x : ℕ × ℕ) (c : Fin n → ℕ) :
+    mass t (Fin.cons x.1 (Fin.cons x.2 c)) = pair t x * mass t c := by
+  classical
+  have a : joint t (Fin.cons x.1 (Fin.cons x.2 c)) =
+      poisson t x.1 * (poisson t x.2 * joint t c) := by
+    rw [joint, Fin.prod_univ_succ]
+    simp only [Fin.cons_zero,Fin.cons_succ]
+    rw [Fin.prod_univ_succ]
+    simp [joint]
+  simp only [mass,shift,a,pair]
+  by_cases p : 0 < x.1+x.2 <;> by_cases q : hit c <;> simp [p,q,mul_assoc]
+theorem probability {t : ℝ} (ht : 0 < t) (n : ℕ) (he : n%2 = 0) :
+    HasSum (mass (n:=n) t) ((1-exp (-2*t))^(n/2)) := by
+  classical
+  induction n using Nat.strongRecOn with
+  | ind n ih =>
+    match n with
+    | 0 =>
+      have h (c : Fin 0 → ℕ) : hit c := fun i p => by omega
+      have q (c : Fin 0 → ℕ) : mass t c = 1 := by rw [mass,ite_eq_left (h c)]; simp [joint]
+      have z := hasSum_unique (mass (n:=0) t)
+      rw [q] at z
+      simpa only [Nat.zero_div,pow_zero] using z
+    | 1 => omega
+    | n+2 =>
+      have e := MixtureMoments.pair_sum (pair_sum ht) (ih n (by omega) (by omega))
+      rw [show (n+2)/2=n/2+1 by omega, pow_succ']
+      let tr : (ℕ × ℕ) × (Fin n → ℕ) ≃ (Fin (n+2) → ℕ) :=
+        (Equiv.prodAssoc ℕ ℕ _).trans
+         ((Equiv.prodCongr (Equiv.refl ℕ) (Fin.consEquiv (fun _ : Fin (n+1) => ℕ))).trans
+          (Fin.consEquiv (fun _ : Fin (n+2) => ℕ)))
+      apply tr.hasSum_iff.mp
+      apply e.congr_fun
+      intro x
+      exact two_more t x.1 x.2
+open Unions
+theorem successor (g : List ℕ) (hg : admissible g) (i : ℕ)
+    (hi : i < g.sum) (he : i%2 = 0) : following g i = i+1 := by
+  induction g generalizing i with
+  | nil => simp at hi
+  | cons n g ih =>
+    have a := (hg n (by simp)).1
+    have b : admissible g := fun j hj => hg j (by simp [hj])
     rw [List.sum_cons] at hi
     by_cases e : i < n
-    · rw [following,ite_eq_left e]
-      exact a i e
-    · rw [following,ite_eq_right e]
-      simpa only [Nat.add_sub_of_le (by omega : n ≤ i)] using b ⟨i-n,by omega⟩
-theorem one (g : List ℕ) (P : ℕ → Prop) :
-    hits (1::g) P ↔ P 0 ∧ hits g (fun i => P (i+1)) := by
-  rw [split]
-  simp [Nat.add_comm]
-theorem two (g : List ℕ) (P : ℕ → Prop) :
-    hits (2::g) P ↔ (P 0 ∨ P 1) ∧ hits g (fun i => P (i+2)) := by
-  rw [split]
-  simp only [Nat.add_comm 2]
-  apply and_congr_left
-  intro _
+    · rw [following_head _ _ _ e,ite_eq_right (by omega)]
+    · rw [following,ite_eq_right e,ih b _ (by omega) (by omega)]
+      omega
+def selected (g : List ℕ) (c : Fin g.sum → ℕ) :=
+  ∀ v : Fin g.sum, v.val%2=0 →
+    0 < c v + c ⟨following g v.val,following_lt g v.val v.isLt⟩
+theorem iff_hit (g : List ℕ) (hg : admissible g) (c : Fin g.sum → ℕ) :
+    selected g c ↔ hit c := by
   constructor
-  · exact fun h => h 0 (by omega)
   · intro h i hi
-    have e : i=0 ∨ i=1 := by omega
-    rcases e with e|e
-    · subst i; exact h
-    · subst i; exact h.symm
-open TailOnto
-def renumber := codeLetter (codeLetter (id : ℕ → ℕ))
-theorem range (n : ℕ) :
-    (Deletion.extend (Deletion.extend (List.range n))).map renumber =
-      List.range (n+2) := by
-  have h (m : ℕ) : List.range (m+1) = 0 :: (List.range m).map Nat.succ := by
-    induction m with
-    | zero => rfl
-    | succ m ih =>
-      conv_lhs => rw [List.range_succ, ih]
-      rw [List.range_succ, List.map_append]
-      rfl
-  rw [h (n+1), h n]
-  simp [Deletion.extend,renumber,codeLetter,Function.comp_def]
-theorem required_pair (g : List ℕ) (w : List (Option (Option ℕ))) :
-    Deletion.required (Deletion.required (Deletion.covers (clauses g))) w = true ↔
-      hits (1::1::g) (Words.seen (w.map renumber)) := by
-  rw [Deletion.required_pair_iff,one,one]
-  have z (a : Option (Option ℕ)) :
-      Words.seen (w.map renumber) (renumber a) ↔ a ∈ w :=
-    List.mem_map_of_injective (inj_codeLetter (inj_codeLetter Function.injective_id))
-  change _ ↔ Words.seen _ (renumber none) ∧ Words.seen _ (renumber (some none)) ∧
-    hits g (fun i => Words.seen _ (renumber (some (some i))))
-  simp only [z,clauses,List.forall_mem_map,List.mem_finRange,forall_const,hits,Words.covered]
-  simp
-theorem pair_count (g : List ℕ) (d : ℕ) :
-    Deletion.count (Deletion.extend (Deletion.extend (List.range g.sum)))
-      (Deletion.required (Deletion.required (Deletion.covers (clauses g)))) d =
-      successes (1::1::g) d := by
-  classical
-  rw [Deletion.count, List.countP_eq_length_filter, successes, Words.successes, Words.count]
-  have he : (1::1::g).sum = g.sum+2 := by simp; omega
-  rw [congrArg List.range he,← range,← map_words,List.filter_map,List.length_map]
-  congr 1
-  apply List.filter_congr
-  intro w _
-  apply Bool.eq_iff_iff.mpr
-  simp only [Function.comp_apply,decide_eq_true_eq]
-  exact required_pair g w
-theorem block_square (g : List ℕ) (hp : 0 < g.sum) {D d : ℕ} (hd : D ≤ d) (L : ℕ) :
-    let z := D-2*L-g.sum
-    let S := ∑ i ∈ Finset.Icc 1 L, ((z:ℝ)/g.sum)^i/i.factorial
-    S^2*(successes g d : ℝ) ≤ successes (1::1::g) d := by
-  have h := TailCounts.square (List.range g.sum) (clauses g) (by simpa using hp) hd L
-  rw [count_eq, pair_count,List.length_range] at h
-  exact h
-theorem square {g : List ℕ} (hg : ∀ i ∈ g, 0 < i)
-    (j r d D L : ℕ) (hd : D ≤ d) (hn : 2*j+(r+4)+g.sum ≤ d) :
-    let N := j+2+(r+g.sum)
-    let v := ((D-2*L-N : ℕ):ℝ)/N
-    let S := ∑ i ∈ Finset.Icc 1 L, v^i/i.factorial
-    S^2 * kernel g (j+2) r d ≤ kernel g j (r+4) d := by
-  intro N v S
-  have h := block_square (blocks g (j+2) r) (by rw [block_length]; omega) hd L
-  rw [block_length,← count_kernel hg] at h
-  have e : 1::1::blocks g (j+2) r = blocks g (j+4) r := by
-    unfold blocks
-    rw [show j+4=j+2+1+1 by omega, List.replicate_succ,List.replicate_succ]
-    rfl
-  rw [e,← count_kernel hg] at h
-  apply le_trans h
-  rw [coefficient, coefficient]
-  exact TailTrace.compare g j r d hn
-end
-end Coupon.TailWords
-namespace Coupon.TailSign
-open Finset Real Filter TailKernel TailWindow
-noncomputable section
-theorem geometric {e : ℝ} (hp : 0 ≤ e) (he : e ≤ 1/4) (q : ℕ) :
-    (∑ i ∈ Finset.range q, 2 * e^(i+1)) ≤ 2/3 := by
-  induction q with
-  | zero => norm_num
-  | succ q ih =>
-    rw [sum_range_succ']
-    have h : (∑ i ∈ Finset.range q, 2 * e^(i+1+1)) =
-        e * (∑ i ∈ Finset.range q, 2 * e^(i+1)) := by
-      rw [Finset.mul_sum]
-      apply Finset.sum_congr rfl
-      intro i _
-      rw [pow_succ e (i+1)]
-      ring
-    rw [h,pow_one]
-    linarith [mul_le_mul_of_nonneg_left ih hp]
-theorem decay (n e : ℝ) (K : ℕ → ℝ) (q : ℕ)
-    (hn : 0 < n) (hp : 0 ≤ e) (h : ∀ i, i < q → 0 < K i ∧ K (i+1)/K i ≤ e/n)
-    (i : ℕ) (hi : i ≤ q) : n^i*K i ≤ e^i*K 0 := by
-  induction i with
-  | zero => simp
-  | succ i ih =>
-    obtain ⟨p,l⟩ := h i hi
-    have a := (div_le_div_iff₀ p hn).mp l
-    calc
-      _ = n^i * (K (i+1)*n) := by ring
-      _ ≤ n^i * (e*K i) := mul_le_mul_of_nonneg_left a (by positivity)
-      _ = e * (n^i*K i) := by ring
-      _ ≤ e * (e^i*K 0) := mul_le_mul_of_nonneg_left (ih (by omega)) hp
-      _ = _ := by ring
-theorem leading (n e : ℝ) (K b : ℕ → ℝ) (q : ℕ)
-    (hn : 0 < n) (hp : 0 ≤ e) (he : e ≤ 1/4) (hk : ∀ i, i ≤ q → 0 < K i)
-    (h : ∀ i, i < q → K (i+1)/K i ≤ e/n) (h₀ : 1 ≤ b 0)
-    (hb : ∀ i, 0 < i → i ≤ q → |b i| ≤ 2*n^i) :
-    0 < ∑ i ∈ Finset.range (q+1), b i * K i := by
-  have hK := hk 0 (by omega)
-  have est : (∑ i ∈ Finset.range q, -(b (i+1)*K (i+1))) ≤ (2/3)*K 0 := by
-    apply le_trans _ (mul_le_mul_of_nonneg_right (geometric hp he q) hK.le)
-    rw [Finset.sum_mul]
-    apply Finset.sum_le_sum
-    intro i hi
-    have l := Finset.mem_range.mp hi
-    have d := decay n e K q hn hp (fun j p => ⟨hk j p.le,h j p⟩) (i+1) l
-    rw [← neg_mul, mul_assoc]
-    apply le_trans (mul_le_mul_of_nonneg_right
-      ((neg_le_abs _).trans (hb (i+1) (by omega) l)) (hk (i+1) l).le)
-    rw [mul_assoc]
-    exact mul_le_mul_of_nonneg_left d (by norm_num)
-  rw [Finset.sum_neg_distrib] at est
-  rw [sum_range_succ']
-  linarith [mul_le_mul_of_nonneg_right h₀ hK.le]
-def sequence (g : List ℕ) (m k d i : ℕ) :=
-  kernel g (k+2*i) (m-2*(k+2*i)) d
-theorem sign :
-    ∀ᶠ n : ℕ in atTop, ∀ (g : List ℕ) (m k d : ℕ) (b : ℕ → ℝ),
-      n = m+g.sum → 2*k ≤ m → start n 20 ≤ d → 1 ≤ b 0 →
-      (∀ i : ℕ, 0 < i → i ≤ (m-2*k)/4 → |b i| ≤ 2*(n:ℝ)^i) →
-      0 < ∑ i ∈ Finset.range ((m-2*k)/4+1), b i * sequence g m k d i := by
-  filter_upwards [ratio 20, TailWindow.numeric 20] with n hn ho
-  intro g m k d b e hk hd h₀ hb
-  have np := ho.2.1
-  have nd : n ≤ d := by
-    by_contra! h
-    have lo := (ho.2.2 n (by omega) le_rfl).1
-    unfold rate at lo
-    rw [Nat.sub_eq_zero_of_le (by omega),Nat.cast_zero,zero_div] at lo
-    exact lt_irrefl _ lo
-  have small : 4*exp (3-20) ≤ 1/4 := by
-    rw [show (3:ℝ)-20 = -17 by norm_num,exp_neg,← div_eq_mul_inv]
-    rw [div_le_iff₀ (exp_pos 17)]
-    linarith [add_one_le_exp 17]
-  refine leading n _ _ _ _ (by positivity) (by positivity) small ?_ ?_ h₀ hb
-  · intro i hi
-    exact kernel_pos g m (k+2*i) d (by omega) (by omega) (by omega)
-  · intro i hi
-    unfold sequence
-    rw [show k+2*(i+1)=k+2*i+2 by omega]
-    exact (hn g m (k+2*i) d e (by omega) hd).2.2
-end
-end Coupon.TailSign
-namespace Coupon.TailSubsets
-open Finset Filter
-noncomputable section
-def choices (g : List ℕ) (j : ℕ) :=
-  (pairs g).countP (fun p => decide (p.2 = j))
-theorem nil (j : ℕ) : choices [] j = if j=0 then 1 else 0 := by
-  simp [choices,pairs,eq_comm]
-theorem cons (g : List ℕ) (r j : ℕ) :
-    choices (r::g) j = choices g j + if r ≤ j then choices g (j-r) else 0 := by
-  unfold choices
-  rw [pairs,List.countP_append,List.countP_map,List.countP_map]
-  by_cases h : r ≤ j
-  · rw [ite_eq_left h]
-    congr 1
-    apply List.countP_congr
-    intro p _
-    change decide (r+p.2 = j) = true ↔ decide (p.2 = j-r) = true
-    simp [show r+p.2=j ↔ p.2=j-r by omega]
-  · rw [ite_eq_right h]
-    congr 1
-    apply List.countP_eq_zero.mpr
-    intro p _
-    change ¬ decide (r+p.2 = j) = true
-    simp [show r+p.2 ≠ j by omega]
-theorem max_count (k s j : ℕ) (g : List ℕ)
-    (hg : ∀ r ∈ g, k ≤ r) (hj : j < (s+1)*k) :
-    choices g j ≤ (g.length+1)^s := by
-  induction g generalizing s j with
-  | nil =>
-    simp only [List.length_nil,zero_add,one_pow,nil]
-    split <;> omega
-  | cons r g ih =>
-    have hr := hg r (by simp)
-    have ht : ∀ t ∈ g, k ≤ t := fun t h => hg t (by simp [h])
-    rw [cons,List.length_cons]
-    have a := ih s j ht hj
-    split
-    next h =>
-      cases s with
-      | zero => simp only [zero_add,one_mul] at hj; omega
-      | succ s =>
-        rw [Nat.succ_mul] at hj
-        have b := ih s (j-r) ht (by omega)
-        apply (Nat.add_le_add a b).trans
-        rw [pow_succ, pow_succ, ← Nat.mul_succ]
-        exact Nat.mul_le_mul_right _ (Nat.pow_le_pow_left (by omega) s)
-    next =>
-      rw [add_zero]
-      exact a.trans (Nat.pow_le_pow_left (by omega) s)
-theorem empty (g : List ℕ) (hg : ∀ i ∈ g, 0 < i) : choices g 0 = 1 := by
-  induction g with
-  | nil => rfl
-  | cons r g ih =>
-    have h := hg r (by simp)
-    rw [cons,ite_eq_right (by omega),add_zero]
-    exact ih fun i hi => hg i (by simp [hi])
-theorem below (g : List ℕ) (k j : ℕ) (hg : ∀ i ∈ g, k ≤ i)
-    (p : 0 < j) (l : j < k) : choices g j = 0 := by
-  induction g with
-  | nil => rw [nil, ite_eq_right (by omega)]
-  | cons r g ih =>
-    have h := hg r (by simp)
-    rw [cons,ite_eq_right (by omega),add_zero]
-    exact ih fun i hi => hg i (by simp [hi])
-theorem first (g : List ℕ) (k : ℕ) (hk : 0 < k) (hg : ∀ i ∈ g, k ≤ i) :
-    choices g k = g.count k := by
-  induction g with
-  | nil => simp [nil, hk.ne']
-  | cons r g ih =>
-    have h := hg r (by simp)
-    have ht : ∀ i ∈ g, k ≤ i := fun i hi => hg i (by simp [hi])
-    rw [cons,ih ht,List.count_cons]
-    by_cases e : r=k
-    · subst r
-      simp [empty g (fun i hi => hk.trans_le (ht i hi))]
-    · simp [show ¬ r ≤ k by omega,e]
-theorem coarse (g : List ℕ) (k : ℕ) (hk : 4 ≤ k) (hg : ∀ i ∈ g, k ≤ i) :
-    4*g.length ≤ g.sum := by
-  induction g with
-  | nil => simp
-  | cons r g ih =>
-    have h := hg r (by simp)
-    have t := ih fun i hi => hg i (by simp [hi])
-    rw [List.sum_cons,List.length_cons]
+    have e := h ⟨2*i,by omega⟩ (by simp)
+    simpa only [successor g hg (2*i) (by omega) (by omega)] using e
+  · rintro h ⟨i,hi⟩ p
+    change i%2=0 at p
+    have ev := even_sum g hg
+    have e := h (i/2) (by omega)
+    simp only [show 2*(i/2)=i by omega] at e
+    simpa only [successor g hg i hi p] using e
+theorem partition (g : List ℕ) (hg : admissible g) (i : Fin g.sum) :
+    ∃! v : Fin g.sum, v.val%2=0 ∧ (left g v = i.val ∨ right g v = i.val) := by
+  let j : Fin g.sum := ⟨2*(i.val/2),by omega⟩
+  have pj : j.val%2 = 0 := by simp [j]
+  refine ⟨j,⟨pj,?_⟩,?_⟩
+  · rw [left,right,successor g hg _ j.isLt pj]
+    unfold j
+    simp only
     omega
-theorem bound (g : List ℕ) (k n i : ℕ) (hk : 4 ≤ k)
-    (hg : ∀ r ∈ g, k ≤ r) (hu : g.sum ≤ n) (hn : 0 < n) (hi : 0 < i) :
-    choices g (k+2*i) ≤ n^i := by
-  have h := coarse g k hk hg
-  apply (max_count k i _ g hg ?_).trans (Nat.pow_le_pow_left (by omega) _)
-  rw [Nat.add_mul i 1 k,one_mul]
-  have := Nat.mul_le_mul_left i hk
+  · intro k hk
+    obtain ⟨p,q⟩ := hk
+    rw [left,right,successor g hg _ k.isLt p] at q
+    apply Fin.ext
+    change k.val = 2*(i.val/2)
+    omega
+open scoped Classical
+theorem selected_mass (g : List ℕ) (hg : admissible g) (t : ℝ) (ht : 0 < t) :
+    HasSum (fun c : Fin g.sum → ℕ => if selected g c then joint t c else 0)
+      ((1-exp (-2*t))^(g.sum/2)) := by
+  apply (probability ht g.sum (even_sum g hg)).congr_fun
+  intro c
+  simp [mass,iff_hit g hg c]
+def full (g : List ℕ) (c : Fin g.sum → ℕ) :=
+  ∀ v : Fin g.sum, 0 < c v + c ⟨following g v.val,following_lt g v.val v.isLt⟩
+theorem full_occ (g : List ℕ) (w : List (Fin g.sum)) :
+    Words.covered (left g) (right g) (Words.seen (w.map Fin.val)) ↔ full g (occ w) := by
+  have h (i : Fin g.sum) : Words.seen (w.map Fin.val) i.val ↔ 0 < occ w i := by
+    rw [Words.seen, occ, List.count_pos_iff]
+    exact List.mem_map_of_injective Fin.val_injective
+  unfold Words.covered full left right
+  apply forall_congr'
+  intro i
+  have f := h ⟨following g i.val, following_lt g _ i.isLt⟩
+  change (Words.seen _ i.val ∨ Words.seen _ (⟨following g i.val, following_lt g _ i.isLt⟩ :
+    Fin g.sum).val) ↔ _
+  rw [h i,f]
   omega
-def diff (l r : List ℕ) (j : ℕ) := (choices l j:ℝ) - choices r j
-theorem diff_bound (l r : List ℕ) (k n i : ℕ) (hk : 4 ≤ k)
-    (hl : ∀ a ∈ l, k ≤ a) (hr : ∀ a ∈ r, k ≤ a)
-    (ul : l.sum ≤ n) (ur : r.sum ≤ n) (hn : 0 < n) (hi : 0 < i) :
-    |diff l r (k+2*i)| ≤ 2*(n:ℝ)^i := by
-  have a : (choices l (k+2*i):ℝ) ≤ (n:ℝ)^i := by exact_mod_cast bound l k n i hk hl ul hn hi
-  have b : (choices r (k+2*i):ℝ) ≤ (n:ℝ)^i := by exact_mod_cast bound r k n i hk hr ur hn hi
-  unfold diff
-  rw [abs_le]
-  constructor <;> linarith [Nat.cast_nonneg (α:=ℝ) (choices r (k+2*i)), Nat.cast_nonneg (α:=ℝ) (choices l (k+2*i))]
-theorem dominant :
-    ∀ᶠ n : ℕ in atTop, ∀ (g l r : List ℕ) (k d : ℕ),
-      n = l.sum+g.sum → r.sum = l.sum → 4 ≤ k → 2*k ≤ l.sum →
-      (∀ a ∈ l, k ≤ a) → (∀ a ∈ r, k ≤ a) → r.count k < l.count k →
-      TailWindow.start n 20 ≤ d →
-      0 < ∑ i ∈ Finset.range ((l.sum-2*k)/4+1),
-        diff l r (k+2*i) * TailSign.sequence g l.sum k d i := by
-  filter_upwards [TailSign.sign] with n h
-  intro g l r k d e eq hk hk' hl hr hc hd
-  apply h g l.sum k d (fun i => diff l r (k+2*i)) e hk' hd
-  · simp only [mul_zero,add_zero,diff,first l k (by omega) hl, first r k (by omega) hr]
-    rw [le_sub_iff_add_le]
-    exact_mod_cast (show 1+r.count k ≤ l.count k by omega)
-  · intro i hi _
-    exact diff_bound _ _ _ _ _ hk hl hr (by omega) (by omega) (by omega) hi
-theorem sharp (g : List ℕ) (k n i : ℕ) (hk : 4 ≤ k)
-    (hg : ∀ r ∈ g, k ≤ r) (hu : g.sum ≤ n) (hn : 0 < n) :
-    choices g (k+2*i) ≤ n^(1+2*i/k) := by
-  have h := coarse g k hk hg
-  apply (max_count k (1+2*i/k) _ g hg ?_).trans (Nat.pow_le_pow_left (by omega) _)
-  have a := Nat.mod_lt (2*i) (show 0 < k by omega)
-  have b := Nat.mod_add_div (2*i) k
-  rw [Nat.add_mul, Nat.add_mul, one_mul, Nat.mul_comm (2*i/k)]
-  omega
-theorem sum_small {e : ℝ} (hp : 0 ≤ e) (he : e ≤ 1/4) :
-    2 * (∑' i : ℕ, e^(i+1)) < 1 := by
-  have h := hasSum_geometric_of_lt_one hp (by linarith : e < 1)
-  simp only [pow_succ]
-  rw [(h.mul_right e).tsum_eq, inv_mul_eq_div,← mul_div_assoc,div_lt_iff₀ (by linarith : 0 < 1-e)]
+theorem success_sum (g : List ℕ) (d : ℕ) :
+    HasSum (fun c : Fin g.sum → ℕ => if full g c then (num c d:ℝ) else 0)
+      (successes g d:ℝ) := by
+  let W := (sample g.sum d).filter fun w => decide (full g (occ w))
+  have len : successes g d = W.length := by
+    rw [successes,Words.successes,Words.count,← to_words,List.filter_map,List.length_map]
+    unfold W
+    congr 1
+    apply List.filter_congr
+    intro w _
+    apply Bool.eq_iff_iff.mpr
+    simp [full_occ]
+  rw [len]
+  apply (occurrences W).congr_fun
+  intro c
+  have step : W.countP (fun w => decide (occ w = c)) = if full g c then num c d else 0 := by
+    unfold W num
+    rw [List.countP_filter]
+    by_cases h : full g c
+    · rw [ite_eq_left h]
+      apply List.countP_congr
+      intro w _
+      by_cases e : occ w=c <;> simp [e,h]
+    · rw [ite_eq_right h]
+      apply List.countP_eq_zero.mpr
+      intro w _
+      by_cases e : occ w=c <;> simp [e,h]
+  simp only [step,Nat.cast_ite,Nat.cast_zero]
+theorem conditioned_cap (g : List ℕ) (hg : admissible g) (hn : 0 < g.sum)
+    (d : ℕ) (hd : 0 < d) :
+    poisson d d * ProbabilityBridge.probability g d ≤ (1-exp (-2*d/(g.sum:ℝ)))^(g.sum/2) := by
+  let t := (d:ℝ)/g.sum
+  have p : 0 < t := by unfold t; positivity
+  have m := selected_mass g hg t p
+  rw [show -2*(d:ℝ)/(g.sum:ℝ) = -2*t by unfold t; ring]
+  have s := ((success_sum g d).div_const ((g.sum:ℝ)^d)).mul_left (poisson d d)
+  rw [ProbabilityBridge.probability,(GraphVariation.space g d).2,Nat.cast_pow]
+  apply hasSum_le _ s m
+  intro c
+  have e := atom t hn d c
+  have q : (g.sum:ℝ) * t = d := by unfold t; field_simp
+  rw [q] at e
+  have nn : 0 ≤ joint t c := Finset.prod_nonneg fun _ _ => MixtureMoments.poisson_nonneg p _
+  by_cases a : full g c
+  · have b : selected g c := fun v _ => a v
+    rw [ite_eq_left a,ite_eq_left b]
+    by_cases z : total c=d
+    · exact (e z).ge
+    · simpa [num_zero c d z] using nn
+  · rw [ite_eq_right a,zero_div,mul_zero]
+    split
+    · exact nn
+    · exact le_rfl
+theorem mode_lower (d : ℕ) (hd : 0 < d) :
+    (3:ℝ)/20 / √(d:ℝ) ≤ poisson d d := by
+  let w := PoissonCut.window d
+  have p : (0:ℝ) < d := by exact_mod_cast hd
+  have one : (1:ℝ) ≤ √(d:ℝ) := by
+    rw [Real.one_le_sqrt]
+    exact_mod_cast hd
+  have h : w.Nonempty := ⟨d,(PoissonCut.window_mem hd).mpr (by simp)⟩
+  let u := w.max' h
+  let l := w.min' h
+  have a := (abs_le.mp ((PoissonCut.window_mem hd).mp (w.max'_mem h))).2
+  have b := (abs_le.mp ((PoissonCut.window_mem hd).mp (w.min'_mem h))).1
+  have e : w ⊆ Finset.Icc l u :=
+    fun i hi => mem_Icc.mpr ⟨w.min'_le _ hi,w.le_max' _ hi⟩
+  have f := Finset.card_le_card e
+  rw [Nat.card_Icc] at f
+  have le : l ≤ u := w.min'_le _ (w.max'_mem h)
+  have fl : w.card + l ≤ u+1 := by omega
+  have fl' : (w.card:ℝ) + l ≤ u+1 := by exact_mod_cast fl
+  have cap : (w.card:ℝ) ≤ 5*√(d:ℝ) := by
+    unfold u l at fl'
+    linarith
+  have sub : (3:ℝ)/4 ≤ 5*√(d:ℝ)*poisson d d := by
+    apply (PoissonCut.concentration hd).trans
+    apply le_trans _ (mul_le_mul_of_nonneg_right cap (MixtureMoments.poisson_nonneg p d))
+    have m := Finset.sum_le_sum (s:=w) (fun i _ => PoissonCut.mode hd i)
+    simpa only [Finset.sum_const,nsmul_eq_mul] using m
+  rw [div_le_iff₀ (by positivity)]
   linarith
 end
-end Coupon.TailSubsets
-namespace Coupon.TailPair
-open Finset TailSubsets
-noncomputable section
-theorem member (g : List ℕ) (p : ℕ × ℕ) (h : p ∈ pairs g) :
-    p.1+p.2 = g.sum := by
-  induction g generalizing p with
-  | nil => simp [pairs] at h; simp [h]
-  | cons r g ih =>
-    rw [pairs, List.mem_append] at h
-    rw [List.sum_cons]
-    rcases h with h|h <;>
-      obtain ⟨⟨a,b⟩,hp,rfl⟩ := List.mem_map.mp h <;>
-      have := ih _ hp <;> simp only at this ⊢ <;> omega
-theorem flipped (g : List ℕ) :
-    ((pairs g).map Prod.swap).Perm (pairs g) := by
-  induction g with
-  | nil => exact List.Perm.refl _
-  | cons r g ih =>
-    rw [pairs, List.map_append, List.map_map, List.map_map]
-    apply List.Perm.trans _ List.perm_append_comm
-    apply List.Perm.append
-    · have a := ih.map (fun p : ℕ × ℕ => (p.1,r+p.2))
-      rw [List.map_map] at a
-      exact a
-    · have a := ih.map (fun p : ℕ × ℕ => (r+p.1,p.2))
-      rw [List.map_map] at a
-      exact a
-theorem mirror (g : List ℕ) (j : ℕ) (h : j ≤ g.sum) :
-    choices g (g.sum-j) = choices g j := by
-  unfold choices
-  rw [← (flipped g).countP_eq (p:=fun p => decide (p.2 = j)), List.countP_map]
-  apply List.countP_congr
-  intro p hp
-  have := member g p hp
-  change decide (p.2=g.sum-j) = true ↔ decide (p.1=j) = true
-  simp only [decide_eq_true_eq]
-  omega
-theorem parity (g : List ℕ) (hg : ∀ r ∈ g, r%2=0) (j : ℕ) (hj : j%2 ≠ 0) :
-    choices g j = 0 := by
-  induction g generalizing j with
-  | nil => rw [nil,ite_eq_right (by omega)]
-  | cons r g ih =>
-    have e := hg r (by simp)
-    have h : ∀ a ∈ g, a%2=0 := fun a ha => hg a (by simp [ha])
-    rw [TailSubsets.cons, ih h j hj]
-    split
-    · rw [ih h (j-r) (by omega),zero_add]
-    · rfl
-theorem group (u v : ℂ) (m : ℕ) (l : List (ℕ × ℕ))
-    (h : ∀ p ∈ l, p.1+p.2 = m) :
-    termSum (fun p => u^p.1*v^p.2) l =
-      ∑ j ∈ Finset.range (m+1), (l.countP fun p => decide (p.2=j) : ℂ)*(u^(m-j)*v^j) := by
-  induction l with
-  | nil => simp [termSum]
-  | cons p l ih =>
-    have e := h p (by simp)
-    rw [termSum, ih (fun q hq => h q (by simp [hq]))]
-    simp only [List.countP_cons, decide_eq_true_eq, Nat.cast_add, add_mul, Finset.sum_add_distrib]
-    simp only [Nat.cast_ite, Nat.cast_one,Nat.cast_zero,ite_mul,one_mul,zero_mul,Finset.sum_ite_eq]
-    rw [ite_eq_left (by simp;omega),show m-p.2=p.1 by omega,add_comm]
-theorem product (g : List ℕ) (y u v : ℂ) (a : u+v=y) (b : u*v= -y) :
-    coverProduct y g =
-      ∑ j ∈ Finset.range (g.sum+1), (choices g j:ℂ)*(u^(g.sum-j)*v^j) := by
-  rw [Coupon.expand y u v a b g]
-  exact group u v _ _ (member g)
-def fold (m : ℕ) (F : ℕ → ℂ) (j : ℕ) :=
-  (if 2*j ≤ m then F j else 0) + (if 2*j < m then F (m-j) else 0)
-theorem pack (F : ℕ → ℂ) (m : ℕ) :
-    ∑ j ∈ Finset.range (m+1), F j = ∑ j ∈ Finset.range (m+1), fold m F j := by
-  unfold fold
-  rw [Finset.sum_add_distrib,← Finset.sum_range_reflect (fun j => if 2*j<m then F (m-j) else 0)]
-  rw [← Finset.sum_add_distrib]
-  apply Finset.sum_congr rfl
-  intro i hi
-  rw [Finset.mem_range] at hi
-  rw [show m+1-1=m by omega, Nat.sub_sub_self (by omega : i ≤ m)]
-  split_ifs <;> first | omega | simp
-theorem roots (y : ℝ) : ∃ u v : ℂ, u+v=y ∧ u*v= -(y:ℂ) := by
-  let D := y^2+4*y
-  have ex : ∃ z : ℂ, z^2 = D := by
-    by_cases h : 0 ≤ D
-    · refine ⟨(Real.sqrt D:ℂ),?_⟩
-      exact_mod_cast Real.sq_sqrt h
-    · refine ⟨Complex.I*(Real.sqrt (-D):ℂ),?_⟩
-      rw [mul_pow,Complex.I_sq,← Complex.ofReal_pow, Real.sq_sqrt (by linarith),Complex.ofReal_neg]
-      ring
-  obtain ⟨z,hz⟩ := ex
-  refine ⟨((y:ℂ)+z)/2,((y:ℂ)-z)/2,by ring,?_⟩
-  unfold D at hz
-  push_cast at hz
-  linear_combination -hz/4
-def part (l r : List ℕ) (u v : ℂ) (i : ℕ) :=
-  (diff l r i:ℂ) * (u^(l.sum-i)*v^i)
-theorem signed (l r : List ℕ) (e : r.sum = l.sum)
-    (y u v : ℂ) (a : u+v=y) (b : u*v= -y) :
-    coverProduct y l - coverProduct y r =
-      ∑ i ∈ Finset.range (l.sum+1), fold l.sum (part l r u v) i := by
-  rw [product _ _ _ _ a b,product _ _ _ _ a b,e, ← Finset.sum_sub_distrib,← pack]
-  simp [part,diff,sub_mul]
-theorem even_term (l r : List ℕ) (e : r.sum = l.sum)
-    (y u v : ℂ) (a : u+v=y) (b : u*v= -y) (i : ℕ) (p : i%2=0) (hi : 2*i ≤ l.sum) :
-    fold l.sum (part l r u v) i = (diff l r i:ℂ)*y^i*
-      (if l.sum-2*i = 0 then 1 else Coupon.cycle y (l.sum-2*i)) := by
-  have f : diff l r (l.sum-i) = diff l r i := by
-    unfold diff
-    rw [mirror l i (by omega),← e,mirror r i (by omega)]
-  unfold fold part
-  rw [ite_eq_left hi,f,Nat.sub_sub_self (by omega : i ≤ l.sum)]
-  by_cases z : 2*i = l.sum
-  · rw [ite_eq_right (by omega),ite_eq_left (by omega),show l.sum-i=i by omega]
-    have q := Coupon.midpoint y u v b (i/2)
-    rw [show i/2+i/2=i by omega] at q
-    rw [q,add_zero,mul_one]
-  · rw [ite_eq_left (by omega), ite_eq_right (by omega),← mul_add]
-    have q := Coupon.paired y u v a b (i/2) (l.sum-2*i)
-    rw [show i/2+i/2=i by omega, show l.sum-2*i+i=l.sum-i by omega,mul_comm (v^i)] at q
-    rw [q,mul_assoc]
-theorem vanish (l r : List ℕ) (k j : ℕ) (e : r.sum = l.sum)
-    (hk : 0 < k) (hl : ∀ i ∈ l, k ≤ i) (hr : ∀ i ∈ r, k ≤ i)
-    (el : ∀ i ∈ l, i%2=0) (er : ∀ i ∈ r, i%2=0)
-    (h : j < k ∨ j%2 ≠ 0) (hj : 2*j ≤ l.sum) (u v : ℂ) :
-    fold l.sum (part l r u v) j = 0 := by
-  have z : diff l r j = 0 := by
-    unfold diff
-    rcases h with h|h
-    · by_cases p : 0 < j
-      · rw [below l k j hl p h, below r k j hr p h]; simp
-      · rw [show j=0 by omega, TailSubsets.empty l (fun i hi => hk.trans_le (hl i hi)),
-          TailSubsets.empty r (fun i hi => hk.trans_le (hr i hi))]
-        simp
-    · rw [parity l el j h, parity r er j h]
-      simp
-  have z' : diff l r (l.sum-j) = 0 := by
-    unfold diff
-    rw [mirror l j (by omega),← e, mirror r j (by omega)]
-    exact z
-  simp [fold, part, z, z']
-theorem restrict (l r : List ℕ) (k : ℕ) (e : r.sum = l.sum)
-    (hk : 0 < k) (ek : k%2=0) (sk : 2*k ≤ l.sum)
-    (hl : ∀ i ∈ l, k ≤ i) (hr : ∀ i ∈ r, k ≤ i)
-    (el : ∀ i ∈ l, i%2=0) (er : ∀ i ∈ r, i%2=0) (u v : ℂ) :
-    ∑ j ∈ Finset.range (l.sum+1), fold l.sum (part l r u v) j =
-      ∑ i ∈ Finset.range ((l.sum-2*k)/4+1), fold l.sum (part l r u v) (k+2*i) := by
-  let s := Finset.range ((l.sum-2*k)/4+1)
-  let f := fun i => k+2*i
-  have inj : Set.InjOn f ↑s := by intro i _ j _ h; unfold f at h; omega
-  have sub : s.image f ⊆ Finset.range (l.sum+1) := by
-    intro j hj
-    obtain ⟨i,hi,rfl⟩ := Finset.mem_image.mp hj
-    rw [Finset.mem_range]
-    have := Finset.mem_range.mp hi
-    unfold f
-    omega
-  rw [← Finset.sum_image (f := fold l.sum (part l r u v)) inj]
-  symm
-  apply Finset.sum_subset sub
-  intro j _ hj
-  by_cases h : 2*j ≤ l.sum
-  · apply vanish l r k j e hk hl hr el er _ h
-    by_contra! hn
-    apply hj
-    exact Finset.mem_image.mpr ⟨(j-k)/2,Finset.mem_range.mpr (by omega),by unfold f;omega⟩
-  · simp [fold,h,show ¬2*j<l.sum by omega]
-theorem coe_cycle (y : ℝ) (r : ℕ) : ((Coupon.cycle y r:ℝ):ℂ) = Coupon.cycle (y:ℂ) r := by
-  induction r using Nat.strongRecOn with
-  | ind r ih =>
-    match r with
-    | 0 => simp [Coupon.cycle]
-    | 1 => rfl
-    | r+2 =>
-      rw [Coupon.cycle,Coupon.cycle,Complex.ofReal_mul,Complex.ofReal_add,ih r (by omega),
-        ih (r+1) (by omega)]
-theorem coe_product (y : ℝ) (g : List ℕ) :
-    ((Coupon.coverProduct y g:ℝ):ℂ) = Coupon.coverProduct (y:ℂ) g := by
-  induction g with
-  | nil => simp [Coupon.coverProduct]
-  | cons r g ih =>
-    rw [Coupon.coverProduct,Coupon.coverProduct,Complex.ofReal_mul,coe_cycle,ih]
-theorem real_difference (l r : List ℕ) (k : ℕ) (e : r.sum = l.sum)
-    (hk : 0 < k) (ek : k%2=0) (sk : 2*k ≤ l.sum)
-    (hl : ∀ i ∈ l, k ≤ i) (hr : ∀ i ∈ r, k ≤ i)
-    (el : ∀ i ∈ l, i%2=0) (er : ∀ i ∈ r, i%2=0) (y : ℝ) :
-    coverProduct y l - coverProduct y r =
-      ∑ i ∈ Finset.range ((l.sum-2*k)/4+1),
-        diff l r (k+2*i) * y^(k+2*i) *
-          (if l.sum-2*(k+2*i) = 0 then 1 else Coupon.cycle y (l.sum-2*(k+2*i))) := by
-  obtain ⟨u,v,a,b⟩ := roots y
-  apply Complex.ofReal_injective
-  rw [Complex.ofReal_sub,coe_product,coe_product,signed l r e _ _ _ a b,
-    restrict l r k e hk ek sk hl hr el er u v,Complex.ofReal_sum]
-  apply Finset.sum_congr rfl
-  intro i hi
-  rw [Finset.mem_range] at hi
-  rw [even_term l r e _ _ _ a b _ (by omega) (by omega)]
-  split <;> simp [coe_cycle]
-end
-end Coupon.TailPair
-namespace Coupon.TailDifference
-open TailKernel TailSubsets TailPair Finset Unions Real Filter
-noncomputable section
-theorem append (y : ℝ) (g a : List ℕ) :
-    Coupon.coverProduct y (g++a) = Coupon.coverProduct y g * Coupon.coverProduct y a := by
-  induction g with
-  | nil => simp [Coupon.coverProduct]
-  | cons r g ih => rw [List.cons_append,Coupon.coverProduct,ih,Coupon.coverProduct,mul_assoc]
-theorem perm (y : ℝ) {g h : List ℕ} (e : g.Perm h) :
-    Coupon.coverProduct y g = Coupon.coverProduct y h := by
-  rw [← TailWords.same_product,← TailWords.same_product]
-  exact (e.map (LogSwitch.cycle y)).prod_eq
-def good (g : List ℕ) (k : ℕ) := ∀ i ∈ g, k ≤ i ∧ i%2 = 0
-def sum (g l r : List ℕ) (k d : ℕ) :=
-  ∑ i ∈ Finset.range ((l.sum-2*k)/4+1),
-    diff l r (k+2*i) * TailSign.sequence g l.sum k d i
-def value (g l r : List ℕ) (t : ℝ) :=
-  let y := exp t-1
-  Coupon.coverProduct y g * (Coupon.coverProduct y l - Coupon.coverProduct y r)
-theorem series (g l r : List ℕ) (k : ℕ) (e : r.sum = l.sum)
-    (hk : 0 < k) (ek : k%2 = 0) (sk : 2*k ≤ l.sum) (hl : good l k) (hr : good r k)
-    (t : ℝ) :
-    egf (sum g l r k) t (value g l r t) := by
-  let M := Finset.range ((l.sum-2*k)/4+1)
-  let a := fun i => diff l r (k+2*i)
-  let j := fun i => k+2*i
-  let z := fun i => l.sum-2*j i
-  have h (i : ℕ) : HasSum
-      (fun d => a i * TailSign.sequence g l.sum k d i * t^d / d.factorial)
-      (a i * Bfun g (j i) (z i) t) := by
-    have ht := TailKernel.series g (j i) (z i) t
-    unfold egf at ht
-    apply (ht.mul_left (a i)).congr_fun
-    intro d
-    simp only [TailSign.sequence,← coefficient,j,z]
-    ring
-  have hs := hasSum_sum (s:=M) (fun i _ => h i)
-  have ev : value g l r t =
-      ∑ i ∈ M, a i * Bfun g (j i) (z i) t := by
-    dsimp only [value]
-    rw [real_difference l r k e hk ek sk (fun i p => (hl i p).1) (fun i p => (hr i p).1)
-      (fun i p => (hl i p).2) (fun i p => (hr i p).2), Finset.mul_sum]
-    apply Finset.sum_congr rfl
-    intro i _
-    dsimp only [a,j,z,Bfun]
-    ring
-  rw [ev]
-  apply hs.congr_fun
-  intro d
-  simp only [sum,Finset.sum_mul,Finset.sum_div,M,a]
-theorem unique {U V : ℕ → ℝ} {f : ℝ → ℝ}
-    (a : ∀ t, egf U t (f t)) (b : ∀ t, egf V t (f t)) (d : ℕ) : U d = V d := by
-  have h (W : ℕ → ℝ) (e : ∀ t, egf W t (f t)) :
-      iteratedDeriv d f 0 / d.factorial = W d/d.factorial := by
-    exact SeriesCoefficient.taylor (a := fun j => W j/j.factorial) (f := f)
-      (fun t => by simpa only [egf,div_mul_eq_mul_div] using e t) d
-  exact (div_left_inj₀ (by positivity : (d.factorial:ℝ) ≠ 0)).mp ((h U a).symm.trans (h V b))
-theorem actual (A B g l r : List ℕ) (k d : ℕ) (e : r.sum = l.sum)
-    (ha : admissible A) (hb : admissible B)
-    (pa : A.Perm (g++l)) (pb : B.Perm (g++r))
-    (hk : 0 < k) (ek : k%2 = 0) (sk : 2*k ≤ l.sum) (hl : good l k) (hr : good r k) :
-    (successes A d:ℝ) - successes B d = sum g l r k d := by
-  refine unique (U := fun d => (successes A d : ℝ) - successes B d)
-    (f := value g l r) ?_ (series g l r k e hk ek sk hl hr) d
-  intro t
-  have a := TailWords.series A (Unions.positive A ha) t
-  have b := TailWords.series B (Unions.positive B hb) t
-  rw [perm _ pa, append] at a
-  rw [perm _ pb, append] at b
-  unfold egf at *
-  simpa only [value,mul_sub,sub_mul,sub_div] using a.sub b
-end
-end Coupon.TailDifference
-namespace Coupon.TailFinish
-open TailDifference TailSubsets ProbabilityBridge Unions Filter
-noncomputable section
-def common (A B : List ℕ) := A.diff (A.diff B)
-theorem cancel (A B : List ℕ) :
-    A.Perm (common A B ++ A.diff B) ∧ B.Perm (common A B ++ B.diff A) := by
-  constructor <;> rw [List.perm_iff_count] <;> intro i <;>
-    simp only [List.count_append,common,List.count_diff] <;> omega
-theorem at_least (g : List ℕ) (k : ℕ) (h : ∀ i ∈ g, k ≤ i) :
-    k*g.length ≤ g.sum := by
-  induction g with
-  | nil => simp
-  | cons i g ih =>
-    have a := ih fun j hj => h j (by simp [hj])
-    have b := h i (by simp)
-    rw [List.length_cons,Nat.mul_succ,List.sum_cons]
-    omega
-theorem lower (A B : List ℕ) (k : ℕ) (ha : admissible A)
-    (h : ∀ i < k, A.count i = B.count i) : good (A.diff B) k := by
-  intro i hi
-  refine ⟨?_,(ha i (List.diff_subset _ _ hi)).1⟩
-  by_contra! p
-  have w : 0 < (A.diff B).count i := List.count_pos_iff.mpr hi
-  rw [List.count_diff,h i p,Nat.sub_self] at w
-  omega
-theorem size (l r : List ℕ) (k : ℕ) (e : r.sum = l.sum)
-    (hk : 0 < k) (hl : good l k) (hr : good r k) (cl : 0 < l.count k) (cr : r.count k = 0) :
-    2*k ≤ l.sum := by
-  have bound := at_least l k fun i hi => (hl i hi).1
-  have big : ∀ i ∈ r, k+1 ≤ i := by
-    intro i hi
-    have a := (hr i hi).1
-    have b : 0 < r.count i := List.count_pos_iff.mpr hi
-    by_cases eq : i=k
-    · subst i; omega
-    · omega
-  have t := at_least r (k+1) big
-  by_cases h : 2 ≤ l.length
-  · have := Nat.mul_le_mul_left k h
-    omega
-  have hmem := List.count_pos_iff.mp cl
-  have le : l.sum = k := by
-    match l with
-    | [] => simp at hmem
-    | [a] => simp at hmem; simp [hmem]
-    | _::_::_ => simp at h
-  by_cases z : r = []
-  · simp [z,le] at e; omega
-  · have p : 1 ≤ r.length := List.length_pos_iff.mpr z
-    have a := Nat.mul_le_mul_left (k+1) p
-    omega
-theorem finish :
-    ∀ᶠ n : ℕ in atTop, ∀ (A B : List ℕ) (k d : ℕ),
-      admissible A → admissible B → A.sum = n → B.sum = n →
-      (∀ i < k, A.count i = B.count i) → B.count k < A.count k →
-      TailWindow.start n 20 ≤ d → probability B d < probability A d := by
-  filter_upwards [dominant, eventually_gt_atTop 0] with n hn np
-  intro A B k d ha hb ea eb h c hd
-  obtain ⟨pa,pb⟩ := cancel A B
-  have a := pa.sum_eq
-  have b := pb.sum_eq
-  rw [List.sum_append] at a b
-  have e : (B.diff A).sum = (A.diff B).sum := by omega
-  have hl := lower A B k ha h
-  have hr := lower B A k hb fun i hi => (h i hi).symm
-  obtain ⟨ek,hk⟩ := ha k (List.count_pos_iff.mp (by omega))
-  have cl : 0 < (A.diff B).count k := by rw [List.count_diff]; omega
-  have cr : (B.diff A).count k = 0 := by rw [List.count_diff]; omega
-  have sk := size _ _ k e (by omega) hl hr cl cr
-  have pos := hn (common A B) (A.diff B) (B.diff A) k d (by omega) e hk sk
-    (fun i hi => (hl i hi).1) (fun i hi => (hr i hi).1) (by omega) hd
-  have win : (successes B d : ℝ) < successes A d := by
-    rw [← sub_pos,actual A B _ _ _ k d e ha hb pa pb (by omega) ek sk hl hr]
-    exact pos
-  rw [probability,probability,(GraphVariation.space B d).2,(GraphVariation.space A d).2,ea,eb]
-  exact div_lt_div_of_pos_right win (by positivity)
-theorem equal {A B : List ℕ} (ha : admissible A) (hb : admissible B)
-    (h : ∀ i, A.count i = B.count i) (d : ℕ) : probability A d = probability B d := by
-  have p := List.perm_iff_count.mpr h
-  have e : (successes A d:ℝ) = successes B d := by
-    refine unique (U := fun s => (successes A s : ℝ)) (V := fun s => (successes B s : ℝ))
-      (f := fun t => Coupon.coverProduct (Real.exp t-1) B) ?_ ?_ d
-    · intro t
-      rw [← perm _ p]
-      exact TailWords.series A (Unions.positive A ha) t
-    · exact TailWords.series B (Unions.positive B hb)
-  rw [probability,probability,e,(GraphVariation.space B d).2,(GraphVariation.space A d).2,p.sum_eq]
-theorem direction :
-    ∀ᶠ n : ℕ in atTop, ∀ (A B : List ℕ),
-      admissible A → admissible B → A.sum = n → B.sum = n →
-      (∀ d : ℕ, probability A d = probability B d) ∨
-      ∃ k : ℕ, (∀ i < k, A.count i = B.count i) ∧ A.count k ≠ B.count k ∧
-        ∀ d : ℕ, TailWindow.start n 20 ≤ d →
-        ((B.count k < A.count k ∧ probability B d < probability A d) ∨
-         (A.count k < B.count k ∧ probability A d < probability B d)) := by
-  filter_upwards [finish] with n hn
-  intro A B ha hb ea eb
-  by_cases h : ∀ i, A.count i = B.count i
-  · exact .inl (equal ha hb h)
-  push Not at h
-  let k := Nat.find h
-  have w : A.count k ≠ B.count k := Nat.find_spec h
-  have m : ∀ i < k, A.count i = B.count i := fun i hi => not_not.mp (Nat.find_min h hi)
-  refine .inr ⟨k,m,w,?_⟩
-  intro d hd
-  rcases lt_or_gt_of_ne w with c|c
-  · exact .inr ⟨c,hn B A k d hb ha eb ea (fun i hi => (m i hi).symm) c hd⟩
-  · exact .inl ⟨c,hn A B k d ha hb ea eb m c hd⟩
-end
-end Coupon.TailFinish
+end Coupon.Alternating

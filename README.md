@@ -2,14 +2,13 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Signed expansion by complementary component subsets
-    including the midpoint. An exact identity for the successful word
-    counts and eventual strict ordering of the two actual probabilities
-    at all budgets in the unbounded tail of Section 7.2.
+Section 5. Linear score extension on disjoint intervals,
+    rational Bernstein approximation followed by clearing a common
+    denominator, and the exact occupancy law from conditional Poisson
+    counts. The alternating vertex event and the mode lower bound.
 
-This batch concerns the tail above the rounded cutoff.
-    The analysis below this cutoff and limits of reversal locations
-    are separate questions.
+Auxiliary arguments for the ranking and small probability
+    estimates. No estimates of the locations of reversals are claimed.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
