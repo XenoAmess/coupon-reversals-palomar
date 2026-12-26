@@ -2,12 +2,13 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Analytic estimates for convex combinations, stationary value and
-variance perturbations, and uniform density thresholds for the
-repeated graph construction.
+Positive Poisson variables, their independent sums, mixtures
+for cycle products, moments and recovery of probabilities and
+rankings from entire series.
 
-The abstract perturbation estimates require derivative estimates
-and a bound for the relative error as inputs.
+The series comparison statements take a real-axis generating
+function identity as input. The main ranking and reversal
+claims are outside this unit.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
