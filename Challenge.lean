@@ -1,256 +1,144 @@
 module
-public import Std
+public import Mathlib.Analysis.Calculus.LocalExtr.Rolle
+public import Mathlib.Analysis.Complex.AbsMax
+public import Mathlib.Analysis.Complex.RemovableSingularity
+public import Mathlib.Analysis.SpecialFunctions.Exponential
+public import Mathlib.Analysis.SpecialFunctions.Log.Basic
+public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
+public import Mathlib.Data.Set.Card
+public import Mathlib.Tactic.FieldSimp
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Tactic.Positivity
+public import Mathlib.Tactic.Ring
+public import Mathlib.Topology.MetricSpace.Thickening
 @[expose] public section
-namespace Coupon
-def Sign (s : Bool) (x : Int) : Prop := if s then 0 < x else x < 0
-def Alt (f : Nat → Int) : Nat → Bool → Nat → Prop
-  | 0, _, _ => True
-  | r+1, s, lo => ∃ i, lo ≤ i ∧ Sign s (f i) ∧ Alt f r (!s) (i+1)
-theorem opposite {s : Bool} {x : Int} (h : Sign s x) : ¬ Sign (!s) x := by sorry
-def Local (f g : Nat → Int) :=
-  ∀ i s, Sign s (g i) → ∃ j, j ≤ i ∧ i ≤ j+1 ∧ Sign s (f j)
-theorem pull {f g : Nat → Int} (h : Local f g) (r : Nat) (s : Bool) (lo : Nat)
-    (avoid : ∀ j, lo = j+1 → ¬ Sign s (f j)) (a : Alt g r s lo) :
-    Alt f r s lo := by sorry
-def step (b : Nat → Int) (i : Nat) : Int :=
-  (i : Int) * b i + ((i+1 : Nat) : Int) * b (i+1)
-def row (b : Nat → Int) : Nat → Nat → Int
-  | 0 => b
-  | d+1 => step (row b d)
-def output (b : Nat → Int) (i : Nat) : Int := row b i 0
-def frontier (b : Nat → Int) (d i : Nat) : Int :=
-  if i < d then output b i else row b d (i-d)
-theorem witness (i : Nat) (b : Nat → Int) (s : Bool) (h : Sign s (step b i)) :
-    Sign s (b i) ∨ Sign s (b (i+1)) := by sorry
-theorem frontier_local (b : Nat → Int) (d : Nat) :
-    Local (frontier b d) (frontier b (d+1)) := by sorry
-theorem frontier_bound (b : Nat → Int) (d r : Nat) (s : Bool)
-    (a : Alt (frontier b d) r s 0) : Alt b r s 0 := by sorry
-theorem finite_prefix {f : Nat → Int} {r lo : Nat} {s : Bool} (a : Alt f r s lo) :
-    ∃ d, ∀ g : Nat → Int, (∀ i, i < d → g i = f i) → Alt g r s lo := by sorry
-theorem variation (b : Nat → Int) (r : Nat) (s : Bool)
-    (a : Alt (output b) r s 0) : Alt b r s 0 := by sorry
-def dot (a b : Nat → Int) : Nat → Int
-  | 0 => 0
-  | n+1 => dot a b n + a n * b n
-def advance (a : Nat → Int) (j : Nat) : Int :=
-  (j : Int) * (a j + a (j-1))
-def onto : Nat → Nat → Int
-  | 0 => fun k => if k = 0 then 1 else 0
-  | d+1 => advance (onto d)
-theorem support (d k : Nat) (h : d < k) : onto d k = 0 := by sorry
-theorem adjoint (a b : Nat → Int) (n : Nat) :
-    dot a (step b) n =
-    dot (advance a) b n + (n:Int) * a (n-1) * b n := by sorry
-theorem shift (b : Nat → Int) (d : Nat) :
-    row b (d+1) = row (step b) d := by sorry
-theorem fibres (b : Nat → Int) (d : Nat) :
-    output b d = dot (onto d) b (d+1) := by sorry
-theorem variation_fibres (b : Nat → Int) (r : Nat) (s : Bool)
-    (h : Alt (fun d => dot (onto d) b (d+1)) r s 0) : Alt b r s 0 := by sorry
-end Coupon
-namespace Coupon
-def slot (j : Nat) (side : Bool) : List Nat :=
-  if side then [2*j, 2*j, 4*j+4] else [4*j, 2*j+2, 2*j+2]
-theorem slot_size (j : Nat) (side : Bool) :
-    (slot j side).length = 3 ∧ (slot j side).sum = 8*j+4 := by sorry
-theorem slot_legal (j h : Nat) (side : Bool) (lo : h ≤ j) (minimum : 2 ≤ h) :
-    ∀ r ∈ slot j side, 2*h ≤ r ∧ r % 2 = 0 ∧ 4 ≤ r := by sorry
-def build (keys : List Nat) (side : Nat → Bool) :=
-  keys.flatMap fun j => slot j (side j)
-theorem build_size (keys : List Nat) (side : Nat → Bool) :
-    (build keys side).length = 3*keys.length ∧
-    (build keys side).sum = (keys.map fun j => 8*j+4).sum := by sorry
-open Lean.Grind Std
-section Ordered
-variable {R : Type} [CommRing R] [LE R] [LT R] [LawfulOrderLT R]
-  [IsLinearOrder R] [OrderedRing R]
-theorem log_error (a b z : R)
-    (ha : 2*z-z*z ≤ 2*a) (ha' : a ≤ z)
-    (hb : 0 ≤ b) (hb' : b ≤ z*z) :
-    -(2*(z*z)) ≤ 2*a-b-2*z ∧ 2*a-b-2*z ≤ 0 := by sorry
-theorem adjacent (x z f g : R)
-    (hf : -(2*(z*z)) ≤ f-2*z ∧ f-2*z ≤ 0)
-    (hg : -(2*(z*z)) ≤ g-2*(x*z) ∧ g-2*(x*z) ≤ 0) :
-    -(2*(z*z)) ≤ (f-g)-2*(1-x)*z ∧ (f-g)-2*(1-x)*z ≤ 2*(z*z) := by sorry
-def score (v : Nat → R) : List (Nat × Bool) → R
-  | [] => 0
-  | (i,s)::xs => (if s then v i else -(v i)) + score v xs
-def budget (v : Nat → R) : List (Nat × Bool) → R
-  | [] => 0
-  | (i,_)::xs => v i + budget v xs
-theorem sum_error (v w e : Nat → R) (xs : List (Nat × Bool))
-    (err : ∀ i, -(e i) ≤ v i - w i ∧ v i - w i ≤ e i) :
-    -(budget e xs) ≤ score v xs - score w xs ∧
-    score v xs - score w xs ≤ budget e xs := by sorry
-theorem sum_wins (v w e : Nat → R) (xs : List (Nat × Bool))
-    (err : ∀ i, -(e i) ≤ v i - w i ∧ v i - w i ≤ e i)
-    (margin : budget e xs < score w xs) : 0 < score v xs := by sorry
-theorem minimum_gap (a b c δ : R) (win : δ ≤ a-b) (other : c ≤ b) :
-    δ ≤ a-c := by sorry
-end Ordered
-end Coupon
-namespace Coupon
-open Lean.Grind
-variable {R : Type} [CommRing R]
-def cycle (y : R) : Nat → R
-  | 0 => 2
-  | 1 => y
-  | r+2 => y*(cycle y (r+1) + cycle y r)
-theorem trace (y u v : R) (a : u+v = y) (b : u*v = -y) (r : Nat) :
-    cycle y r = u^r + v^r := by sorry
-theorem paired (y u v : R) (a : u+v = y) (b : u*v = -y) (j r : Nat) :
-    v^(j+j)*u^(r+(j+j)) + u^(j+j)*v^(r+(j+j)) =
-      y^(j+j)*cycle y r := by sorry
-theorem midpoint (y u v : R) (b : u*v = -y) (j : Nat) :
-    u^(j+j)*v^(j+j) = y^(j+j) := by sorry
-def pairs : List Nat → List (Nat × Nat)
-  | [] => [(0,0)]
-  | r::rs => (pairs rs).map (fun (i,j) => (r+i,j)) ++
-      (pairs rs).map (fun (i,j) => (i,r+j))
-def termSum (w : Nat × Nat → R) : List (Nat × Nat) → R
-  | [] => 0
-  | p::ps => w p + termSum w ps
-theorem sum_append (w : Nat × Nat → R) (ps qs : List (Nat × Nat)) :
-    termSum w (ps ++ qs) = termSum w ps + termSum w qs := by sorry
-theorem term_map (w : Nat × Nat → R) (f : Nat × Nat → Nat × Nat)
-    (s : R) (h : ∀ p, w (f p) = s*w p) (ps : List (Nat × Nat)) :
-    termSum w (ps.map f) = s * termSum w ps := by sorry
-def coverProduct (y : R) : List Nat → R
-  | [] => 1
-  | r::rs => cycle y r * coverProduct y rs
-theorem expand (y u v : R) (a : u+v = y) (b : u*v = -y) (rs : List Nat) :
-    coverProduct y rs = termSum (fun (i,j) => u^i * v^j) (pairs rs) := by sorry
-end Coupon
-namespace Coupon
-def coeff : Nat → Nat → Nat
-  | 0, k => if k = 0 then 2 else 0
-  | 1, k => if k = 1 then 1 else 0
-  | _+2, 0 => 0
-  | r+2, k+1 => coeff (r+1) k + coeff r k
-def trimmed (r k : Nat) : Nat :=
-  if r = 0 then (if k = 0 then 1 else 0) else coeff r k
-theorem coeff_shift (r k : Nat) (pos : 1 ≤ r) :
-    coeff r k ≤ coeff (r+1) (k+1) := by sorry
-theorem four (r k : Nat) :
-    trimmed r k ≤ trimmed (r+4) (k+4) := by sorry
-theorem dominate (r k : Nat) :
-    (if k < 4 then 0 else trimmed r (k-4)) ≤ trimmed (r+4) k := by sorry
-theorem remainder (n r : Nat) (hn : 12 ≤ n) (hr : r ≤ (n-8)/6) (even : n%2 = 0) :
-    4 + (n-4) = n ∧ 8 ≤ n-4 ∧ (n-4)%2 = 0 ∧
-    6*r + (n-6*r) = n ∧ 8 ≤ n-6*r ∧ (n-6*r)%2 = 0 := by sorry
-end Coupon
-namespace Coupon.Example
-def G : List Nat := [4,4,10,10,12,12,12,12,20,32,36]
-def H : List Nat := [6,6,6,6,8,16,16,18,18,24,40]
-theorem geometry :
-    G.sum = 164 ∧ H.sum = 164 ∧ G.length = 11 ∧ H.length = 11 ∧
-    (G ++ H).all (fun r => r % 2 == 0 && 4 ≤ r) = true := by sorry
-def plus : List Nat → List Nat → List Nat
-  | [], ys => ys
-  | xs, [] => xs
-  | x::xs, y::ys => (x+y) :: plus xs ys
-def times (p : List Nat) : List Nat → List Nat
-  | [] => []
-  | x::xs => plus (p.map (· * x)) (0 :: times p xs)
-def ring : Nat → List Nat
-  | 0 => [2]
-  | 1 => [1]
-  | n+2 => plus (ring (n+1)) (0 :: ring n)
-def matching : List Nat → List Nat
-  | [] => [1]
-  | n::ns => times (ring n) (matching ns)
-def sign (a b : Nat) : Int := if a < b then -1 else if b < a then 1 else 0
-theorem initial :
-    List.zipWith sign (matching G) (matching H) =
-    List.replicate 4 0 ++ List.replicate 68 1 ++ List.replicate 7 (-1) ++ [1,1,-1,0] := by sorry
-def update (i : Nat) : List Nat → List Nat
-  | [] => []
-  | [_] => []
-  | a::b::xs => (i*a+(i+1)*b) :: update (i+1) (b::xs)
-def draws : Nat → List Nat → List Nat
-  | 0, _ => []
-  | _+1, [] => []
-  | d+1, a::xs => a :: draws d (update 0 (a::xs))
-def counts (g : List Nat) :=
-  draws 98 ((List.replicate 82 0 ++ (matching g).reverse).take 98)
-theorem signs :
-    List.zipWith sign (counts G) (counts H) =
-    List.replicate 83 0 ++ [-1,1,1,1] ++ List.replicate 10 (-1) ++ [1] := by sorry
-end Coupon.Example
-namespace Coupon.Example
-open Coupon
-def base (g : List Nat) := List.replicate 82 0 ++ (matching g).reverse
-def atIndex (xs : List Nat) (i : Nat) : Int :=
-  (xs[i]?.getD 0 : Nat)
-def coeffDiff (i : Nat) := atIndex (base G) i - atIndex (base H) i
-theorem four_witnesses :
-    output coeffDiff 83 < 0 ∧ 0 < output coeffDiff 84 ∧
-    output coeffDiff 87 < 0 ∧ 0 < output coeffDiff 97 := by sorry
-def pattern (i : Nat) (x : Int) :=
-  (x < 0 → (i = 83 ∨ (86 ≤ i ∧ i ≤ 92))) ∧
-  (0 < x → (84 ≤ i ∧ i ≤ 85) ∨ (93 ≤ i ∧ i ≤ 160))
-instance (i : Nat) (x : Int) : Decidable (pattern i x) := by unfold pattern; infer_instance
-theorem all_indices (i : Nat) : pattern i (coeffDiff i) := by sorry
-theorem block (s : Bool) (i : Nat) (h : Sign s (coeffDiff i)) :
-    (s = false ∧ (i = 83 ∨ (86 ≤ i ∧ i ≤ 92))) ∨
-    (s = true ∧ ((84 ≤ i ∧ i ≤ 85) ∨ (93 ≤ i ∧ i ≤ 160))) := by sorry
-theorem no_five (s : Bool) : ¬ Alt (output coeffDiff) 5 s 0 := by sorry
-theorem exact_alternation :
-    Alt (output coeffDiff) 4 false 0 ∧
-    (∀ s, ¬ Alt (output coeffDiff) 5 s 0) := by sorry
-theorem exact_prefix :
-    ∀ d : Fin 98,
-      (if output coeffDiff d.val < 0 then (-1:Int)
-       else if 0 < output coeffDiff d.val then 1 else 0) =
-      (if d.val < 83 then 0 else if d.val = 83 then -1
-       else if d.val < 87 then 1 else if d.val < 97 then -1 else 1) := by sorry
-end Coupon.Example
-namespace Coupon.Late
-theorem volume (xs : List Nat) (j : Nat) : xs.count j * j ≤ xs.sum := by sorry
-def delta (g h : List Nat) (j : Nat) : Int := (g.count j : Int) - h.count j
-theorem delta_volume (g h : List Nat) (j n : Nat) (hg : g.sum = n) (hh : h.sum = n) :
-    (delta g h j).natAbs * j ≤ n := by sorry
-theorem omitted (g h : List Nat) (m k s : Nat) (hg : g.sum = m) (hh : h.sum = m)
-    (hk : 2*k ≤ m) (far : m < 2*(k+2*s)) :
-    1 ≤ s ∧ (delta g h (k+2*s)).natAbs ≤ 1 := by sorry
-theorem nonzero_omission : delta [8,10] [18] 10 = 1 ∧ 18 < 2*10 := by sorry
-def blocks (k : Nat) (side : Bool) : List Int → List Nat
-  | [] => []
-  | c :: cs => List.replicate (if side then c.toNat else (-c).toNat) k ++
-      blocks (k+2) side cs
-theorem lengths (k : Nat) (b : Bool) (cs : List Int) (hk : k%2 = 0) :
-    ∀ j ∈ blocks k b cs, k ≤ j ∧ j%2 = 0 := by sorry
-theorem counts (k : Nat) (b : Bool) (cs : List Int) (hk : k%2 = 0)
-    (i : Nat) (hi : i < cs.length) :
-    (blocks k b cs).count (k+2*i) =
-      if b then cs[i].toNat else (-cs[i]).toNat := by sorry
-def valid (n : Nat) (xs : List Nat) :=
-  xs.sum = n ∧ ∀ j ∈ xs, 4 ≤ j ∧ j%2 = 0
-def fill (n : Nat) (xs : List Nat) := (n-xs.sum) :: xs
-theorem even_sum (xs : List Nat) (h : ∀ j ∈ xs, j%2 = 0) : xs.sum % 2 = 0 := by sorry
-theorem realize (n : Nat) (cs : List Int) (even : n%2 = 0)
-    (room : ∀ b, (blocks 4 b cs).sum + 4 + 2*cs.length ≤ n) :
-    ∃ g h, valid n g ∧ valid n h ∧
-      ∀ i (hi : i < cs.length), delta g h (4+2*i) = cs[i] := by sorry
-end Coupon.Late
-namespace Coupon
-def Covers {V E : Type} (a b : V → E) (seen : E → Prop) :=
-  ∀ v, seen (a v) ∨ seen (b v)
-def UnseenMatching {V E : Type} (a b : V → E) (seen : E → Prop) :=
-  ∀ v, ¬ (¬ seen (a v) ∧ ¬ seen (b v))
-theorem cover_iff_matching {V E : Type} (a b : V → E) (seen : E → Prop) :
-    Covers a b seen ↔ UnseenMatching a b seen := by sorry
-end Coupon
-namespace Coupon.CycleCount
-def words : Nat → List (List Bool)
+namespace Coupon.LogSwitch
+open Real Finset
+noncomputable section
+def F (u v : ℝ) (G : List ℕ) : ℝ :=
+  (G.map fun l => u^l + v^l).prod
+def A (j : ℕ) : List ℕ := [2*j, 2*j, 2*(2*(j+1))]
+def B (j : ℕ) : List ℕ := [2*(2*j), 2*(j+1), 2*(j+1)]
+def f (w : ℝ) : ℝ := 2 * log (1+w) - log (1+w^2)
+theorem log_remainder {w : ℝ} (hw : 0 ≤ w) :
+    0 ≤ w - log (1+w) ∧ w - log (1+w) ≤ w^2/2 := by sorry
+theorem f_error {w : ℝ} (hw : 0 ≤ w) :
+    |f w - 2*w| ≤ 2*w^2 := by sorry
+theorem adjacent_error {x : ℝ} (hx : 0 < x) (hx' : x < 1) (j : ℕ) :
+    |f (x^j) - f (x^(j+1)) - 2*(1-x)*x^j| ≤ 4*x^(2*j) := by sorry
+variable {u v x : ℝ}
+theorem even_factor (hu : 0 < u) (hx : x = (v/u)^2) (i : ℕ) :
+    u^(2*i) + v^(2*i) = u^(2*i) * (1+x^i) := by sorry
+theorem even_pos (hu : 0 < u) (v : ℝ) (i : ℕ) :
+    0 < u^(2*i) + v^(2*i) := by sorry
+theorem even_log (hu : 0 < u) (hx : x = (v/u)^2) (i : ℕ) :
+    log (u^(2*i) + v^(2*i)) = (2:ℝ)*i*log u + log (1+x^i) := by sorry
+theorem pos_A (hu : 0 < u) (v : ℝ) (j : ℕ) : 0 < F u v (A j) := by sorry
+theorem pos_B (hu : 0 < u) (v : ℝ) (j : ℕ) : 0 < F u v (B j) := by sorry
+theorem triple_log (hu : 0 < u) (hx : x = (v/u)^2) (a b c : ℕ) :
+    log (F u v [2*a,2*b,2*c]) =
+      2*((a:ℝ)+b+c)*log u + log (1+x^a) + log (1+x^b) + log (1+x^c) := by sorry
+theorem slot_identity (hu : 0 < u) (hx : x = (v/u)^2) (j : ℕ) :
+    log (F u v (A j) / F u v (B j)) = f (x^j) - f (x^(j+1)) := by sorry
+theorem slot_error (hu : 0 < u) (hx : x = (v/u)^2) (hp : 0 < x) (hl : x < 1) (j : ℕ) :
+    |log (F u v (A j) / F u v (B j)) - 2*(1-x)*x^j| ≤ 4*x^(2*j) := by sorry
+def Legal (h : ℕ) (G : List ℕ) : Prop := ∀ j ∈ G, 2*h ≤ j ∧ j % 2 = 0
+theorem legal_append {G H : List ℕ} {h : ℕ} (p : Legal h G) (q : Legal h H) :
+    Legal h (G ++ H) := by sorry
+def copies (G : List ℕ) : ℕ → List ℕ
+  | 0 => []
+  | n+1 => copies G n ++ G
+theorem legal_copies {G : List ℕ} {h : ℕ} (p : Legal h G) (n : ℕ) :
+    Legal h (copies G n) := by sorry
+theorem sizes_copies (G : List ℕ) (n : ℕ) :
+    (copies G n).sum = G.sum * n ∧ (copies G n).length = G.length * n := by sorry
+theorem F_append (u v : ℝ) (G H : List ℕ) :
+    F u v (G ++ H) = F u v G * F u v H := by sorry
+theorem F_copies (u v : ℝ) (G : List ℕ) (n : ℕ) :
+    F u v (copies G n) = (F u v G)^n := by sorry
+variable {σ : Type} [Fintype σ] [Nonempty σ] (a : σ → ℕ → ℤ)
+def low (i : ℕ) : ℤ :=
+  (univ.image fun s => a s i).min' (univ_nonempty.image _)
+def high (i : ℕ) : ℤ :=
+  (univ.image fun s => a s i).max' (univ_nonempty.image _)
+theorem between (s : σ) (i : ℕ) : low a i ≤ a s i ∧ a s i ≤ high a i := by sorry
+def width (i : ℕ) := (high a i - low a i).toNat
+def nA (s : σ) (i : ℕ) := (a s i - low a i).toNat
+def nB (s : σ) (i : ℕ) := (high a i - a s i).toNat
+theorem counts (s : σ) (i : ℕ) : nA a s i + nB a s i = width a i := by sorry
+theorem cast_count {p q : ℤ} (h : q ≤ p) :
+    ((p-q).toNat : ℝ) = (p : ℝ) - q := by sorry
+def slots (K : ℕ) (s : σ) (i : ℕ) : List ℕ :=
+  copies (A (K+i)) (nA a s i) ++ copies (B (K+i)) (nB a s i)
+theorem slots_legal {K h : ℕ} (hk : h ≤ K) (s : σ) (i : ℕ) :
+    Legal h (slots a K s i) := by sorry
+theorem slots_sizes (K : ℕ) (s : σ) (i : ℕ) :
+    (slots a K s i).sum = (8*(K+i)+4) * width a i ∧
+    (slots a K s i).length = 3 * width a i := by sorry
+theorem slots_F (K : ℕ) (s : σ) (i : ℕ) :
+    F u v (slots a K s i) =
+      (F u v (A (K+i)))^(nA a s i) * (F u v (B (K+i)))^(nB a s i) := by sorry
+theorem slots_pos (hu : 0 < u) (v : ℝ) (K : ℕ) (s : σ) (i : ℕ) :
+    0 < F u v (slots a K s i) := by sorry
+theorem slots_log (hu : 0 < u) (v : ℝ) (K : ℕ) (s : σ) (i : ℕ) :
+    log (F u v (slots a K s i)) =
+      ((a s i : ℝ) - low a i) * log (F u v (A (K+i))) +
+      ((high a i : ℝ) - a s i) * log (F u v (B (K+i))) := by sorry
+theorem slots_diff (hu : 0 < u) (v : ℝ) (K : ℕ) (s l : σ) (i : ℕ) :
+    log (F u v (slots a K s i)) - log (F u v (slots a K l i)) =
+      ((a s i : ℝ) - a l i) * log (F u v (A (K+i)) / F u v (B (K+i))) := by sorry
+def graph (K : ℕ) (s : σ) : ℕ → List ℕ
+  | 0 => []
+  | m+1 => graph K s m ++ slots a K s m
+theorem graph_legal {K h : ℕ} (hk : h ≤ K) (s : σ) (m : ℕ) :
+    Legal h (graph a K s m) := by sorry
+theorem graph_sizes (K : ℕ) (s : σ) (m : ℕ) :
+    (graph a K s m).sum = ∑ i ∈ range m, (8*(K+i)+4) * width a i ∧
+    (graph a K s m).length = 3 * ∑ i ∈ range m, width a i := by sorry
+theorem graph_pos (hu : 0 < u) (v : ℝ) (K : ℕ) (s : σ) (m : ℕ) :
+    0 < F u v (graph a K s m) := by sorry
+theorem graph_log (hu : 0 < u) (v : ℝ) (K : ℕ) (s l : σ) (m : ℕ) :
+    log (F u v (graph a K s m) / F u v (graph a K l m)) =
+      ∑ i ∈ range m, ((a s i : ℝ) - a l i) * log (F u v (A (K+i)) / F u v (B (K+i))) := by sorry
+def poly (s : σ) (m : ℕ) (x : ℝ) := ∑ i ∈ range m, (a s i : ℝ) * x^i
+def distance (s l : σ) (m : ℕ) := ∑ i ∈ range m, |(a s i : ℝ) - a l i|
+theorem graph_error (hu : 0 < u) (hx : x = (v/u)^2) (hp : 0 < x) (hl : x < 1)
+    (K : ℕ) (s l : σ) (m : ℕ) :
+    |log (F u v (graph a K s m) / F u v (graph a K l m)) -
+      2*(1-x)*x^K*(poly a s m x - poly a l m x)| ≤ 4*x^(2*K) * distance a s l m := by sorry
+def U (y : ℝ) := (y + √(y^2 + 4*y))/2
+def V (y : ℝ) := (y - √(y^2 + 4*y))/2
+def X (y : ℝ) := (V y / U y)^2
+theorem root_bounds {y : ℝ} (hy : 0 < y) :
+    0 < U y ∧ V y < 0 ∧ 0 < X y ∧ X y < 1 := by sorry
+theorem root_relations {y : ℝ} (hy : 0 < y) :
+    U y + V y = y ∧ U y * V y = -y ∧ y = (1 - √(X y))^2 / √(X y) := by sorry
+theorem lemma5 (K h r : ℕ) (hk : h ≤ K) :
+    ∃ G : σ → List ℕ, (∀ s, Legal h (G s) ∧
+      (G s).sum = ∑ i ∈ range (r+1), (8*(K+i)+4) * width a i ∧
+      (G s).length = 3 * ∑ i ∈ range (r+1), width a i) ∧
+    ∀ y : ℝ, 0 < y → ∀ s l : σ,
+      |log (F (U y) (V y) (G s) / F (U y) (V y) (G l)) -
+        2*(1-X y)*X y^K*(poly a s (r+1) (X y) - poly a l (r+1) (X y))| ≤
+          4*X y^(2*K) * distance a s l (r+1) := by sorry
+def transfer (y : ℝ) : ℕ → Bool → Bool → ℝ
+  | 0, b, c => if b = c then 1 else 0
+  | n+1, b, c => y * transfer y n false c + (if b then 0 else 1) * transfer y n true c
+def trace (y : ℝ) (n : ℕ) := transfer y n false false + transfer y n true true
+theorem transfer_step (y : ℝ) (n : ℕ) (b c : Bool) :
+    transfer y (n+2) b c = y * (transfer y (n+1) b c + transfer y n b c) := by sorry
+theorem trace_step (y : ℝ) (n : ℕ) :
+    trace y (n+2) = y * (trace y (n+1) + trace y n) := by sorry
+theorem trace_roots {y : ℝ} (hy : 0 < y) (n : ℕ) :
+    trace y n = U y^n + V y^n := by sorry
+def words : ℕ → List (List Bool)
   | 0 => [[]]
   | n+1 => (words n).map (false :: ·) ++ (words n).map (true :: ·)
-theorem mem_words (n : Nat) (w : List Bool) : w ∈ words n ↔ w.length = n := by sorry
-theorem words_nodup (n : Nat) : (words n).Nodup := by sorry
-def valid (l r : Bool) : List Bool → Bool
-  | [] => !(l && r)
-  | b :: w => !(l && b) && valid b r w
+theorem words_mem (n : ℕ) (w : List Bool) : w ∈ words n ↔ w.length = n := by sorry
+theorem words_nodup (n : ℕ) : (words n).Nodup := by sorry
+def valid (b c : Bool) : List Bool → Bool
+  | [] => !(b && c)
+  | d::w => !(b && d) && valid d c w
 def cyclic : List Bool → Bool
   | [] => true
   | b :: w => valid b b w
@@ -262,655 +150,376 @@ theorem next_bit (b : Bool) (w : List Bool) (i : Nat) (hi : i < (b::w).length) :
 theorem cyclic_iff (w : List Bool) :
     cyclic w = true ↔
       ∀ i, i < w.length → ¬ (w[i]? = some true ∧ w[(i+1) % w.length]? = some true) := by sorry
-def count (l r : Bool) (n k : Nat) : Nat :=
-  (words n).countP fun w => valid l r w && (w.count true == k)
-def coeff (n k : Nat) : Nat :=
-  (words n).countP fun w => cyclic w && (w.count true == k)
-def matchings (n k : Nat) : List (List Bool) :=
-  (words n).filter fun w => cyclic w && (w.count true == k)
-theorem mem_matchings (n k : Nat) (w : List Bool) :
-    w ∈ matchings n k ↔ w.length = n ∧ w.count true = k ∧
-      ∀ i, i < n → ¬ (w[i]? = some true ∧ w[(i+1) % n]? = some true) := by sorry
-theorem matchings_nodup (n k : Nat) : (matchings n k).Nodup := by sorry
-theorem coeff_card (n k : Nat) : coeff n k = (matchings n k).length := by sorry
-theorem count_forced (r : Bool) (n k : Nat) :
-    count true r (n+1) k = count false r n k := by sorry
-theorem count_step (r : Bool) (n k : Nat) :
-    count false r (n+1) (k+1) = count false r n (k+1) + count true r n k := by sorry
-theorem count_zero_step (r : Bool) (n : Nat) :
-    count false r (n+1) 0 = count false r n 0 := by sorry
-theorem coeff_step (n k : Nat) :
-    coeff (n+1) (k+1) = count false false n (k+1) + count true true n k := by sorry
-theorem coeff_zero_step (n : Nat) : coeff (n+1) 0 = count false false n 0 := by sorry
-theorem count_right_forced (l : Bool) (n k : Nat) :
-    count l true (n+1) k = count l false n k := by sorry
-def path (n k : Nat) := count false false n k
-theorem path_zero (n : Nat) : path n 0 = 1 := by sorry
-theorem path_rec (n k : Nat) :
-    path (n+2) (k+1) = path (n+1) (k+1) + path n k := by sorry
-theorem coeff_zero (n : Nat) : coeff n 0 = 1 := by sorry
-theorem coeff_paths (n k : Nat) :
-    coeff (n+3) (k+1) = path (n+2) (k+1) + path n k := by sorry
-def binom : Nat → Nat → Nat
-  | _, 0 => 1
-  | 0, _+1 => 0
-  | n+1, k+1 => binom n (k+1) + binom n k
-theorem binom_step (n k : Nat) : binom (n+1) (k+1) = binom n (k+1) + binom n k := by sorry
-theorem binom_large (n k : Nat) (h : n < k) : binom n k = 0 := by sorry
-theorem binom_mul (n k : Nat) :
-    (k+1) * binom (n+1) (k+1) = (n+1) * binom n k := by sorry
-theorem path_closed (n k : Nat) : path n k = binom (n+1-k) k := by sorry
-theorem coeff_binom (n k : Nat) :
-    coeff (n+3) (k+1) = binom (n+3-(k+1)) (k+1) + binom (n+1-k) k := by sorry
-theorem coeff_mul (n k : Nat) (hn : 3 ≤ n) (hk : k < n) :
-    (n-k) * coeff n k = n * binom (n-k) k := by sorry
-theorem coeff_closed (n k : Nat) (hn : 3 ≤ n) (hk : k < n) :
-    coeff n k = n * binom (n-k) k / (n-k) := by sorry
-theorem coeff_large (n k : Nat) (hn : 3 ≤ n) (hk : n < 2*k) : coeff n k = 0 := by sorry
-theorem path_empty (k : Nat) : path 0 (k+1) = 0 := by sorry
-theorem coeff_one (k : Nat) : coeff 1 (k+1) = 0 := by sorry
-theorem coeff_two (k : Nat) : coeff 2 (k+1) = 2 * path 0 k := by sorry
-theorem coeff_rec (n k : Nat) :
-    coeff (n+3) (k+1) = coeff (n+2) (k+1) + coeff (n+1) k := by sorry
-def entry (p : List Nat) (i : Nat) := p[i]?.getD 0
-theorem plus_entry (p q : List Nat) (i : Nat) :
-    entry (Example.plus p q) i = entry p i + entry q i := by sorry
-theorem ring_zero (n : Nat) : entry (Example.ring (n+1)) 0 = 1 := by sorry
-theorem ring_entry (n k : Nat) : entry (Example.ring (n+1)) k = coeff (n+1) k := by sorry
-theorem ring_card (n k : Nat) (hn : 0 < n) :
-    (Example.ring n)[k]?.getD 0 = (matchings n k).length := by sorry
-end Coupon.CycleCount
-namespace Coupon.Words
-def words (A : List Nat) : Nat → List (List Nat)
-  | 0 => [[]]
-  | d+1 => A.flatMap (fun x => (words A d).map (x :: ·))
-def seen (w : List Nat) : Nat → Prop := fun x => x ∈ w
-theorem mem_words (A w : List Nat) (d : Nat) :
-    w ∈ words A d ↔ w.length = d ∧ w ⊆ A := by sorry
-theorem length_words (A : List Nat) (d : Nat) :
-    (words A d).length = A.length ^ d := by sorry
-theorem nodup_prefix (x : Nat) {W : List (List Nat)} (h : W.Nodup) :
-    (W.map (x :: ·)).Nodup := by sorry
-theorem nodup_blocks {A : List Nat} {W : List (List Nat)} (ha : A.Nodup) (hw : W.Nodup) :
-    (A.flatMap (fun x => W.map (x :: ·))).Nodup := by sorry
-theorem nodup_words {A : List Nat} (ha : A.Nodup) (d : Nat) : (words A d).Nodup := by sorry
-def total {α : Type} (L : List α) (f : α → Int) : Int := (L.map f).sum
-theorem total_congr {α : Type} (L : List α) {f g : α → Int}
-    (h : ∀ x ∈ L, f x = g x) : total L f = total L g := by sorry
-theorem total_zero {α : Type} (L : List α) : total L (fun _ => 0) = 0 := by sorry
-theorem total_add {α : Type} (L : List α) (f g : α → Int) :
-    total L (fun x => f x + g x) = total L f + total L g := by sorry
-theorem total_mul {α : Type} (L : List α) (c : Int) (f : α → Int) :
-    total L (fun x => c * f x) = c * total L f := by sorry
-theorem total_swap {α β : Type} (L : List α) (R : List β) (f : α → β → Int) :
-    total L (fun x => total R (f x)) = total R (fun y => total L (fun x => f x y)) := by sorry
-theorem total_blocks (A : List Nat) (W : List (List Nat)) (f : List Nat → Int) :
-    total (A.flatMap (fun x => W.map (x :: ·))) f =
-      total A (fun x => total W (fun w => f (x :: w))) := by sorry
-noncomputable def flag (P : Prop) : Int := by
-  classical
-  exact if P then 1 else 0
-theorem flag_true {P : Prop} (h : P) : flag P = 1 := by sorry
-theorem flag_false {P : Prop} (h : ¬P) : flag P = 0 := by sorry
-noncomputable def count {α : Type} (L : List α) (p : α → Prop) : Nat := by
-  classical
-  exact (L.filter (fun x => decide (p x))).length
-theorem count_eq {α : Type} (L : List α) (p : α → Prop) :
-    (count L p : Int) = total L (fun x => flag (p x)) := by sorry
-theorem total_letters {A S : List Nat} (ha : A.Nodup) (hs : S.Nodup) (sub : S ⊆ A)
-    (c : Int) : total A (fun x => if x ∈ S then c else 0) = (S.length : Int) * c := by sorry
-theorem flag_prefix {S : List Nat} (hs : S.Nodup) (w : List Nat) (x : Nat) :
-    flag (seen (x :: w) = seen S) =
-      if x ∈ S then flag (seen w = seen S) + flag (seen w = seen (S.erase x))
-      else 0 := by sorry
-theorem total_prefix {S : List Nat} (hs : S.Nodup) (W : List (List Nat)) (x : Nat) :
-    total W (fun w => flag (seen (x :: w) = seen S)) =
-      if x ∈ S then total W (fun w => flag (seen w = seen S)) +
-        total W (fun w => flag (seen w = seen (S.erase x))) else 0 := by sorry
-theorem total_onto {A S : List Nat} (ha : A.Nodup) (hs : S.Nodup) (sub : S ⊆ A)
-    (d : Nat) : total (words A d) (fun w => flag (seen w = seen S)) = onto d S.length := by sorry
-theorem exact_support {A S : List Nat} (ha : A.Nodup) (hs : S.Nodup) (sub : S ⊆ A)
-    (d : Nat) :
-    (count (words A d) (fun w => seen w = seen S) : Int) = onto d S.length := by sorry
-def subsets : List Nat → List (List Nat)
-  | [] => [[]]
-  | x :: A => subsets A ++ (subsets A).map (x :: ·)
-theorem mem_subsets (A S : List Nat) : S ∈ subsets A ↔ S.Sublist A := by sorry
-theorem nodup_subsets {A : List Nat} (ha : A.Nodup) : (subsets A).Nodup := by sorry
-def picked (A w : List Nat) := A.filter (fun x => decide (x ∈ w))
-theorem picked_mem (A w : List Nat) : picked A w ∈ subsets A := by sorry
-theorem seen_picked {A w : List Nat} (sub : w ⊆ A) : seen (picked A w) = seen w := by sorry
-theorem picked_sublist {A S : List Nat} (ha : A.Nodup) (hs : S.Sublist A) :
-    picked A S = S := by sorry
-theorem support_unique {A S w : List Nat} (ha : A.Nodup) (hs : S ∈ subsets A)
-    (hw : w ⊆ A) : seen w = seen S ↔ picked A w = S := by sorry
-theorem total_at {α : Type} {L : List α} (hn : L.Nodup) (a : α) (ha : a ∈ L) (f : α → Int) :
-    total L (fun x => flag (a = x) * f x) = f a := by sorry
-theorem by_support {A : List Nat} (ha : A.Nodup) (d : Nat) (f : (Nat → Prop) → Int) :
-    total (words A d) (fun w => f (seen w)) =
-      total (subsets A) (fun S => onto d S.length * f (seen S)) := by sorry
-noncomputable def successes (A : List Nat) (ok : (Nat → Prop) → Prop) (d : Nat) : Nat :=
-  count (words A d) (fun w => ok (seen w))
-noncomputable def feasible (A : List Nat) (ok : (Nat → Prop) → Prop) (k : Nat) : Nat :=
-  count (subsets A) (fun S => S.length = k ∧ ok (seen S))
-theorem dot_total {α : Type} (a : Nat → Int) (L : List α) (f : α → Nat → Int) (n : Nat) :
-    dot a (fun k => total L (fun x => f x k)) n = total L (fun x => dot a (f x) n) := by sorry
-theorem dot_single (a : Nat → Int) (k n : Nat) (c : Int) :
-    dot a (fun i => if i = k then c else 0) n = if k < n then a k * c else 0 := by sorry
-theorem dot_indicator (d k : Nat) (p : Prop) :
-    dot (onto d) (fun i => flag (k = i ∧ p)) (d+1) = onto d k * flag p := by sorry
-theorem success_dot {A : List Nat} (ha : A.Nodup) (ok : (Nat → Prop) → Prop) (d : Nat) :
-    (successes A ok d : Int) = dot (onto d) (fun k => (feasible A ok k : Int)) (d+1) := by sorry
-theorem dot_sub (a b c : Nat → Int) (n : Nat) :
-    dot a (fun i => b i - c i) n = dot a b n - dot a c n := by sorry
-theorem variation_words {A B : List Nat} (ha : A.Nodup) (hb : B.Nodup)
-    (okA okB : (Nat → Prop) → Prop) (r : Nat) (s : Bool)
-    (h : Alt (fun d => (successes A okA d : Int) - successes B okB d) r s 0) :
-    Alt (fun k => (feasible A okA k : Int) - feasible B okB k) r s 0 := by sorry
-def complement (A S : List Nat) := A.filter (fun x => decide (x ∉ S))
-theorem mem_complement (A S : List Nat) (x : Nat) :
-    x ∈ complement A S ↔ x ∈ A ∧ x ∉ S := by sorry
-theorem complement_mem (A S : List Nat) : complement A S ∈ subsets A := by sorry
-theorem complement_twice {A S : List Nat} (ha : A.Nodup) (hs : S ∈ subsets A) :
-    complement A (complement A S) = S := by sorry
-theorem length_complement {A S : List Nat} (ha : A.Nodup) (hs : S ∈ subsets A) :
-    (complement A S).length + S.length = A.length := by sorry
-theorem total_complements {A : List Nat} (ha : A.Nodup) (f : List Nat → Int) :
-    total (subsets A) f = total (subsets A) (fun S => f (complement A S)) := by sorry
-def covered {V : Type} (a b : V → Nat) (P : Nat → Prop) : Prop :=
-  ∀ v, P (a v) ∨ P (b v)
-def matching {V : Type} (a b : V → Nat) (M : List Nat) : Prop :=
-  ∀ v, ¬(a v ∈ M ∧ b v ∈ M)
-noncomputable def matchings {V : Type} (A : List Nat) (a b : V → Nat) (j : Nat) : Nat :=
-  count (subsets A) (fun M => M.length = j ∧ matching a b M)
-theorem covered_complement {V : Type} {A : List Nat} {a b : V → Nat}
-    (ha : ∀ v, a v ∈ A) (hb : ∀ v, b v ∈ A) (M : List Nat) :
-    covered a b (seen (complement A M)) ↔ matching a b M := by sorry
-theorem feasible_matchings {V : Type} {A : List Nat} {a b : V → Nat}
-    (hn : A.Nodup) (ha : ∀ v, a v ∈ A) (hb : ∀ v, b v ∈ A) (k : Nat) :
-    feasible A (covered a b) k =
-      if k ≤ A.length then matchings A a b (A.length-k) else 0 := by sorry
-theorem dot_flag (a : Nat → Int) (n k : Nat) (hk : k ≤ n) (p : Prop) :
-    dot a (fun i => flag (k = i ∧ p)) (n+1) = a k * flag p := by sorry
-theorem matching_formula {V : Type} {A : List Nat} {a b : V → Nat}
-    (hn : A.Nodup) (ha : ∀ v, a v ∈ A) (hb : ∀ v, b v ∈ A) (d : Nat) :
-    (successes A (covered a b) d : Int) =
-      dot (fun j => onto d (A.length-j)) (fun j => (matchings A a b j : Int)) (A.length+1) := by sorry
-end Coupon.Words
-namespace Coupon.Words
-def mask (A S : List Nat) : List Bool := A.map fun x => decide (x ∈ S)
-theorem mask_length (A S : List Nat) : (mask A S).length = A.length := by sorry
-theorem mask_index (A S : List Nat) (i : Nat) :
-    (mask A S)[i]? = some true ↔ ∃ x, A[i]? = some x ∧ x ∈ S := by sorry
-theorem mask_size (A S : List Nat) (ha : A.Nodup) (hs : S.Sublist A) :
-    (A.map fun x => decide (x ∈ S)).count true = S.length := by sorry
-theorem mask_insert {A : List Nat} {x : Nat} (h : x ∉ A) (S : List Nat) :
-    mask (x :: A) (x :: S) = true :: mask A S := by sorry
-theorem mask_skip {A : List Nat} {x : Nat} (h : x ∉ A) {S : List Nat}
-    (hs : S ∈ subsets A) : mask (x :: A) S = false :: mask A S := by sorry
-theorem masks_enum (A : List Nat) (ha : A.Nodup) :
-    (subsets A).map (mask A) = CycleCount.words A.length := by sorry
-theorem count_map {α β : Type} (L : List α) (f : α → β) (p : β → Prop) :
-    count L (fun x => p (f x)) = count (L.map f) p := by sorry
-theorem mask_count (A : List Nat) (ha : A.Nodup) (p : List Bool → Prop) :
-    count (subsets A) (fun S => p (A.map fun x => decide (x ∈ S))) =
-      count (CycleCount.words A.length) p := by sorry
-end Coupon.Words
-namespace Coupon.Unions
-open CycleCount
-def ok : List Nat → List Bool → Prop
-  | [], w => w = []
-  | n :: g, w => n ≤ w.length ∧ cyclic (w.take n) = true ∧ ok g (w.drop n)
-theorem ok_length (g : List Nat) (w : List Bool) (h : ok g w) : w.length = g.sum := by sorry
-def block (P Q : List (List Bool)) :=
-  P.flatMap (fun u => Q.map (u ++ ·))
-theorem block_length (P Q : List (List Bool)) :
-    (block P Q).length = P.length * Q.length := by sorry
-theorem block_nodup (P Q : List (List Bool)) (hp : P.Nodup) (hq : Q.Nodup)
-    (n : Nat) (hn : ∀ u ∈ P, u.length = n) : (block P Q).Nodup := by sorry
-theorem mem_block (n k : Nat) (Q : List (List Bool)) (w : List Bool) :
-    w ∈ block (matchings n k) Q ↔
-      n ≤ w.length ∧ cyclic (w.take n) = true ∧
-      (w.take n).count true = k ∧ w.drop n ∈ Q := by sorry
-def split (n : Nat) (R : Nat → List (List Bool)) (j : Nat) : Nat → List (List Bool)
-  | 0 => block (matchings n 0) (R j)
-  | k+1 => block (matchings n (k+1)) (R j) ++ split n R (j+1) k
-theorem mem_split (n : Nat) (g : List Nat) (R : Nat → List (List Bool))
-    (hr : ∀ j w, w ∈ R j ↔ ok g w ∧ w.count true = j)
-    (j k : Nat) (w : List Bool) :
-    w ∈ split n R j k ↔
-      ok (n::g) w ∧ w.count true = j+k ∧ j ≤ (w.drop n).count true := by sorry
-theorem split_nodup (n : Nat) (g : List Nat) (R : Nat → List (List Bool))
-    (hr : ∀ j w, w ∈ R j ↔ ok g w ∧ w.count true = j) (hd : ∀ j, (R j).Nodup)
-    (j k : Nat) : (split n R j k).Nodup := by sorry
-def masks : List Nat → Nat → List (List Bool)
-  | [], 0 => [[]]
-  | [], _+1 => []
-  | n::g, k => split n (masks g) 0 k
-theorem mem_masks (g : List Nat) (k : Nat) (w : List Bool) :
-    w ∈ masks g k ↔ ok g w ∧ w.count true = k := by sorry
-theorem masks_nodup (g : List Nat) (k : Nat) : (masks g k).Nodup := by sorry
-theorem scale_entry (p : List Nat) (x k : Nat) :
-    entry (p.map (· * x)) k = entry p k * x := by sorry
-theorem times_zero (p q : List Nat) :
-    entry (Example.times p q) 0 = entry p 0 * entry q 0 := by sorry
-theorem times_step (p q : List Nat) (k : Nat) :
-    entry (Example.times p q) (k+1) =
-      entry p (k+1) * entry q 0 + entry (Example.times p q.tail) k := by sorry
-theorem drop_zero (q : List Nat) (j : Nat) : entry (q.drop j) 0 = entry q j := by sorry
-theorem tail_drop (q : List Nat) (j : Nat) : (q.drop j).tail = q.drop (j+1) := by sorry
-theorem split_length (n : Nat) (hn : 0 < n)
-    (R : Nat → List (List Bool)) (q : List Nat)
-    (h : ∀ j, entry q j = (R j).length) (j k : Nat) :
-    entry (Example.times (Example.ring n) (q.drop j)) k = (split n R j k).length := by sorry
-theorem matching_card (g : List Nat) (hg : ∀ n ∈ g, 0 < n) (k : Nat) :
-    entry (Example.matching g) k = (masks g k).length := by sorry
-theorem plus_length (p q : List Nat) :
-    (Example.plus p q).length = max p.length q.length := by sorry
-theorem times_length (p q : List Nat) (hp : 0 < p.length) (hq : 0 < q.length) :
-    (Example.times p q).length + 1 = p.length + q.length := by sorry
-theorem ring_length (n : Nat) : (Example.ring n).length = n/2 + 1 := by sorry
-theorem matching_length (g : List Nat) (hg : ∀ n ∈ g, n % 2 = 0) :
-    (Example.matching g).length = g.sum/2 + 1 := by sorry
-def admissible (g : List Nat) : Prop := ∀ n ∈ g, n % 2 = 0 ∧ 4 ≤ n
-theorem positive (g : List Nat) (hg : admissible g) : ∀ n ∈ g, 0 < n := by sorry
-theorem even_sum (g : List Nat) (hg : admissible g) : g.sum % 2 = 0 := by sorry
-theorem half_length (g : List Nat) (hg : admissible g) :
-    (Example.matching g).length = g.sum/2 + 1 := by sorry
-theorem matching_cutoff (g : List Nat) (hg : admissible g)
-    (k : Nat) (hk : g.sum/2 < k) : entry (Example.matching g) k = 0 := by sorry
-theorem masks_cutoff (g : List Nat) (hg : admissible g)
-    (k : Nat) (hk : g.sum/2 < k) : masks g k = [] := by sorry
-def supports (g : List Nat) : List Nat :=
-  List.replicate (g.sum/2) 0 ++ (Example.matching g).reverse
-theorem supports_length (g : List Nat) (hg : admissible g) :
-    (supports g).length = g.sum + 1 := by sorry
-theorem supports_entry (g : List Nat) (hg : admissible g) (j : Nat) :
-    entry (supports g) j =
-      if j ≤ g.sum then entry (Example.matching g) (g.sum-j) else 0 := by sorry
-theorem supports_card (g : List Nat) (hg : admissible g) (j : Nat) :
-    (supports g)[j]?.getD 0 =
-      if j ≤ g.sum then (masks g (g.sum-j)).length else 0 := by sorry
-theorem prefix_card (g : List Nat) (hg : admissible g) (d j : Nat) (hj : j < d) :
-    ((supports g).take d)[j]?.getD 0 =
-      if j ≤ g.sum then (masks g (g.sum-j)).length else 0 := by sorry
-def following : List Nat → Nat → Nat
-  | [], i => i
-  | n::g, i => if i < n then (i+1) % n else n + following g (i-n)
-theorem following_lt (g : List Nat) (i : Nat) (hi : i < g.sum) : following g i < g.sum := by sorry
-theorem following_tail (n : Nat) (g : List Nat) (i : Nat) :
-    following (n::g) (n+i) = n + following g i := by sorry
-theorem first_cycle (n : Nat) (g : List Nat) (w : List Bool) (hn : n ≤ w.length) :
-    cyclic (w.take n) = true ↔
-      ∀ i, i < n → ¬ (w[i]? = some true ∧ w[following (n::g) i]? = some true) := by sorry
-theorem ok_iff (g : List Nat) (w : List Bool) (hw : w.length = g.sum) :
-    ok g w ↔ ∀ i, i < g.sum → ¬ (w[i]? = some true ∧ w[following g i]? = some true) := by sorry
-def left (g : List Nat) (v : Fin g.sum) : Nat := v.val
-def right (g : List Nat) (v : Fin g.sum) : Nat := following g v.val
-theorem left_mem (g : List Nat) (v : Fin g.sum) : left g v ∈ List.range g.sum := by sorry
-theorem right_mem (g : List Nat) (v : Fin g.sum) : right g v ∈ List.range g.sum := by sorry
-theorem mask_range (n : Nat) (S : List Nat) (i : Nat) (hi : i < n) :
-    (Words.mask (List.range n) S)[i]? = some true ↔ i ∈ S := by sorry
-theorem mask_ok (g S : List Nat) :
-    ok g (Words.mask (List.range g.sum) S) ↔ Words.matching (left g) (right g) S := by sorry
-theorem masks_count (g : List Nat) (k : Nat) :
-    Words.count (words g.sum) (fun w => ok g w ∧ w.count true = k) = (masks g k).length := by sorry
-theorem subset_masks (g : List Nat) (k : Nat) :
-    Words.matchings (List.range g.sum) (left g) (right g) k = (masks g k).length := by sorry
-theorem matching_entry (g : List Nat) (hg : ∀ n ∈ g, 0 < n) (k : Nat) :
-    (Example.matching g)[k]?.getD 0 =
-      Words.matchings (List.range g.sum) (left g) (right g) k := by sorry
-theorem support_feasible (g : List Nat) (hg : admissible g) (j : Nat) :
-    (supports g)[j]?.getD 0 =
-      Words.feasible (List.range g.sum) (Words.covered (left g) (right g)) j := by sorry
-theorem prefix_feasible (g : List Nat) (hg : admissible g) (d j : Nat) (hj : j < d) :
-    ((supports g).take d)[j]?.getD 0 =
-      Words.feasible (List.range g.sum) (Words.covered (left g) (right g)) j := by sorry
-noncomputable def successes (g : List Nat) (d : Nat) : Nat :=
-  Words.successes (List.range g.sum) (Words.covered (left g) (right g)) d
-theorem successes_dot (g : List Nat) (hg : admissible g) (d : Nat) :
-    (successes g d : Int) =
-      dot (onto d) (fun j => ((supports g)[j]?.getD 0 : Int)) (d+1) := by sorry
-theorem following_head (n : Nat) (g : List Nat) (i : Nat) (hi : i < n) :
-    following (n::g) i = if i+1 = n then 0 else i+1 := by sorry
-theorem following_preimage (g : List Nat) (j : Nat) (hj : j < g.sum) :
-    ∃ i, i < g.sum ∧ following g i = j ∧
-      ∀ k, k < g.sum → following g k = j → k = i := by sorry
-theorem following_distinct (g : List Nat) (hg : admissible g) (i : Nat) (hi : i < g.sum) :
-    following g i ≠ i ∧ following g (following g i) ≠ i := by sorry
-def incident (g : List Nat) (x : Nat) (v : Fin g.sum) : Prop :=
-  left g v = x ∨ right g v = x
-theorem two_labels (g : List Nat) (hg : admissible g) (v : Fin g.sum) :
-    left g v ≠ right g v := by sorry
-theorem two_vertices (g : List Nat) (hg : admissible g) (x : Nat) (hx : x < g.sum) :
-    ∃ u v : Fin g.sum, u ≠ v ∧ ∀ w, incident g x w ↔ w = u ∨ w = v := by sorry
-theorem distinct_packets (g : List Nat) (hg : admissible g) (x y : Nat)
-    (hx : x < g.sum) (hy : y < g.sum) (h : ∀ v, incident g x v ↔ incident g y v) :
-    x = y := by sorry
-end Coupon.Unions
-namespace Coupon.DrawExample
-open Example Unions
-theorem geometry_both :
-    admissible G ∧ admissible H ∧ G.sum = 164 ∧ H.sum = 164 ∧
-    G.length = 11 ∧ H.length = 11 := by sorry
-def alphabet := List.range 164
-noncomputable def diff (d : Nat) : Int := (successes G d : Int) - successes H d
-theorem equal_space (d : Nat) :
-    List.range G.sum = alphabet ∧ List.range H.sum = alphabet ∧
-    (Words.words alphabet d).Nodup ∧ (Words.words alphabet d).length = 164^d ∧
-    0 < 164^d := by sorry
-theorem base_supports (g : List Nat) (hg : g.sum = 164) :
-    base g = supports g := by sorry
-theorem real_output (d : Nat) : diff d = output coeffDiff d := by sorry
-theorem real_witnesses :
-    diff 83 < 0 ∧ 0 < diff 84 ∧ diff 87 < 0 ∧ 0 < diff 97 := by sorry
-theorem real_alternation :
-    Alt diff 4 false 0 ∧ (∀ s, ¬ Alt diff 5 s 0) := by sorry
-theorem real_prefix (d : Nat) (hd : d < 98) :
-    (if diff d < 0 then (-1:Int) else if 0 < diff d then 1 else 0) =
-      (if d < 83 then 0 else if d = 83 then -1
-       else if d < 87 then 1 else if d < 97 then -1 else 1) := by sorry
-theorem onto_nonneg (d i : Nat) : 0 ≤ onto d i := by sorry
-theorem onto_pos (d i : Nat) (hi : 0 < i) (hd : i ≤ d) : 0 < onto d i := by sorry
-theorem dot_scaled (a b : Nat → Int) (m : Int) (n : Nat) :
-    dot a (fun i => m * b i) n = m * dot a b n := by sorry
-def lower (b : Nat → Int) (m : Int) (i : Nat) : Int :=
-  m * b i - (if i = 83 then 1 else 0)
-theorem lower_output (b : Nat → Int) (m : Int) (d : Nat) (hd : 83 ≤ d) :
-    output (lower b m) d = m * output b d - onto d 83 := by sorry
-theorem lower_pattern (b : Nat → Int) (hb : ∀ i, pattern i (b i))
-    (m : Int) (hm : 0 < m) (i : Nat) : pattern i (lower b m i) := by sorry
-theorem pattern_sign {s : Bool} {i : Nat} {x : Int} (p : pattern i x) (h : Sign s x) :
-    (s = false ∧ (i = 83 ∨ (86 ≤ i ∧ i ≤ 92))) ∨
-    (s = true ∧ ((84 ≤ i ∧ i ≤ 85) ∨ (93 ≤ i ∧ i ≤ 160))) := by sorry
-theorem pattern_bound (b : Nat → Int) (hb : ∀ i, pattern i (b i)) :
-    ¬ Alt (output b) 5 false 0 := by sorry
-theorem lower_pos (b : Nat → Int) (m : Int) (d : Nat) (hd : 83 ≤ d)
-    (hm : onto d 83 < m) (h : 0 < output b d) : 0 < output (lower b m) d := by sorry
-theorem lower_neg (b : Nat → Int) (m : Int) (d : Nat) (hd : 83 ≤ d)
-    (hm : 0 < m) (h : output b d ≤ 0) : output (lower b m) d < 0 := by sorry
-theorem tail_positive (b : Nat → Int) (hb : ∀ i, pattern i (b i))
-    (hw : output b 83 < 0 ∧ 0 < output b 84 ∧ output b 87 < 0 ∧ 0 < output b 97)
-    (d : Nat) (hd : 97 ≤ d) : 0 < output b d := by sorry
-theorem real_tail (d : Nat) (hd : 97 ≤ d) : 0 < diff d := by sorry
-theorem real_sign (d : Nat) :
-    (if diff d < 0 then (-1:Int) else if 0 < diff d then 1 else 0) =
-      (if d < 83 then 0 else if d = 83 then -1
-       else if d < 87 then 1 else if d < 97 then -1 else 1) := by sorry
-theorem read_sign (d : Nat) (x : Int)
-    (h : (if x < 0 then (-1:Int) else if 0 < x then 1 else 0) =
-      (if d < 83 then 0 else if d = 83 then -1
-       else if d < 87 then 1 else if d < 97 then -1 else 1)) :
-    (x = 0 ↔ d < 83) ∧
-    (x < 0 ↔ d = 83 ∨ (87 ≤ d ∧ d < 97)) ∧
-    (0 < x ↔ (84 ≤ d ∧ d < 87) ∨ 97 ≤ d) := by sorry
-theorem counts_order (d : Nat) :
-    (successes G d = successes H d ↔ d < 83) ∧
-    (successes G d < successes H d ↔ d = 83 ∨ (87 ≤ d ∧ d < 97)) ∧
-    (successes H d < successes G d ↔ (84 ≤ d ∧ d < 87) ∨ 97 ≤ d) := by sorry
-theorem probability_order (d : Nat) :
-    let Dg := (Words.words (List.range G.sum) d).length
-    let Dh := (Words.words (List.range H.sum) d).length
-    Dg = 164^d ∧ Dh = 164^d ∧ 0 < Dg ∧ 0 < Dh ∧
-    (successes G d * Dh = successes H d * Dg ↔ d < 83) ∧
-    (successes G d * Dh < successes H d * Dg ↔ d = 83 ∨ (87 ≤ d ∧ d < 97)) ∧
-    (successes H d * Dg < successes G d * Dh ↔ (84 ≤ d ∧ d < 87) ∨ 97 ≤ d) := by sorry
-end Coupon.DrawExample
-namespace Coupon.Deletion
-variable {α : Type}
-def block (heads : List α) (tails : List (List α)) : List (List α) :=
-  heads.flatMap fun a => tails.map (List.cons a)
-def words (A : List α) : Nat → List (List α)
-  | 0 => [[]]
-  | s+1 => block A (words A s)
-theorem mem_words (A : List α) (s : Nat) (w : List α) :
-    w ∈ words A s ↔ w.length = s ∧ w ⊆ A := by sorry
-theorem block_nodup {P : List α} {W : List (List α)}
-    (hp : P.Nodup) (hw : W.Nodup) : (block P W).Nodup := by sorry
-theorem words_nodup {A : List α} (h : A.Nodup) (s : Nat) : (words A s).Nodup := by sorry
-def count (A : List α) (ok : List α → Bool) (s : Nat) : Nat :=
-  (words A s).countP ok
-def SupportOnly (ok : List α → Bool) : Prop :=
-  ∀ u v : List α, (∀ a, a ∈ u ↔ a ∈ v) → ok u = ok v
-def cuts : List α → List (List α)
-  | [] => []
-  | a :: w => w :: (cuts w).map (List.cons a)
-theorem cuts_length (w : List α) : (cuts w).length = w.length := by sorry
-theorem saved (ok : List α → Bool) (h : SupportOnly ok) (w : List α) (good : ok w) :
-    ∃ R : List α, R.Nodup ∧ R ⊆ w ∧ w.length ≤ R.length + (cuts w).countP ok := by sorry
-def sameSupport [DecidableEq α] (w v : List α) : Bool :=
-  w.all (fun a => v.contains a) && v.all (fun a => w.contains a)
-theorem sameSupport_iff [DecidableEq α] (w v : List α) :
-    sameSupport w v = true ↔ ∀ a, a ∈ w ↔ a ∈ v := by sorry
-theorem preserving [DecidableEq α] (w A : List α) (sub : w ⊆ A) :
-    w.length - A.length ≤ (cuts w).countP (sameSupport w) := by sorry
-theorem saved_total (ok : List α → Bool) (k : Nat) (W : List (List α))
-    (h : ∀ w ∈ W, ok w → k ≤ (cuts w).countP ok) :
-    k * W.countP ok ≤ (W.flatMap cuts).countP ok := by sorry
-theorem head_split (a : α) (ok : List α → Bool) (W : List (List α)) :
-    ((W.map (List.cons a)).flatMap cuts).countP ok =
-      W.countP ok + (W.flatMap cuts).countP (ok ∘ List.cons a) := by sorry
-theorem reinsertion (A : List α) (ok : List α → Bool) (s : Nat) :
-    ((words A s).flatMap cuts).countP ok = s * A.length * count A ok (s-1) := by sorry
-theorem deletion (A : List α) (ok : List α → Bool) (h : SupportOnly ok) (s : Nat) :
-    (s - A.length) * count A ok s ≤ s * A.length * count A ok (s-1) := by sorry
-def covers [DecidableEq α] (clauses : List (List α)) (w : List α) : Bool :=
-  clauses.all fun C => C.any fun a => w.contains a
-theorem covers_iff [DecidableEq α] (clauses : List (List α)) (w : List α) :
-    covers clauses w = true ↔ ∀ C ∈ clauses, ∃ a ∈ C, a ∈ w := by sorry
-theorem covers_support [DecidableEq α] (clauses : List (List α)) :
-    SupportOnly (covers clauses) := by sorry
-def falling (d : Nat) : Nat → Nat
-  | 0 => 1
-  | k+1 => d * falling (d-1) k
-theorem falling_split (d a b : Nat) :
-    falling d (a+b) = falling d a * falling (d-a) b := by sorry
-theorem falling_factorial {k d : Nat} (h : k ≤ d) :
-    falling d k * falling (d-k) (d-k) = falling d d := by sorry
-theorem deletion_product (A : List α) (ok : List α → Bool) (h : SupportOnly ok)
-    (d r : Nat) :
-    falling (d - A.length) r * count A ok d ≤
-      falling d r * A.length ^ r * count A ok (d-r) := by sorry
-theorem power_lower {z d r : Nat} (h : z ≤ d-r) : z^r ≤ falling d r := by sorry
-theorem deletion_power (A : List α) (ok : List α → Bool) (h : SupportOnly ok)
-    {d₀ d L r : Nat} (hd : d₀ ≤ d) (hr : r ≤ 2*L) :
-    (d₀ - 2*L - A.length)^r * count A ok d ≤
-      falling d r * A.length ^ r * count A ok (d-r) := by sorry
-theorem cover_deletion [DecidableEq α] (A : List α) (clauses : List (List α))
-    (s : Nat) :
-    (s - A.length) * count A (covers clauses) s ≤
-      s * A.length * count A (covers clauses) (s-1) := by sorry
-def sumTo (L : Nat) (f : Nat → Nat) : Nat :=
-  match L with
-  | 0 => 0
-  | i+1 => sumTo i f + f (i+1)
-theorem sum_mono (L : Nat) (f g : Nat → Nat)
-    (h : ∀ i, 1 ≤ i → i ≤ L → f i ≤ g i) :
-    sumTo L f ≤ sumTo L g := by sorry
-theorem mul_sum (a L : Nat) (f : Nat → Nat) :
-    a * sumTo L f = sumTo L (fun i => a * f i) := by sorry
-theorem sum_mul (L : Nat) (f : Nat → Nat) (a : Nat) :
-    sumTo L f * a = sumTo L (fun i => f i * a) := by sorry
-def scaledTerm (L N z i : Nat) : Nat :=
-  falling L (L-i) * N^(L-i) * z^i
-def insertTerm (L d : Nat) (D : Nat → Nat) (a b : Nat) : Nat :=
-  falling L (L-a) * falling L (L-b) * falling d (a+b) * D (d-(a+b))
-theorem insert_bound (A : List α) (ok : List α → Bool) (h : SupportOnly ok)
-    {d₀ d L a b : Nat} (hd : d₀ ≤ d) (ha : a ≤ L) (hb : b ≤ L) :
-    scaledTerm L A.length (d₀-2*L-A.length) a *
-      scaledTerm L A.length (d₀-2*L-A.length) b * count A ok d ≤
-      A.length^(2*L) * insertTerm L d (count A ok) a b := by sorry
-theorem truncated_square (A : List α) (ok : List α → Bool) (h : SupportOnly ok)
-    {d₀ d : Nat} (hd : d₀ ≤ d) (L : Nat) :
-    (sumTo L (scaledTerm L A.length (d₀-2*L-A.length)))^2 * count A ok d ≤
-      A.length^(2*L) * sumTo L (fun a => sumTo L (insertTerm L d (count A ok) a)) := by sorry
-def extend (A : List α) : List (Option α) := none :: A.map some
-theorem extend_nodup {A : List α} (h : A.Nodup) : (extend A).Nodup := by sorry
-def multiplicity : List (Option α) → Nat
-  | [] => 0
-  | none :: w => multiplicity w + 1
-  | some _ :: w => multiplicity w
-def strip : List (Option α) → List α
-  | [] => []
-  | none :: w => strip w
-  | some a :: w => a :: strip w
-def exactly (i : Nat) (ok : List α → Bool) (w : List (Option α)) : Bool :=
-  (multiplicity w == i) && ok (strip w)
-def required (ok : List α → Bool) (w : List (Option α)) : Bool :=
-  decide (0 < multiplicity w) && ok (strip w)
-def fac (i : Nat) := falling i i
-theorem fac_succ (i : Nat) : fac (i+1) = (i+1) * fac i := by sorry
-theorem quotient_factor {i L : Nat} (h : i ≤ L) :
-    falling L (L-i) * fac i = fac L := by sorry
-theorem scaled_factor {i L : Nat} (h : i ≤ L) (N z : Nat) :
-    scaledTerm L N z i * fac i = fac L * N^(L-i) * z^i := by sorry
-theorem falling_zero {n k : Nat} (h : n < k) : falling n k = 0 := by sorry
-theorem falling_head (n k : Nat) :
-    (k+1) * falling n k + falling n (k+1) = falling (n+1) (k+1) := by sorry
-theorem marked_fresh (A : List α) (ok : List α → Bool) (n k : Nat) :
-    fac k * count (extend A) (exactly k ok) n =
-      falling n k * count A ok (n-k) := by sorry
-theorem marked_pair (A : List α) (ok : List α → Bool) (d a b : Nat) :
-    fac a * fac b * count (extend (extend A)) (exactly a (exactly b ok)) d =
-      falling d (a+b) * count A ok (d-(a+b)) := by sorry
-theorem insert_eq (A : List α) (ok : List α → Bool) (d : Nat)
-    {L a b : Nat} (ha : a ≤ L) (hb : b ≤ L) :
-    insertTerm L d (count A ok) a b =
-      (fac L)^2 * count (extend (extend A)) (exactly a (exactly b ok)) d := by sorry
-theorem sum_add (L : Nat) (f g : Nat → Nat) :
-    sumTo L (fun i => f i + g i) = sumTo L f + sumTo L g := by sorry
-theorem single_point (L k : Nat) (t : Bool) :
-    sumTo L (fun i => if k = i ∧ t then 1 else 0) =
-      if 0 < k ∧ k ≤ L ∧ t then 1 else 0 := by sorry
-theorem count_truncated (W : List (List (Option α))) (ok : List α → Bool) (L : Nat) :
-    sumTo L (fun i => W.countP (exactly i ok)) ≤ W.countP (required ok) := by sorry
-theorem count_exact (W : List (List (Option α))) (a : Nat) (ok : List α → Bool) :
-    W.countP (exactly a ok) =
-      ((W.filter (fun w => multiplicity w == a)).map strip).countP ok := by sorry
-theorem pair_truncated (W : List (List (Option (Option α)))) (ok : List α → Bool)
-    (L : Nat) :
-    sumTo L (fun a => sumTo L (fun b => W.countP (exactly a (exactly b ok)))) ≤
-      W.countP (required (required ok)) := by sorry
-theorem two_required (A : List α) (ok : List α → Bool) (h : SupportOnly ok)
-    {d₀ d : Nat} (hd : d₀ ≤ d) (L : Nat) :
-    (sumTo L (scaledTerm L A.length (d₀-2*L-A.length)))^2 * count A ok d ≤
-      (fac L * A.length^L)^2 * count (extend (extend A)) (required (required ok)) d := by sorry
-theorem mem_strip (w : List (Option α)) (a : α) : a ∈ strip w ↔ some a ∈ w := by sorry
-theorem fresh_present (w : List (Option α)) : 0 < multiplicity w ↔ none ∈ w := by sorry
-theorem required_pair_iff [DecidableEq α] (clauses : List (List α))
-    (w : List (Option (Option α))) :
-    required (required (covers clauses)) w = true ↔
-      none ∈ w ∧ some none ∈ w ∧ ∀ C ∈ clauses, ∃ a ∈ C, some (some a) ∈ w := by sorry
-theorem fac_pos (n : Nat) : 0 < fac n := by sorry
-theorem scale_pos {N : Nat} (hn : 0 < N) (L : Nat) : 0 < (fac L * N^L)^2 := by sorry
-theorem cover_two_required [DecidableEq α] (A : List α) (clauses : List (List α))
-    {d₀ d : Nat} (hd : d₀ ≤ d) (L : Nat) :
-    (sumTo L (scaledTerm L A.length (d₀-2*L-A.length)))^2 * count A (covers clauses) d ≤
-      (fac L * A.length^L)^2 *
-        count (extend (extend A)) (required (required (covers clauses))) d := by sorry
-end Coupon.Deletion
-namespace Coupon.GraphVariation
-open Unions
-noncomputable def m (g : List Nat) (j : Nat) : Nat :=
-  Words.matchings (List.range g.sum) (left g) (right g) j
-noncomputable def matchDiff (g h : List Nat) (j : Nat) : Int := (m g j : Int) - m h j
-noncomputable def drawDiff (g h : List Nat) (d : Nat) : Int :=
-  (successes g d : Int) - successes h d
-theorem cutoff (g : List Nat) (hg : admissible g) (j : Nat) (hj : g.sum/2 < j) :
-    m g j = 0 := by sorry
-theorem dot_truncate (a b : Nat → Int) (lo hi : Nat) (hle : lo ≤ hi)
-    (hz : ∀ i, lo ≤ i → b i = 0) : dot a b hi = dot a b lo := by sorry
-theorem half_formula (g : List Nat) (hg : admissible g) (d : Nat) :
-    (successes g d : Int) =
-      dot (fun j => onto d (g.sum-j)) (fun j => (m g j : Int)) (g.sum/2+1) := by sorry
-def factorial : Nat → Nat
-  | 0 => 1
-  | i+1 => (i+1) * factorial i
-def stirling : Nat → Nat → Nat
-  | 0, i => if i = 0 then 1 else 0
+def weight (y : ℝ) (b c : Bool) (w : List Bool) : ℝ :=
+  if valid b c w then y^(w.count false) else 0
+def interval (y : ℝ) (n : ℕ) (b c : Bool) : ℝ :=
+  ((words n).map (weight y b c)).sum
+theorem weight_false (y : ℝ) (b c : Bool) :
+    weight y b c ∘ (false :: ·) = fun w => y * weight y false c w := by sorry
+theorem weight_true (y : ℝ) (b c : Bool) :
+    weight y b c ∘ (true :: ·) = fun w => (if b then 0 else 1) * weight y true c w := by sorry
+theorem interval_step (y : ℝ) (n : ℕ) (b c : Bool) :
+    interval y (n+1) b c =
+      y * interval y n false c + (if b then 0 else 1) * interval y n true c := by sorry
+theorem transfer_interval (y : ℝ) (n : ℕ) (b c : Bool) :
+    transfer y (n+1) b c = (if c then 1 else y) * interval y n b c := by sorry
+def cycle (y : ℝ) : ℕ → ℝ
+  | 0 => 2
+  | n+1 => y * interval y n false false + interval y n true true
+def cyclicWeight (y : ℝ) (w : List Bool) : ℝ :=
+  if cyclic w then y^(w.count false) else 0
+theorem cycle_sum (y : ℝ) (n : ℕ) :
+    cycle y (n+1) = ((words (n+1)).map (cyclicWeight y)).sum := by sorry
+theorem cycle_trace (y : ℝ) (n : ℕ) : cycle y n = trace y n := by sorry
+def coverProduct (y : ℝ) (G : List ℕ) : ℝ := (G.map (cycle y)).prod
+theorem cover_eq_F {y : ℝ} (hy : 0 < y) (G : List ℕ) :
+    coverProduct y G = F (U y) (V y) G := by sorry
+theorem switch {t : ℝ} (ht : 0 < t) (j : ℕ) :
+    let y := exp t - 1
+    let x := X y
+    let D := log (coverProduct y (A j) / coverProduct y (B j))
+    (A j).sum = 8*j+4 ∧ (B j).sum = 8*j+4 ∧
+    (A j).length = 3 ∧ (B j).length = 3 ∧
+    D = f (x^j) - f (x^(j+1)) ∧ |D - 2*(1-x)*x^j| ≤ 4*x^(2*j) := by sorry
+def coeff (z : σ → List ℤ) (s : σ) (i : ℕ) := (z s)[i]?.getD 0
+def columns (z : σ → List ℤ) := univ.sup fun s => (z s).length
+def evalList (w : List ℤ) (x : ℝ) :=
+  ∑ i ∈ range w.length, ((w[i]?.getD 0 : ℤ) : ℝ) * x^i
+omit [Nonempty σ] in
+theorem eval_padded (z : σ → List ℤ) (s : σ) (x : ℝ) :
+    evalList (z s) x = poly (coeff z) s (columns z) x := by sorry
+theorem lemma5_lists (z : σ → List ℤ) (K h : ℕ) (hmin : 2 ≤ h) (hk : h ≤ K) :
+    ∃ G : σ → List ℕ,
+    (∀ s, (∀ j ∈ G s, 2*h ≤ j ∧ j % 2 = 0 ∧ 4 ≤ j) ∧
+      (G s).sum = ∑ i ∈ range (columns z), (8*(K+i)+4) * width (coeff z) i ∧
+      (G s).length = 3 * ∑ i ∈ range (columns z), width (coeff z) i) ∧
+    ∀ t : ℝ, 0 < t →
+      let y := exp t - 1
+      let x := X y
+      (∀ s, 0 < coverProduct y (G s)) ∧
+      ∀ s l : σ,
+       |log (coverProduct y (G s) / coverProduct y (G l)) -
+         2*(1-x)*x^K*(evalList (z s) x - evalList (z l) x)| ≤
+           4*x^(2*K) * ∑ i ∈ range (columns z), |(coeff z s i : ℝ) - coeff z l i| := by sorry
+end
+end Coupon.LogSwitch
+namespace Coupon.RootOrder
+open Real Filter Topology
+theorem region {r : ℕ} (x : Fin r → ℝ) (a b k : ℝ)
+    (ha : 1 ≤ |a|) (hk : 4 ≤ k) (hb : (k + 2*r)*|b| ≤ 1)
+    (roots : |b| * (∏ i, exp (-x i)) = |a|) :
+    ∑ i, x i ≤ -log (4 + 2*(r:ℝ)) := by sorry
+theorem first_bound {r : ℕ} (hr : 0 < r) (x : Fin r → ℝ) (sorted : Monotone x)
+    (hx : ∑ i, x i ≤ -log (4 + 2*(r:ℝ))) :
+    x ⟨0,hr⟩ ≤ -log (4+2*(r:ℝ)) / (r:ℝ) := by sorry
+theorem diagonal {r : ℕ} (hr : 0 < r) :
+    (∑ _i : Fin r, -log (4+2*(r:ℝ)) / (r:ℝ)) = -log (4+2*(r:ℝ)) := by sorry
+def inside {r : ℕ} (x : Fin r → ℝ) (δ : ℝ) (i : Fin r) :=
+  x i - δ * ((r:ℝ) - i.val)
+theorem inside_order {r : ℕ} (x : Fin r → ℝ) (sorted : Monotone x)
+    (δ : ℝ) (hδ : 0 < δ) : StrictMono (inside x δ) := by sorry
+theorem inside_budget {r : ℕ} (hr : 0 < r) (x : Fin r → ℝ)
+    (hx : ∑ i, x i ≤ -log (4 + 2*(r:ℝ))) (δ : ℝ) (hδ : 0 < δ) :
+    ∑ i, inside x δ i < -log (4+2*(r:ℝ)) := by sorry
+theorem inside_limit {r : ℕ} (x : Fin r → ℝ) (i : Fin r) :
+    Tendsto (fun δ : ℝ => inside x δ i) (𝓝[>] 0) (𝓝 (x i)) := by sorry
+theorem leading_budget {r : ℕ} (x : Fin r → ℝ)
+    (hx : ∑ i, x i < -log (4 + 2*(r:ℝ))) :
+    (4+2*(r:ℝ)) * (∏ i, exp (x i)) < 1 := by sorry
+theorem root_iff {r : ℕ} (x : Fin r → ℝ) (w : ℝ) :
+    (∏ i, (1 - exp (x i) * w)) = 0 ↔ ∃ i, w = exp (-x i) := by sorry
+theorem diagonal_inside {r : ℕ} (hr : 0 < r) :
+    let x : Fin r → ℝ := fun _ => -log (4+2*(r:ℝ)) / (r:ℝ)
+    (∀ δ > 0, StrictMono (inside x δ) ∧ (4+2*(r:ℝ)) * (∏ i, exp (inside x δ i)) < 1)
+    ∧ (∀ i, Tendsto (fun δ : ℝ => inside x δ i) (𝓝[>] 0) (𝓝 (x i))) := by sorry
+theorem after_normalization {r : ℕ} {a b : ℝ} (u v k m : ℕ → ℝ)
+    (lower : ∀ n, 1 ≤ |u n|) (upper : ∀ n, (k n + 2*r)*|v n| ≤ 1)
+    (short : ∀ n, 4 ≤ k n) (pos : ∀ n, 0 < m n)
+    (lim₀ : Tendsto (fun n => u n / m n) atTop (𝓝 a))
+    (lim₁ : Tendsto (fun n => v n / m n) atTop (𝓝 b)) :
+    (4+2*(r:ℝ))*|b| ≤ |a| := by sorry
+theorem normalized_region {r : ℕ} (x : Fin r → ℝ) (a b : ℝ) (hb : b ≠ 0)
+    (bound : (4+2*(r:ℝ))*|b| ≤ |a|)
+    (roots : |b| * (∏ i, exp (-x i)) = |a|) :
+    ∑ i, x i ≤ -log (4 + 2*(r:ℝ)) := by sorry
+end Coupon.RootOrder
+namespace Coupon.RolleZeros
+open Filter Set
+open scoped Topology
+abbrev Domains := ℕ → Set ℝ
+abbrev Field := ℕ → ℝ → ℝ
+abbrev Frame := ℕ → Field
+def along (I : Domains) : Filter (ℕ × ℝ) :=
+  (atTop : Filter ℕ).bind fun n => (𝓟 (I n)).map (Prod.mk n)
+theorem along_iff (I : Domains) (p : ℕ × ℝ → Prop) :
+    (∀ᶠ t in along I, p t) ↔ ∀ᶠ n in atTop, ∀ x ∈ I n, p (n,x) := by sorry
+def Limit (I : Domains) (c : ℝ) (h : Field) :=
+  Tendsto (fun t : ℕ × ℝ => h t.1 t.2) (along I) (𝓝 c)
+def Euler (I : Domains) (h k : Field) :=
+  ∀ᶠ t in along I, HasDerivAt (h t.1) (k t.1 t.2 / t.2) t.2
+def Jet (I : Domains) : ℕ → ℝ → Field → Prop
+  | 0, c, h => Limit I c h
+  | m+1, c, h => Limit I c h ∧ ∃ k, Euler I h k ∧ Jet I m 0 k
+variable {I : Domains} {m : ℕ} {c d : ℝ} {h g : Field}
+theorem jet_limit (u : Jet I m c h) : Limit I c h := by sorry
+theorem jet_trim (u : Jet I (m+1) c h) : Jet I m c h := by sorry
+theorem jet_const (I : Domains) (m : ℕ) (c : ℝ) :
+    Jet I m c (fun _ _ => c) := by sorry
+theorem jet_add (u : Jet I m c h) (v : Jet I m d g) :
+    Jet I m (c+d) (fun n x => h n x + g n x) := by sorry
+theorem jet_mul (u : Jet I m c h) (v : Jet I m d g) :
+    Jet I m (c*d) (fun n x => h n x * g n x) := by sorry
+theorem jet_div (u : Jet I m c h) (v : Jet I m d g) (hd : d ≠ 0) :
+    Jet I m (c/d) (fun n x => h n x / g n x) := by sorry
+def Good (I : Domains) (r : ℕ) (H : Frame) :=
+  ∀ j ≤ r, Jet I r 1 (H j)
+noncomputable def mix (r : ℕ) (H : Frame) (c : ℕ → ℝ) (n : ℕ) (x : ℝ) :=
+  ∑ j ∈ Finset.range (r+1), c j * x^j * H j n x
+noncomputable def next (a : ℕ → ℝ) (j : ℕ) := ((j+1 : ℕ) : ℝ) * a (j+1)
+noncomputable def normalized (r : ℕ) (H : Frame) (c : ℕ → ℝ) (n : ℕ) (x : ℝ) :=
+  (∑ j ∈ Finset.range (r+1), c (j+1) * x^(j+1) * (H (j+1) n x / H 0 n x)) + c 0
+theorem normalized_zero {r n : ℕ} {H : Frame} {a : ℕ → ℝ} {x : ℝ}
+    (hne : H 0 n x ≠ 0) (hz : mix (r+1) H a n x = 0) :
+    normalized r H a n x = 0 := by sorry
+theorem term_derivative {x : ℝ} (hx : 0 < x) (j : ℕ) (c k : ℝ) (f : ℝ → ℝ)
+    (hf : HasDerivAt f (k/x) x) :
+    HasDerivAt (fun y => c * y^(j+1) * f y)
+      (((j+1 : ℕ) : ℝ) * c * x^j * (f x + k / ((j+1 : ℕ) : ℝ))) x := by sorry
+theorem descent {r : ℕ} {H : Frame} (hp : ∀ n, ∀ x ∈ I n, 0 < x)
+    (u : Good I (r+1) H) :
+    ∃ G : Frame, Good I r G ∧
+      ∀ᶠ n in atTop, ∀ x ∈ I n, H 0 n x ≠ 0 ∧ ∀ a : ℕ → ℝ,
+        HasDerivAt (normalized r H a n) (mix r G (next a) n x) x := by sorry
+def Roots (J : Set ℝ) (f : ℝ → ℝ) (p : ℕ) (x : ℕ → ℝ) : Prop :=
+  (∀ i < p, x i ∈ J ∧ f (x i) = 0) ∧ ∀ i, i+1 < p → x i < x (i+1)
+def Between (p : ℕ) (x y : ℕ → ℝ) := ∀ i < p, y i ∈ Ioo (x i) (x (i+1))
+theorem rolle_step {p : ℕ} {J : Set ℝ} {f F g : ℝ → ℝ} {x : ℕ → ℝ}
+    (hc : J.OrdConnected) (hx : Roots J f (p+1) x)
+    (hz : ∀ t ∈ J, f t = 0 → F t = 0)
+    (hd : ∀ t ∈ J, HasDerivAt F (g t) t) :
+    ∃ y, Roots J g p y ∧ Between p x y := by sorry
+theorem mix_step {r p n : ℕ} {H G : Frame} {x : ℕ → ℝ} {a : ℕ → ℝ}
+    (hc : (I n).OrdConnected) (hx : Roots (I n) (mix (r+1) H a n) (p+1) x)
+    (hd : ∀ t ∈ I n, H 0 n t ≠ 0 ∧ ∀ b : ℕ → ℝ,
+      HasDerivAt (normalized r H b n) (mix r G (next b) n t) t) :
+    ∃ y, Roots (I n) (mix r G (next a) n) p y ∧ Between p x y := by sorry
+theorem zero_bound {r : ℕ} {H : Frame} (hc : ∀ n, (I n).OrdConnected)
+    (hp : ∀ n, ∀ x ∈ I n, 0 < x) (u : Good I r H) :
+    ∀ᶠ n in atTop, ∀ a x, Roots (I n) (mix r H a n) (r+2) x → ∀ i ≤ r, a i = 0 := by sorry
+def Cluster (I : Domains) (F : Field) (p : ℕ) (z : ℝ) :=
+  ∃ x : ℕ → ℕ → ℝ, (∀ᶠ n in atTop, Roots (I n) (F n) p (x n)) ∧
+    ∀ i < p, Tendsto (fun n => x n i) atTop (𝓝 z)
+noncomputable def poly (r : ℕ) (c : ℕ → ℝ) (x : ℝ) :=
+  ∑ j ∈ Finset.range (r+1), c j * x^j
+theorem poly_deriv (r : ℕ) (a : ℕ → ℝ) :
+    deriv (poly (r+1) a) = poly r (next a) := by sorry
+theorem sample_limit {z : ℝ} {F : Field} (h : Limit I z F) {x : ℕ → ℝ}
+    (hx : ∀ᶠ n in atTop, x n ∈ I n) : Tendsto (fun n => F n (x n)) atTop (𝓝 z) := by sorry
+theorem cluster_root {r p : ℕ} {H : Frame} {a : ℕ → ℕ → ℝ} {b : ℕ → ℝ} {z : ℝ}
+    (u : Good I r H) (ha : ∀ i ≤ r, Tendsto (fun n => a n i) atTop (𝓝 (b i)))
+    (cl : Cluster I (fun n => mix r H (a n) n) (p+1) z) : poly r b z = 0 := by sorry
+theorem cluster_step {r p : ℕ} {H : Frame} {a : ℕ → ℕ → ℝ} {z : ℝ}
+    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ x ∈ I n, 0 < x)
+    (u : Good I (r+1) H) (cl : Cluster I (fun n => mix (r+1) H (a n) n) (p+1) z) :
+    ∃ G, Good I r G ∧ Cluster I (fun n => mix r G (next (a n)) n) p z := by sorry
+theorem iterated_zero (j : ℕ) :
+    (deriv^[j]) (fun _ : ℝ => (0 : ℝ)) = (fun _ : ℝ => (0 : ℝ)) := by sorry
+theorem cluster_multiplicity {r p : ℕ} {H : Frame} {a : ℕ → ℕ → ℝ} {b : ℕ → ℝ} {z : ℝ}
+    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ x ∈ I n, 0 < x)
+    (u : Good I r H) (ha : ∀ i ≤ r, Tendsto (fun n => a n i) atTop (𝓝 (b i)))
+    (cl : Cluster I (fun n => mix r H (a n) n) p z) :
+    ∀ j < p, ((deriv^[j]) (poly r b)) z = 0 := by sorry
+noncomputable def eulerD (f : Field) : Field := fun n x => x * deriv (f n) x
+def Small (I : Domains) (r : ℕ) (f : Field) :=
+  (∀ j ≤ r, Limit I 0 ((eulerD^[j]) f)) ∧
+  (∀ j < r, ∀ᶠ t in along I, DifferentiableAt ℝ (((eulerD^[j]) f) t.1) t.2)
+theorem jet_of_small (hp : ∀ n, ∀ x ∈ I n, 0 < x) (u : Small I m h) :
+    Jet I m 0 h := by sorry
+theorem good_errors {r : ℕ} {ε : Frame} (hp : ∀ n, ∀ x ∈ I n, 0 < x)
+    (small : ∀ i ≤ r, Small I r (ε i)) :
+    Good I r (fun i n x => 1 + ε i n x) := by sorry
+theorem perturbed_monomials {r : ℕ} {ε : Frame}
+    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ x ∈ I n, 0 < x)
+    (small : ∀ i ≤ r, Small I r (ε i)) :
+    (∀ᶠ n in atTop, ∀ (a x : ℕ → ℝ), Roots (I n)
+      (fun y => ∑ i ∈ Finset.range (r+1), a i * y^i * (1 + ε i n y)) (r+2) x →
+        ∀ i ≤ r, a i = 0) ∧
+    (∀ (p : ℕ) (z : ℝ) (a : ℕ → ℕ → ℝ) (b : ℕ → ℝ),
+      (∀ i ≤ r, Tendsto (fun n => a n i) atTop (𝓝 (b i))) →
+      Cluster I (fun n y => ∑ i ∈ Finset.range (r+1), a n i * y^i * (1 + ε i n y)) p z →
+      ∀ j < p, ((deriv^[j]) (poly r b)) z = 0) := by sorry
+end Coupon.RolleZeros
+namespace Coupon.RootParam
+open Real Set Filter Coupon.LogSwitch
+open scoped Topology ContDiff
+noncomputable def param (t : ℝ) : ℝ := X (exp t - 1)
+noncomputable def back (x : ℝ) : ℝ := (1 - √x)^2 / √x
+theorem sqrt_bounds {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : 0 < √x ∧ √x < 1 := by sorry
+theorem back_pos {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : 0 < back x := by sorry
+theorem back_strict : StrictAntiOn back (Ioo (0 : ℝ) 1) := by sorry
+theorem X_mem {y : ℝ} (hy : 0 < y) : X y ∈ Ioo (0 : ℝ) 1 := by sorry
+theorem back_X {y : ℝ} (hy : 0 < y) : back (X y) = y := by sorry
+theorem X_back {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : X (back x) = x := by sorry
+theorem X_strict : StrictAntiOn X (Ioi (0 : ℝ)) := by sorry
+theorem X_image : X '' Ioi (0 : ℝ) = Ioo 0 1 := by sorry
+theorem exp_sub_pos {t : ℝ} (ht : 0 < t) : 0 < exp t - 1 := by sorry
+theorem param_mem {t : ℝ} (ht : 0 < t) : param t ∈ Ioo (0 : ℝ) 1 := by sorry
+theorem param_strict : StrictAntiOn param (Ioi (0 : ℝ)) := by sorry
+theorem param_preimage {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) :
+    0 < log (back x + 1) ∧ param (log (back x + 1)) = x := by sorry
+theorem param_image : param '' Ioi (0 : ℝ) = Ioo 0 1 := by sorry
+theorem sqrt_smooth {z : ℝ} (hz : 0 < z) : ContDiffAt ℝ ∞ Real.sqrt z := by sorry
+theorem X_smooth {y : ℝ} (hy : 0 < y) : ContDiffAt ℝ ∞ X y := by sorry
+theorem back_smooth {x : ℝ} (hx : 0 < x) : ContDiffAt ℝ ∞ back x := by sorry
+theorem param_smooth {t : ℝ} (ht : 0 < t) : ContDiffAt ℝ ∞ param t := by sorry
+theorem param_smoothOn : ContDiffOn ℝ ∞ param (Ioi (0 : ℝ)) := by sorry
+theorem param_continuous : ContinuousOn param (Ioi (0 : ℝ)) := by sorry
+theorem X_continuous : ContinuousOn X (Ioi (0 : ℝ)) := by sorry
+theorem inverse_derivative {y : ℝ} (hy : 0 < y) :
+    deriv back (X y) * deriv X y = 1 := by sorry
+theorem X_deriv_neg {y : ℝ} (hy : 0 < y) : deriv X y < 0 := by sorry
+theorem param_deriv {t : ℝ} (ht : 0 < t) :
+    HasDerivAt param (deriv X (exp t - 1) * exp t) t := by sorry
+theorem param_deriv_neg {t : ℝ} (ht : 0 < t) : deriv param t < 0 := by sorry
+theorem param_deriv_ne {t : ℝ} (ht : 0 < t) : deriv param t ≠ 0 := by sorry
+theorem param_at_zero : Tendsto param (𝓝[>] (0 : ℝ)) (𝓝 1) := by sorry
+theorem param_at_top : Tendsto param atTop (𝓝 0) := by sorry
+end Coupon.RootParam
+namespace Coupon.DiskZeros
+open Metric Set
+variable {s M : ℝ} {c : ℂ} {f : ℂ → ℂ}
+theorem max_closed {K : Set ℂ} (hc : IsClosed K) (hb : Bornology.IsBounded K)
+    (hd : DifferentiableOn ℂ f K) (h : ∀ z ∈ frontier K, ‖f z‖ ≤ M) :
+    ∀ z ∈ K, ‖f z‖ ≤ M := by sorry
+theorem remove_one (hs : 0 < s) {a : ℂ} (ha : dist a c ≤ s) (hz : f a = 0)
+    (hd : DifferentiableOn ℂ f (closedBall c (5*s)))
+    (hb : ∀ z ∈ closedBall c (5*s), ‖f z‖ ≤ M) :
+    DifferentiableOn ℂ (dslope f a) (closedBall c (5*s)) ∧
+    ∀ z ∈ closedBall c (5*s), ‖dslope f a z‖ ≤ M / (4*s) := by sorry
+theorem disk_decay (hs : 0 < s) (Z : Finset ℂ)
+    (hd : DifferentiableOn ℂ f (closedBall c (5*s)))
+    (hb : ∀ z ∈ closedBall c (5*s), ‖f z‖ ≤ M)
+    (hz : ∀ z ∈ Z, dist z c ≤ s ∧ f z = 0) :
+    ∀ z ∈ closedBall c s, ‖f z‖ ≤ M / 2^Z.card := by sorry
+theorem double_disk (hs : 0 < s) (hm : 0 ≤ M) (q : ℕ)
+    (hd : DifferentiableOn ℂ f (closedBall c (5*s)))
+    (hb : ∀ z ∈ closedBall c (5*s), ‖f z‖ ≤ M)
+    (hi : ∀ z ∈ closedBall c s, ‖f z‖ ≤ M / 2^(2*q)) :
+    ∀ z ∈ closedBall c (2*s), ‖f z‖ ≤ M / 2^q := by sorry
+theorem dist_real (x y : ℝ) : dist (x : ℂ) (y : ℂ) = |x-y| := by sorry
+theorem step_center {a b x y : ℝ} {k : ℕ} (hs : 0 < s)
+    (hx : x ∈ Icc a b) (hy : y ∈ Icc a b) (h : |x-y| ≤ (↑(k+1 : ℕ) : ℝ)*s) :
+    ∃ t ∈ Icc a b, |t-x| ≤ s ∧ |t-y| ≤ (k : ℝ)*s := by sorry
+theorem chain {a b x y : ℝ} (k q : ℕ) (hs : 0 < s) (hm : 0 ≤ M)
+    (hd : ∀ t ∈ Icc a b, DifferentiableOn ℂ f (closedBall (t : ℂ) (5*s)))
+    (hb : ∀ t ∈ Icc a b, ∀ z ∈ closedBall (t : ℂ) (5*s), ‖f z‖ ≤ M)
+    (hx : x ∈ Icc a b) (hy : y ∈ Icc a b) (h : |x-y| ≤ (k : ℝ)*s)
+    (hi : ∀ z ∈ closedBall (x : ℂ) s, ‖f z‖ ≤ M / 2^(2^k*q)) :
+    ‖f (y : ℂ)‖ ≤ M / 2^q := by sorry
+theorem disk_count {a b x y C N : ℝ} (k : ℕ) (hs : 0 < s) (hn : 2 ≤ N)
+    (hd : ∀ t ∈ Icc a b, DifferentiableOn ℂ f (closedBall (t : ℂ) (5*s)))
+    (hb : ∀ t ∈ Icc a b, ∀ z ∈ closedBall (t : ℂ) (5*s), ‖f z‖ ≤ N^C)
+    (hx : x ∈ Icc a b) (hy : y ∈ Icc a b) (h : |x-y| ≤ (k : ℝ)*s)
+    (hl : N^(-C) ≤ ‖f (y : ℂ)‖) (Z : Finset ℂ)
+    (hz : ∀ z ∈ Z, dist z (x : ℂ) ≤ s ∧ f z = 0) :
+    (Z.card : ℝ) ≤ (2:ℝ)^k * (2*C + 1) / Real.log 2 * Real.log N := by sorry
+theorem cover_count {a b B : ℝ} (k : ℕ) (hs : 0 < s) (hB : 0 ≤ B)
+    (hlen : b-a ≤ (k:ℝ)*s) (Z : Finset ℝ) (hz : ∀ z ∈ Z, z ∈ Icc a b)
+    (localBound : ∀ x ∈ Icc a b, ∀ T : Finset ℝ, T ⊆ Z →
+      (∀ z ∈ T, |z-x| ≤ s) → (T.card : ℝ) ≤ B) :
+    (Z.card : ℝ) ≤ ((k:ℝ)+1) * B := by sorry
+theorem interval_count {a b y C N : ℝ} (k : ℕ) (hs : 0 < s) (hn : 2 ≤ N)
+    (hC : 0 ≤ C) (hlen : b-a ≤ (k:ℝ)*s)
+    (hd : ∀ t ∈ Icc a b, DifferentiableOn ℂ f (closedBall (t : ℂ) (5*s)))
+    (hb : ∀ t ∈ Icc a b, ∀ z ∈ closedBall (t : ℂ) (5*s), ‖f z‖ ≤ N^C)
+    (hy : y ∈ Icc a b) (hl : N^(-C) ≤ ‖f (y : ℂ)‖)
+    (Z : Finset ℝ) (hz : ∀ z ∈ Z, z ∈ Icc a b ∧ f (z : ℂ) = 0) :
+    (Z.card : ℝ) ≤ ((k:ℝ)+1) * ((2:ℝ)^k * (2*C+1) / Real.log 2) * Real.log N := by sorry
+theorem logarithmic_zero_bound (a b C : ℝ) (hC : 0 ≤ C) (U : Set ℂ)
+    (ho : IsOpen U) (hu : ∀ t ∈ Icc a b, (t : ℂ) ∈ U) :
+    ∃ B : ℝ, 0 < B ∧ ∀ N : ℝ, 2 ≤ N → ∀ f : ℂ → ℂ,
+      DifferentiableOn ℂ f U → (∀ z ∈ U, ‖f z‖ ≤ N^C) →
+      (∃ y ∈ Icc a b, N^(-C) ≤ ‖f (y : ℂ)‖) →
+      {x : ℝ | x ∈ Icc a b ∧ f (x : ℂ) = 0}.Finite ∧
+      ({x : ℝ | x ∈ Icc a b ∧ f (x : ℂ) = 0}.ncard : ℝ) ≤ B * Real.log N := by sorry
+end Coupon.DiskZeros
+namespace Coupon.WordSeries
+open Finset Real
+noncomputable section
+def diff : ℕ → (ℕ → ℝ) → ℕ → ℝ
+  | 0, f, a => f a
+  | k+1, f, a => diff k f (a+1) - diff k f a
+theorem diff_coord (f : ℕ → ℝ) (k a : ℕ) :
+    diff (k+1) (fun b => (b:ℝ)*f b) a =
+      (a:ℝ) * diff (k+1) f a + (k+1 : ℝ) * diff k f (a+1) := by sorry
+theorem diff_one (k a : ℕ) : diff k (fun _ => 1) a = if k = 0 then 1 else 0 := by sorry
+def stirling : ℕ → ℕ → ℕ
+  | 0, k => if k = 0 then 1 else 0
   | _+1, 0 => 0
-  | d+1, i+1 => (i+1) * stirling d (i+1) + stirling d i
-theorem onto_stirling (d i : Nat) : onto d i = ((factorial i * stirling d i : Nat) : Int) := by sorry
-theorem dot_as_sum (a b : Nat → Nat) (n : Nat) :
-    dot (fun i => (a i : Int)) (fun i => (b i : Int)) n =
-      (((List.range n).map (fun i => b i * a i)).sum : Nat) := by sorry
-theorem count_formula (g : List Nat) (hg : admissible g) (d : Nat) :
-    successes g d =
-      ((List.range (g.sum/2+1)).map
-        (fun j => m g j * factorial (g.sum-j) * stirling d (g.sum-j))).sum := by sorry
-def reversedDiff (g h : List Nat) (i : Nat) : Int :=
-  ((supports g)[i]?.getD 0 : Int) - (supports h)[i]?.getD 0
-theorem output_diff (g h : List Nat) (hg : admissible g) (hh : admissible h) :
-    drawDiff g h = output (reversedDiff g h) := by sorry
-theorem reversed_entry (g h : List Nat) (hg : admissible g) (hh : admissible h)
-    (he : g.sum = h.sum) (i : Nat) :
-    reversedDiff g h i = if i ≤ g.sum then matchDiff g h (g.sum-i) else 0 := by sorry
-theorem alt_weaken {f : Nat → Int} {r u v : Nat} {s : Bool}
-    (huv : u ≤ v) (a : Alt f r s v) : Alt f r s u := by sorry
-theorem sign_ne {x : Int} {s : Bool} (h : Sign s x) : x ≠ 0 := by sorry
-theorem reverse_acc {a b : Nat → Int} {n : Nat}
-    (h : ∀ i, a i = if i ≤ n then b (n-i) else 0)
-    (r t lo : Nat) (s : Bool) (x : Alt a r s lo) (y : Alt b t (!s) (n+1-lo)) :
-    ∃ z, Alt b (r+t) z 0 := by sorry
-theorem variation_counts (g h : List Nat) (hg : admissible g) (hh : admissible h)
-    (he : g.sum = h.sum) (r : Nat) (s : Bool) (a : Alt (drawDiff g h) r s 0) :
-    ∃ z, Alt (matchDiff g h) r z 0 := by sorry
-theorem matchDiff_cutoff (g h : List Nat) (hg : admissible g) (hh : admissible h)
-    (he : g.sum = h.sum) (i : Nat) (hi : g.sum/2 < i) :
-    matchDiff g h i = 0 := by sorry
-theorem alt_span {f : Nat → Int} {k n : Nat}
-    (hb : ∀ i, f i ≠ 0 → k ≤ i ∧ i ≤ n) (r lo : Nat) (s : Bool)
-    (a : Alt f (r+1) s lo) : max k lo + r ≤ n := by sorry
-theorem discrepancy_interval (g h : List Nat) (hg : admissible g) (hh : admissible h)
-    (he : g.sum = h.sum) (k : Nat) (ha : ∀ i, i < k → m g i = m h i)
-    (i : Nat) (hi : matchDiff g h i ≠ 0) : k ≤ i ∧ i ≤ g.sum/2 := by sorry
-theorem initial_agreement (g h : List Nat) (hg : admissible g) (hh : admissible h)
-    (he : g.sum = h.sum) (k : Nat) (ha : ∀ i, i < k → m g i = m h i)
-    (r : Nat) (s : Bool) (a : Alt (drawDiff g h) (r+1) s 0) : k+r ≤ g.sum/2 := by sorry
-def denominator (g : List Nat) (d : Nat) : Nat := (Words.words (List.range g.sum) d).length
-theorem space (g : List Nat) (d : Nat) :
-    (Words.words (List.range g.sum) d).Nodup ∧ denominator g d = g.sum^d := by sorry
-theorem positive_space (g : List Nat) (hn : 0 < g.sum) (d : Nat) :
-    0 < denominator g d := by sorry
-noncomputable def cross (g h : List Nat) (d : Nat) : Int :=
-  ((successes g d * denominator h d : Nat) : Int) -
-  ((successes h d * denominator g d : Nat) : Int)
-theorem cross_eq (g h : List Nat) (he : g.sum = h.sum) (d : Nat) :
-    cross g h d = drawDiff g h d * (denominator g d : Int) := by sorry
-theorem cross_sign (g h : List Nat) (he : g.sum = h.sum) (hn : 0 < g.sum)
-    (s : Bool) (d : Nat) : Sign s (cross g h d) ↔ Sign s (drawDiff g h d) := by sorry
-theorem cross_alt (g h : List Nat) (he : g.sum = h.sum) (hn : 0 < g.sum)
-    (r : Nat) (s : Bool) (lo : Nat) :
-    Alt (cross g h) r s lo ↔ Alt (drawDiff g h) r s lo := by sorry
-theorem variation_probabilities (g h : List Nat) (hg : admissible g) (hh : admissible h)
-    (he : g.sum = h.sum) (hn : 0 < g.sum) (r : Nat) (s : Bool)
-    (a : Alt (cross g h) r s 0) : ∃ z, Alt (matchDiff g h) r z 0 := by sorry
-def atLeast (f : Nat → Int) (r : Nat) : Prop := r = 0 ∨ ∃ s, Alt f (r+1) s 0
-def changeCount (f : Nat → Int) (r : Nat) : Prop :=
-  atLeast f r ∧ ∀ q, atLeast f q → q ≤ r
-theorem count_unique (f : Nat → Int) (r q : Nat)
-    (hr : changeCount f r) (hq : changeCount f q) : r = q := by sorry
-theorem count_exists (f : Nat → Int) (n : Nat) (hb : ∀ r, atLeast f r → r ≤ n) :
-    ∃ r, changeCount f r := by sorry
-theorem match_bound (g h : List Nat) (hg : admissible g) (hh : admissible h)
-    (he : g.sum = h.sum) (k : Nat) (ha : ∀ i, i < k → m g i = m h i)
-    (r : Nat) (hr : atLeast (matchDiff g h) r) : r ≤ g.sum/2-k := by sorry
-theorem changes_transfer (g h : List Nat) (hg : admissible g) (hh : admissible h)
-    (he : g.sum = h.sum) (r : Nat) (hr : atLeast (drawDiff g h) r) :
-    atLeast (matchDiff g h) r := by sorry
-theorem variation_bound (g h : List Nat) (hg : admissible g) (hh : admissible h)
-    (he : g.sum = h.sum) :
-    ∃ r q, changeCount (drawDiff g h) r ∧ changeCount (matchDiff g h) q ∧
-      r ≤ q ∧ q ≤ g.sum/2 := by sorry
-theorem cross_count (g h : List Nat) (he : g.sum = h.sum) (hn : 0 < g.sum) (r : Nat) :
-    changeCount (cross g h) r ↔ changeCount (drawDiff g h) r := by sorry
-theorem probability_bound (g h : List Nat) (hg : admissible g) (hh : admissible h)
-    (he : g.sum = h.sum) (hn : 0 < g.sum) :
-    ∃ r q, changeCount (cross g h) r ∧ changeCount (drawDiff g h) r ∧
-      changeCount (matchDiff g h) q ∧ r ≤ q ∧ q ≤ g.sum/2 := by sorry
-theorem first_discrepancy (g h : List Nat) (hg : admissible g) (hh : admissible h)
-    (he : g.sum = h.sum) (hn : 0 < g.sum) (k : Nat)
-    (ha : ∀ i, i < k → m g i = m h i) (hk : m g k ≠ m h k) :
-    k ≤ g.sum/2 ∧ ∃ r q, changeCount (cross g h) r ∧ changeCount (drawDiff g h) r ∧
-      changeCount (matchDiff g h) q ∧ r ≤ q ∧ q ≤ g.sum/2-k ∧ r ≤ g.sum/2-k := by sorry
-end Coupon.GraphVariation
+  | d+1, k+1 => (k+1) * stirling d (k+1) + stirling d k
+theorem diff_pow (d k : ℕ) : diff k (fun b => (b:ℝ)^d) 0 =
+    (k.factorial : ℝ) * (stirling d k : ℝ) := by sorry
+theorem diff_hasSum (k a : ℕ) (t : ℝ) :
+    HasSum (fun d : ℕ => diff k (fun b => (b:ℝ)^d) a * t^d / d.factorial)
+      (exp ((a:ℝ)*t) * (exp t - 1)^k) := by sorry
+theorem onto_hasSum (k : ℕ) (t : ℝ) :
+    HasSum (fun d : ℕ => (k.factorial:ℝ) * (stirling d k : ℝ) * t^d / d.factorial)
+      ((exp t - 1)^k) := by sorry
+def CountLaw (n r : ℕ) (m W : ℕ → ℕ) : Prop :=
+  ∀ d, W d = ((List.range (r+1)).map
+    (fun j => m j * (n-j).factorial * stirling d (n-j))).sum
+def Q (n r : ℕ) (m : ℕ → ℕ) (y : ℝ) :=
+  ∑ j ∈ range (r+1), (m j:ℝ) * y^(n-j)
+def probability (n : ℕ) (W : ℕ → ℕ) (d : ℕ) := (W d:ℝ) / (n:ℝ)^d
+variable {n r : ℕ} {m W : ℕ → ℕ}
+theorem law_real (law : CountLaw n r m W) (d : ℕ) :
+    (W d:ℝ) = ∑ j ∈ range (r+1), (m j:ℝ) * (n-j).factorial * stirling d (n-j) := by sorry
+theorem count_hasSum (law : CountLaw n r m W) (t : ℝ) :
+    HasSum (fun d : ℕ => (W d:ℝ) * t^d / d.factorial) (Q n r m (exp t - 1)) := by sorry
+theorem probability_hasSum (hn : 0 < n) (law : CountLaw n r m W) (t : ℝ) :
+    HasSum (fun d : ℕ => (n:ℝ)^d * probability n W d * t^d / d.factorial)
+      (Q n r m (exp t - 1)) := by sorry
+def atom (p : ℝ) (A M : List ℕ) : ℝ :=
+  (A.map fun i => if i ∈ M then 1-p else p).prod
+theorem atom_formula (p : ℝ) (A M : List ℕ)
+    (hm : A.filter (fun i => decide (i ∈ M)) = M) :
+    atom p A M = p^(A.length-M.length) * (1-p)^M.length := by sorry
+def event (p : ℝ) (A : List ℕ) (L : List (List ℕ)) :=
+  (L.map fun M => atom p A M).sum
+def hist (L : List (List ℕ)) (j : ℕ) :=
+  (L.filter fun M => decide (M.length = j)).length
+theorem hist_cons (L : List (List ℕ)) (M : List ℕ) (j : ℕ) :
+    (hist (M::L) j : ℝ) = (if M.length = j then 1 else 0) + (hist L j : ℝ) := by sorry
+theorem by_size (L : List (List ℕ)) (w : ℕ → ℝ)
+    (bound : ∀ M ∈ L, M.length ≤ r) :
+    (L.map fun M => w M.length).sum = ∑ j ∈ range (r+1), (hist L j:ℝ) * w j := by sorry
+theorem group_atoms (A : List ℕ) (L : List (List ℕ)) (p : ℝ)
+    (hm : ∀ M ∈ L, A.filter (fun i => decide (i ∈ M)) = M)
+    (bound : ∀ M ∈ L, M.length ≤ r) :
+    event p A L = ∑ j ∈ range (r+1),
+      (hist L j:ℝ) * (p^(A.length-j) * (1-p)^j) := by sorry
+theorem cutoff_length (L : List (List ℕ)) (cut : ∀ j, r < j → hist L j = 0)
+    (M : List ℕ) (hM : M ∈ L) : M.length ≤ r := by sorry
+theorem exp_atom (t : ℝ) (j : ℕ) (hj : j ≤ n) :
+    (1-exp (-t))^(n-j) * (1-(1-exp (-t)))^j =
+      exp (-(n:ℝ)*t) * (exp t - 1)^(n-j) := by sorry
+theorem keep_range {t : ℝ} (ht : 0 ≤ t) :
+    0 ≤ 1-exp (-t) ∧ 1-exp (-t) ≤ 1 := by sorry
+theorem event_formula (A : List ℕ) (L : List (List ℕ))
+    (hm : ∀ M ∈ L, A.filter (fun i => decide (i ∈ M)) = M)
+    (counts : ∀ j, hist L j = m j) (cut : ∀ j, r < j → m j = 0)
+    (hr : r ≤ A.length) (t : ℝ) :
+    event (1-exp (-t)) A L = exp (-(A.length:ℝ)*t) * Q A.length r m (exp t - 1) := by sorry
+theorem Q_by_support (n : ℕ) (L : List (List ℕ)) (counts : ∀ j, hist L j = m j)
+    (cut : ∀ j, r < j → m j = 0) (y : ℝ) :
+    Q n r m y = (L.map fun M => y^(n-M.length)).sum := by sorry
+theorem atom_nonneg {p : ℝ} (hp : 0 ≤ p) (hq : p ≤ 1) (A M : List ℕ) :
+    0 ≤ atom p A M := by sorry
+theorem event_total (sets : List ℕ → List (List ℕ))
+    (base : sets [] = [[]])
+    (step : ∀ x A, sets (x::A) = sets A ++ (sets A).map (x :: ·))
+    (sub : ∀ A M, M ∈ sets A → M.Sublist A)
+    (A : List ℕ) (ha : A.Nodup) (p : ℝ) :
+    event p A (sets A) = 1 := by sorry
+end
+end Coupon.WordSeries
