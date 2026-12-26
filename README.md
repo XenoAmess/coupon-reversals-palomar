@@ -2,13 +2,12 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Bernstein weights, rational approximation and uniform
-convergence of the minimizers in Section 5. An explicit uniform
-estimate for the Poissonized completion function in Section 7.
+Uniform completion probability in the typical window of
+Section 7, including the exact integer draw counts and all admissible
+graphs. A direct proof via Poisson averages and monotonicity.
 
-The Section 7 estimates in this batch concern a generating
-function evaluated at real arguments. The transfer to exact draw
-counts requires a further proof.
+The common leading probability alone does not determine
+reversal locations or the signs of small probability differences.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

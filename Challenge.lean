@@ -1,28 +1,18 @@
 module
-public import Mathlib.Algebra.Polynomial.Splits
-public import Mathlib.Analysis.Analytic.IsolatedZeros
+public import Mathlib.Analysis.Analytic.OfScalars
 public import Mathlib.Analysis.Analytic.Uniqueness
 public import Mathlib.Analysis.Calculus.DSlope
 public import Mathlib.Analysis.Calculus.Deriv.MeanValue
-public import Mathlib.Analysis.Calculus.Deriv.Star
-public import Mathlib.Analysis.Calculus.InverseFunctionTheorem.Deriv
-public import Mathlib.Analysis.Calculus.MeanValue
-public import Mathlib.Analysis.Calculus.ParametricIntervalIntegral
+public import Mathlib.Analysis.Calculus.IteratedDeriv.Defs
+public import Mathlib.Analysis.Calculus.ParametricIntegral
 public import Mathlib.Analysis.Complex.CauchyIntegral
-public import Mathlib.Analysis.Complex.Liouville
 public import Mathlib.Analysis.Complex.RealDeriv
-public import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
-public import Mathlib.Analysis.SpecialFunctions.ExpDeriv
+public import Mathlib.Analysis.Normed.Ring.InfiniteSum
 public import Mathlib.Analysis.SpecialFunctions.Exponential
-public import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
-public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
-public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
 public import Mathlib.Analysis.SpecialFunctions.Sqrt
-public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
-public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
-public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+public import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
 public import Mathlib.Tactic.FieldSimp
 public import Mathlib.Tactic.Linarith
@@ -30,31 +20,182 @@ public import Mathlib.Tactic.Positivity
 public import Mathlib.Tactic.Ring
 public import Mathlib.Topology.ContinuousMap.Weierstrass
 @[expose] public section
-namespace Coupon.DiskEstimates
-open Complex Set Metric
-open scoped ContDiff
-noncomputable section
-end
-end Coupon.DiskEstimates
-namespace Coupon.AtomStrip
-noncomputable section
-def atom (a : ℝ) (z : ℂ) : ℂ :=
-  Complex.exp z + Complex.log (1 + (a : ℂ) * Complex.exp (-Complex.exp z))
-end
-end Coupon.AtomStrip
-namespace Coupon.LogConjugate
-open scoped ComplexConjugate
-noncomputable def F (A : List ℝ) (z : ℂ) : ℂ :=
-  (A.map (fun a => AtomStrip.atom a z)).sum
-end Coupon.LogConjugate
-namespace Coupon.FamilyLog
-open Metric DiskEstimates LogConjugate
-noncomputable section
-def floorD (u : ℝ) := min (1-Real.exp (-(u/4))) (1/2)
-def amplitude (u : ℝ) := Real.exp 1 + (floorD u)⁻¹*3/u
-def radius (u : ℝ) := min (u/32) (Real.exp 1)⁻¹
-end
-end Coupon.FamilyLog
+namespace Coupon
+def Sign (s : Bool) (x : Int) : Prop := if s then 0 < x else x < 0
+def Alt (f : Nat → Int) : Nat → Bool → Nat → Prop
+  | 0, _, _ => True
+  | r+1, s, lo => ∃ i, lo ≤ i ∧ Sign s (f i) ∧ Alt f r (!s) (i+1)
+def Local (f g : Nat → Int) :=
+  ∀ i s, Sign s (g i) → ∃ j, j ≤ i ∧ i ≤ j+1 ∧ Sign s (f j)
+def step (b : Nat → Int) (i : Nat) : Int :=
+  (i : Int) * b i + ((i+1 : Nat) : Int) * b (i+1)
+def row (b : Nat → Int) : Nat → Nat → Int
+  | 0 => b
+  | d+1 => step (row b d)
+def output (b : Nat → Int) (i : Nat) : Int := row b i 0
+def frontier (b : Nat → Int) (d i : Nat) : Int :=
+  if i < d then output b i else row b d (i-d)
+def dot (a b : Nat → Int) : Nat → Int
+  | 0 => 0
+  | n+1 => dot a b n + a n * b n
+def advance (a : Nat → Int) (j : Nat) : Int :=
+  (j : Int) * (a j + a (j-1))
+def onto : Nat → Nat → Int
+  | 0 => fun k => if k = 0 then 1 else 0
+  | d+1 => advance (onto d)
+end Coupon
+namespace Coupon.Example
+def G : List Nat := [4,4,10,10,12,12,12,12,20,32,36]
+def H : List Nat := [6,6,6,6,8,16,16,18,18,24,40]
+def plus : List Nat → List Nat → List Nat
+  | [], ys => ys
+  | xs, [] => xs
+  | x::xs, y::ys => (x+y) :: plus xs ys
+def times (p : List Nat) : List Nat → List Nat
+  | [] => []
+  | x::xs => plus (p.map (· * x)) (0 :: times p xs)
+def ring : Nat → List Nat
+  | 0 => [2]
+  | 1 => [1]
+  | n+2 => plus (ring (n+1)) (0 :: ring n)
+def matching : List Nat → List Nat
+  | [] => [1]
+  | n::ns => times (ring n) (matching ns)
+def sign (a b : Nat) : Int := if a < b then -1 else if b < a then 1 else 0
+def update (i : Nat) : List Nat → List Nat
+  | [] => []
+  | [_] => []
+  | a::b::xs => (i*a+(i+1)*b) :: update (i+1) (b::xs)
+def draws : Nat → List Nat → List Nat
+  | 0, _ => []
+  | _+1, [] => []
+  | d+1, a::xs => a :: draws d (update 0 (a::xs))
+def counts (g : List Nat) :=
+  draws 98 ((List.replicate 82 0 ++ (matching g).reverse).take 98)
+end Coupon.Example
+namespace Coupon.Example
+open Coupon
+def base (g : List Nat) := List.replicate 82 0 ++ (matching g).reverse
+def atIndex (xs : List Nat) (i : Nat) : Int :=
+  (xs[i]?.getD 0 : Nat)
+def coeffDiff (i : Nat) := atIndex (base G) i - atIndex (base H) i
+def pattern (i : Nat) (x : Int) :=
+  (x < 0 → (i = 83 ∨ (86 ≤ i ∧ i ≤ 92))) ∧
+  (0 < x → (84 ≤ i ∧ i ≤ 85) ∨ (93 ≤ i ∧ i ≤ 160))
+instance (i : Nat) (x : Int) : Decidable (pattern i x) := by unfold pattern; infer_instance
+end Coupon.Example
+namespace Coupon.CycleCount
+def words : Nat → List (List Bool)
+  | 0 => [[]]
+  | n+1 => (words n).map (false :: ·) ++ (words n).map (true :: ·)
+def valid (l r : Bool) : List Bool → Bool
+  | [] => !(l && r)
+  | b :: w => !(l && b) && valid b r w
+def cyclic : List Bool → Bool
+  | [] => true
+  | b :: w => valid b b w
+def count (l r : Bool) (n k : Nat) : Nat :=
+  (words n).countP fun w => valid l r w && (w.count true == k)
+def coeff (n k : Nat) : Nat :=
+  (words n).countP fun w => cyclic w && (w.count true == k)
+def matchings (n k : Nat) : List (List Bool) :=
+  (words n).filter fun w => cyclic w && (w.count true == k)
+def path (n k : Nat) := count false false n k
+def binom : Nat → Nat → Nat
+  | _, 0 => 1
+  | 0, _+1 => 0
+  | n+1, k+1 => binom n (k+1) + binom n k
+def entry (p : List Nat) (i : Nat) := p[i]?.getD 0
+end Coupon.CycleCount
+namespace Coupon.Words
+def words (A : List Nat) : Nat → List (List Nat)
+  | 0 => [[]]
+  | d+1 => A.flatMap (fun x => (words A d).map (x :: ·))
+def seen (w : List Nat) : Nat → Prop := fun x => x ∈ w
+def total {α : Type} (L : List α) (f : α → Int) : Int := (L.map f).sum
+noncomputable def flag (P : Prop) : Int := by
+  classical
+  exact if P then 1 else 0
+noncomputable def count {α : Type} (L : List α) (p : α → Prop) : Nat := by
+  classical
+  exact (L.filter (fun x => decide (p x))).length
+def subsets : List Nat → List (List Nat)
+  | [] => [[]]
+  | x :: A => subsets A ++ (subsets A).map (x :: ·)
+def picked (A w : List Nat) := A.filter (fun x => decide (x ∈ w))
+noncomputable def successes (A : List Nat) (ok : (Nat → Prop) → Prop) (d : Nat) : Nat :=
+  count (words A d) (fun w => ok (seen w))
+noncomputable def feasible (A : List Nat) (ok : (Nat → Prop) → Prop) (k : Nat) : Nat :=
+  count (subsets A) (fun S => S.length = k ∧ ok (seen S))
+def complement (A S : List Nat) := A.filter (fun x => decide (x ∉ S))
+def covered {V : Type} (a b : V → Nat) (P : Nat → Prop) : Prop :=
+  ∀ v, P (a v) ∨ P (b v)
+def matching {V : Type} (a b : V → Nat) (M : List Nat) : Prop :=
+  ∀ v, ¬(a v ∈ M ∧ b v ∈ M)
+noncomputable def matchings {V : Type} (A : List Nat) (a b : V → Nat) (j : Nat) : Nat :=
+  count (subsets A) (fun M => M.length = j ∧ matching a b M)
+end Coupon.Words
+namespace Coupon.Words
+def mask (A S : List Nat) : List Bool := A.map fun x => decide (x ∈ S)
+end Coupon.Words
+namespace Coupon.Unions
+open CycleCount
+def ok : List Nat → List Bool → Prop
+  | [], w => w = []
+  | n :: g, w => n ≤ w.length ∧ cyclic (w.take n) = true ∧ ok g (w.drop n)
+def block (P Q : List (List Bool)) :=
+  P.flatMap (fun u => Q.map (u ++ ·))
+def split (n : Nat) (R : Nat → List (List Bool)) (j : Nat) : Nat → List (List Bool)
+  | 0 => block (matchings n 0) (R j)
+  | k+1 => block (matchings n (k+1)) (R j) ++ split n R (j+1) k
+def masks : List Nat → Nat → List (List Bool)
+  | [], 0 => [[]]
+  | [], _+1 => []
+  | n::g, k => split n (masks g) 0 k
+def admissible (g : List Nat) : Prop := ∀ n ∈ g, n % 2 = 0 ∧ 4 ≤ n
+def supports (g : List Nat) : List Nat :=
+  List.replicate (g.sum/2) 0 ++ (Example.matching g).reverse
+def following : List Nat → Nat → Nat
+  | [], i => i
+  | n::g, i => if i < n then (i+1) % n else n + following g (i-n)
+def left (g : List Nat) (v : Fin g.sum) : Nat := v.val
+def right (g : List Nat) (v : Fin g.sum) : Nat := following g v.val
+noncomputable def successes (g : List Nat) (d : Nat) : Nat :=
+  Words.successes (List.range g.sum) (Words.covered (left g) (right g)) d
+def incident (g : List Nat) (x : Nat) (v : Fin g.sum) : Prop :=
+  left g v = x ∨ right g v = x
+end Coupon.Unions
+namespace Coupon.DrawExample
+open Example Unions
+def alphabet := List.range 164
+noncomputable def diff (d : Nat) : Int := (successes G d : Int) - successes H d
+def lower (b : Nat → Int) (m : Int) (i : Nat) : Int :=
+  m * b i - (if i = 83 then 1 else 0)
+end Coupon.DrawExample
+namespace Coupon.GraphVariation
+open Unions
+noncomputable def m (g : List Nat) (j : Nat) : Nat :=
+  Words.matchings (List.range g.sum) (left g) (right g) j
+noncomputable def matchDiff (g h : List Nat) (j : Nat) : Int := (m g j : Int) - m h j
+noncomputable def drawDiff (g h : List Nat) (d : Nat) : Int :=
+  (successes g d : Int) - successes h d
+def factorial : Nat → Nat
+  | 0 => 1
+  | i+1 => (i+1) * factorial i
+def stirling : Nat → Nat → Nat
+  | 0, i => if i = 0 then 1 else 0
+  | _+1, 0 => 0
+  | d+1, i+1 => (i+1) * stirling d (i+1) + stirling d i
+def reversedDiff (g h : List Nat) (i : Nat) : Int :=
+  ((supports g)[i]?.getD 0 : Int) - (supports h)[i]?.getD 0
+def denominator (g : List Nat) (d : Nat) : Nat := (Words.words (List.range g.sum) d).length
+noncomputable def cross (g h : List Nat) (d : Nat) : Int :=
+  ((successes g d * denominator h d : Nat) : Int) -
+  ((successes h d * denominator g d : Nat) : Int)
+def atLeast (f : Nat → Int) (r : Nat) : Prop := r = 0 ∨ ∃ s, Alt f (r+1) s 0
+def changeCount (f : Nat → Int) (r : Nat) : Prop :=
+  atLeast f r ∧ ∀ q, atLeast f q → q ≤ r
+end Coupon.GraphVariation
 namespace Coupon.LogSwitch
 open Real Finset
 noncomputable section
@@ -115,6 +256,58 @@ def evalList (w : List ℤ) (x : ℝ) :=
   ∑ i ∈ range w.length, ((w[i]?.getD 0 : ℤ) : ℝ) * x^i
 end
 end Coupon.LogSwitch
+namespace Coupon.WordSeries
+open Finset Real
+noncomputable section
+def diff : ℕ → (ℕ → ℝ) → ℕ → ℝ
+  | 0, f, a => f a
+  | k+1, f, a => diff k f (a+1) - diff k f a
+def stirling : ℕ → ℕ → ℕ
+  | 0, k => if k = 0 then 1 else 0
+  | _+1, 0 => 0
+  | d+1, k+1 => (k+1) * stirling d (k+1) + stirling d k
+def CountLaw (n r : ℕ) (m W : ℕ → ℕ) : Prop :=
+  ∀ d, W d = ((List.range (r+1)).map
+    (fun j => m j * (n-j).factorial * stirling d (n-j))).sum
+def Q (n r : ℕ) (m : ℕ → ℕ) (y : ℝ) :=
+  ∑ j ∈ range (r+1), (m j:ℝ) * y^(n-j)
+def probability (n : ℕ) (W : ℕ → ℕ) (d : ℕ) := (W d:ℝ) / (n:ℝ)^d
+variable {n r : ℕ} {m W : ℕ → ℕ}
+def atom (p : ℝ) (A M : List ℕ) : ℝ :=
+  (A.map fun i => if i ∈ M then 1-p else p).prod
+def event (p : ℝ) (A : List ℕ) (L : List (List ℕ)) :=
+  (L.map fun M => atom p A M).sum
+def hist (L : List (List ℕ)) (j : ℕ) :=
+  (L.filter fun M => decide (M.length = j)).length
+end
+end Coupon.WordSeries
+namespace Coupon.ExactInterpolation
+open Real Complex
+noncomputable section
+def coeff (P : ℂ → ℂ) (d : ℕ) : ℂ :=
+  iteratedDeriv d P 0 / (d.factorial : ℂ)
+def IB (B P : ℂ → ℂ) (n : ℕ) (α t : ℝ) : ℂ :=
+  1 / (2 * (π : ℂ)) * ∫ θ : ℝ in -π..π,
+    P ((t : ℂ) * Complex.exp ((θ : ℂ) * I)) / B t *
+      Complex.exp (-(((n : ℝ) * α : ℝ) : ℂ) * ((θ : ℂ) * I))
+def kernel (P : ℂ → ℂ) (d : ℕ) (t θ : ℝ) : ℂ :=
+  deriv (circleMap 0 t) θ * (1 / (circleMap 0 t θ)^(d+1) * P (circleMap 0 t θ))
+def psi (B : ℂ → ℂ) (z : ℝ) : ℝ := Real.log (B (Real.exp z)).re
+def LB (B : ℂ → ℂ) (n : ℕ) (α z : ℝ) : ℝ :=
+  psi B z - (n : ℝ) * α * z + Real.log (IB B B n α (Real.exp z)).re
+end
+end Coupon.ExactInterpolation
+namespace Coupon.SeriesCoefficient
+open ExactInterpolation
+noncomputable section
+variable {P Q : ℂ → ℂ} {W p q : ℕ → ℝ} {f : ℝ → ℝ} {n : ℕ}
+structure Represents (P : ℂ → ℂ) (n : ℕ) (p : ℕ → ℝ) : Prop where
+  entire : Differentiable ℂ P
+  series : ∀ t : ℝ, HasSum (fun d : ℕ => (n:ℝ)^d * p d * t^d / d.factorial) (P t).re
+  real : ∀ t : ℝ, (P t).im = 0
+def scale (n d : ℕ) : ℝ := (n:ℝ)^d / d.factorial
+end
+end Coupon.SeriesCoefficient
 namespace Coupon.SaddleReal
 open Set Real
 structure Data where
@@ -157,204 +350,38 @@ def field (l : ℕ) (g : List ℕ) (z : ℝ) :=
 def remTerm (t : ℝ) := t+2*√(exp t-1)
 end
 end Coupon.SaddleFamily
-namespace Coupon.CycleFactors
-open Polynomial Real SaddleFamily
-noncomputable def E (j : ℕ) : Polynomial ℝ :=
-  (pair j).1.map (Nat.castRingHom ℝ)
-noncomputable def angle (j k : ℕ) : ℝ := ((k:ℝ) * π + π/2) / (j:ℝ)
-noncomputable def node (j k : ℕ) : ℝ := 2 * cos (angle j k) - 2
-noncomputable def nodes (j : ℕ) := (Finset.range j).image (node j)
-end Coupon.CycleFactors
-namespace Coupon.FamilyFactors
-open Real
-end Coupon.FamilyFactors
-namespace Coupon.QuantInverse
-open Metric Filter Set
-open scoped NNReal Topology
+namespace Coupon.MixtureMoments
+open Finset Real SaddleReal Filter Set MeasureTheory
+open scoped Topology NNReal
 noncomputable section
-def Controlled (f : ℂ → ℂ) (z₀ a : ℂ) (r : ℝ) : Prop :=
-  ∀ z ∈ ball z₀ r, DifferentiableAt ℂ f z ∧ ‖deriv f z - a‖ ≤ ‖a‖ / 2
-def linear (a : ℂ) : ℂ →L[ℂ] ℂ := a • ContinuousLinearMap.id ℂ ℂ
-variable {f : ℂ → ℂ} {z₀ a : ℂ} {r : ℝ}
-def rightInverse (ha : a ≠ 0) : (linear a).NonlinearRightInverse where
-  toFun w := a⁻¹ * w
-  nnNorm := ‖a⁻¹‖₊
-  bound' w := (norm_mul a⁻¹ w).le
-  right_inv' w := by
-    change a * (a⁻¹ * w) = w
-    rw [← mul_assoc, mul_inv_cancel₀ ha, one_mul]
-def halfNorm (a : ℂ) : ℝ≥0 := ⟨‖a‖ / 2, by positivity⟩
-open scoped ComplexConjugate
-def Branch (f g : ℂ → ℂ) (n x b R ρ : ℝ) : Prop :=
-  AnalyticOnNhd ℂ g (ball (b:ℂ) ρ) ∧
-  (∀ z ∈ ball (x:ℂ) R, f (conj z) = conj (f z)) ∧
-  ∀ α ∈ ball (b:ℂ) ρ, g α ∈ ball (x:ℂ) R ∧ f (g α) = (n:ℂ)*α ∧
-    ∀ z ∈ ball (x:ℂ) R, f z = (n:ℂ)*α → z = g α
-def tube {ι : Type*} (b : ι → ℝ) (ε : ℝ) : Set ℂ := ⋃ i, ball (b i:ℂ) ε
+def poisson (t : ℝ) (d : ℕ) : ℝ := exp (-t) * (t^d / d.factorial)
+def positivePoisson (t : ℝ) (d : ℕ) : ℝ :=
+  if d = 0 then 0 else (t^d / d.factorial) / (exp t - 1)
+variable {t : ℝ}
+def convolution (t : ℝ) : ℕ → ℕ → ℝ
+  | 0, d => if d = 0 then 1 else 0
+  | k+1, d => ∑ j ∈ range (d+1), convolution t k j * positivePoisson t (d-j)
+variable (P : Data)
+def B (t : ℝ) := Q P (exp t - 1)
+def weight (t : ℝ) (i : ℕ) := P.a i * (exp t - 1)^(P.m+i) / B P t
+def mass (t : ℝ) (d : ℕ) :=
+  ∑ i ∈ range (P.r+1), weight P t i * convolution t (P.m+i) d
+def coefficient (d : ℕ) : ℝ :=
+  ∑ i ∈ range (P.r+1), P.a i * (((P.m+i).factorial : ℝ) *
+    (WordSeries.stirling d (P.m+i) : ℝ) / d.factorial)
+def G (t x : ℝ) := exp (psi P (log t+x) - psi P (log t))
+def familyB (l : ℕ) (g : List ℕ) (x : ℝ) :=
+  (exp x - 1)^l * LogSwitch.coverProduct (exp x - 1) g
+def joint (t : ℝ) {k : ℕ} (v : Fin k → ℕ) :=
+  ∏ i, positivePoisson t (v i)
+def total {k : ℕ} (v : Fin k → ℕ) : ℕ := ∑ i, v i
+def totalMass (t : ℝ) (k d : ℕ) :=
+  ∑' v : ((@total k) ⁻¹' {d}), joint t v.val
+def packetVariance (t : ℝ) := packet t * (1+t) - (packet t)^2
+def degreeVariance (P : Data) (y : ℝ) :=
+  mom P 2 y / mom P 0 y - (mom P 1 y / mom P 0 y)^2
 end
-end Coupon.QuantInverse
-namespace Coupon.UniformSaddle
-open Metric Set SaddleFamily DiskEstimates LogConjugate FamilyLog QuantInverse
-open scoped ComplexConjugate
-noncomputable section
-def centers (a : ℝ) (i : Ici a) : ℝ := i.val
-def size (a : ℝ) (i : Ici a) : ℝ := 1+i.val
-def coef (u : ℝ) (j : ℕ) := (j.factorial:ℝ) * amplitude u * 2 / (1/32 : ℝ)^j
-def Estimates (a u c δ : ℝ) (n : ℕ) (A : List ℝ) (x : Ici a → ℝ) (Z : ℂ → ℂ) :=
-  AnalyticOnNhd ℂ Z (tube (centers a) (δ*c/2)) ∧
-  ∀ i : Ici a, 1 ≤ size a i ∧ u ≤ Real.exp (x i) ∧ Real.exp (x i) ≤ 2*size a i ∧
-    Z (centers a i) = (x i:ℂ) ∧
-    ∀ α ∈ ball (centers a i:ℂ) (δ*c/2),
-      Z α ∈ ball (x i:ℂ) (δ/size a i) ∧ deriv (F A) (Z α) = (n:ℂ)*α ∧
-      (∀ z ∈ ball (x i:ℂ) (δ/size a i), deriv (F A) z = (n:ℂ)*α → z = Z α) ∧
-      ‖Z α - (x i:ℂ)‖ ≤ 2*‖α-(centers a i:ℂ)‖ / (c*size a i) ∧
-      |(Z α).im| ≤ 2*‖α-(centers a i:ℂ)‖ / (c*size a i) ∧
-      HasDerivAt Z ((n:ℂ) / deriv (deriv (F A)) (Z α)) α ∧
-      c*n*size a i/2 ≤ (deriv (deriv (F A)) (Z α)).re ∧
-      ‖deriv (deriv (F A)) (Z α)‖ ≤ coef u 2*n*size a i
-end
-end Coupon.UniformSaddle
-namespace Coupon.ExactInterpolation
-open Real Complex
-noncomputable section
-def coeff (P : ℂ → ℂ) (d : ℕ) : ℂ :=
-  iteratedDeriv d P 0 / (d.factorial : ℂ)
-def IB (B P : ℂ → ℂ) (n : ℕ) (α t : ℝ) : ℂ :=
-  1 / (2 * (π : ℂ)) * ∫ θ : ℝ in -π..π,
-    P ((t : ℂ) * Complex.exp ((θ : ℂ) * I)) / B t *
-      Complex.exp (-(((n : ℝ) * α : ℝ) : ℂ) * ((θ : ℂ) * I))
-def kernel (P : ℂ → ℂ) (d : ℕ) (t θ : ℝ) : ℂ :=
-  deriv (circleMap 0 t) θ * (1 / (circleMap 0 t θ)^(d+1) * P (circleMap 0 t θ))
-def psi (B : ℂ → ℂ) (z : ℝ) : ℝ := Real.log (B (Real.exp z)).re
-def LB (B : ℂ → ℂ) (n : ℕ) (α z : ℝ) : ℝ :=
-  psi B z - (n : ℝ) * α * z + Real.log (IB B B n α (Real.exp z)).re
-end
-end Coupon.ExactInterpolation
-namespace Coupon.ContourAnalytic
-open Set Filter Metric MeasureTheory Complex Real
-open scoped Topology Interval
-noncomputable section
-def rotation (θ : ℝ) : ℂ := Complex.exp ((θ:ℂ) * I)
-def phase (n : ℕ) (α : ℂ) (θ : ℝ) : ℂ :=
-  Complex.exp (-((n:ℂ)*α) * ((θ:ℂ)*I))
-def integrand (B P t : ℂ → ℂ) (n : ℕ) (α : ℂ) (θ : ℝ) : ℂ :=
-  P (t α * rotation θ) / B (t α) * phase n α θ
-def integrandDeriv (B P t : ℂ → ℂ) (n : ℕ) (α : ℂ) (θ : ℝ) : ℂ :=
-  (deriv P (t α * rotation θ) * (deriv t α * rotation θ) * B (t α) -
-    P (t α * rotation θ) * (deriv B (t α) * deriv t α)) / B (t α)^2 *
-      phase n α θ +
-    P (t α * rotation θ) / B (t α) * (phase n α θ * (-(n:ℂ)*((θ:ℂ)*I)))
-def IB (B P : ℂ → ℂ) (n : ℕ) (t : ℂ → ℂ) (α : ℂ) : ℂ :=
-  1 / (2 * (π : ℂ)) * ∫ θ : ℝ in -π..π, integrand B P t n α θ
-variable {U : Set ℂ} {B P t : ℂ → ℂ}
-open scoped ComplexConjugate
-def principalRoot (v : ℂ) : ℂ := v ^ ((1:ℂ)/2)
-def gaussian (ψ Z : ℂ → ℂ) (α : ℂ) :=
-  principalRoot (2 * (π:ℂ) * deriv (deriv ψ) (Z α))
-def LB (B ψ Z : ℂ → ℂ) (n : ℕ) (α : ℂ) :=
-  ψ (Z α) - (n:ℂ)*α*Z α + Complex.log (IB B B n (Complex.exp ∘ Z) α)
-variable {ψ Z : ℂ → ℂ}
-end
-end Coupon.ContourAnalytic
-namespace Coupon.LocalGaussian
-open Set MeasureTheory
-noncomputable def quad (b : ℂ) (θ : ℝ) : ℂ := -b * (θ : ℂ)^2 / 2
-end Coupon.LocalGaussian
-namespace Coupon.CubicTaylor
-open Complex Metric Set LocalGaussian
-noncomputable def phase (f : ℂ → ℂ) (z : ℂ) (θ : ℝ) : ℂ :=
-  f (z + I*θ) - f z - deriv f z*(I*θ)
-end Coupon.CubicTaylor
-namespace Coupon.GaussianTail
-open Set MeasureTheory LocalGaussian
-noncomputable def gauss (b : ℂ) (x : ℝ) := Complex.exp (quad b x)
-end Coupon.GaussianTail
-namespace Coupon.SaddleArcs
-open Metric Set QuantInverse UniformSaddle LogConjugate ContourAnalytic
-open scoped Interval
-noncomputable section
-def B (A : List ℝ) (w : ℂ) := (A.map fun a : ℝ => Complex.exp w + (a:ℂ)).prod
-end
-end Coupon.SaddleArcs
-namespace Coupon.ArcBound
-open Real
-noncomputable def ray (R θ : ℝ) : ℂ := R * Complex.exp (θ * Complex.I)
-end Coupon.ArcBound
-namespace Coupon.SaddleDecay
-open Set Metric Filter UniformSaddle LogConjugate FamilyLog SaddleArcs
-open scoped Topology
-noncomputable section
-def K (u : ℝ) := ((floorD u)⁻¹ * 3 * Real.exp 1) / radius u
-def error (u H : ℝ) := K u * (2*H) * Real.exp (-(u/2*H))
-def cost (u c : ℝ) := coef u 2 * 4 / c^2
-open Real
-end
-end Coupon.SaddleDecay
-namespace Coupon.OuterIntegral
-open Set Metric Filter UniformSaddle LogConjugate SaddleArcs SaddleDecay ContourAnalytic
-open scoped Topology
-noncomputable section
-def sumExp (s : Finset ℕ) (p : ℕ → ℝ) (w : ℂ) :=
-  ∑ j ∈ s, (p j:ℂ) * (Complex.exp w-1)^j
-open Real
-open scoped Interval
-end
-end Coupon.OuterIntegral
-namespace Coupon.RelativeError
-open Real
-noncomputable section
-def budget (C b : ℝ) := 27*(1+2*C)^4/b^3
-def total (C b d v M : ℝ) :=
-  budget C (b*d^2/2) + (16*M/v^2/(2*π) + 1/(π*d*v)*budget C (v*d^2/2))
-end
-end Coupon.RelativeError
-namespace Coupon.SaddleRelative
-open Real Set Metric LogConjugate UniformSaddle SaddleArcs ContourAnalytic
-noncomputable section
-def beta (u : ℝ) := (u/2)/(8*π^2)
-def cap (u : ℝ) := 2*π*coef u 2
-def constant (C u c δ : ℝ) :=
-  |RelativeError.total C (beta u) (δ/4) (c/2) (coef u 3)| * √(cap u)
-structure Settings (C u c δ ε : ℝ) : Prop where
-  Cpos : 0 < C
-  upos : 0 < u
-  cpos : 0 < c
-  dpos : 0 < δ
-  small : δ ≤ 1/64
-  third : 2 * coef u 3 * δ ≤ c
-  epos : 0 < ε
-  inverse : ε ≤ δ*c/2
-  cut : ε ≤ c*(δ/4)/4
-  phase : ε ≤ beta u*(δ/4)/4
-  loss : SaddleDecay.cost u c * ε^2 ≤ beta u*(δ/4)^2/4
-  half : ε ≤ 1/2
-structure Model (a u c δ : ℝ) (n l : ℕ) (g : List ℕ)
-    (A : List ℝ) (x : Ici a → ℝ) (Z : ℂ → ℂ) : Prop where
-  positive : 0 < n
-  cycles : SaddleFamily.even g
-  count : 2*l + g.sum = n
-  length : A.length = n-l
-  range : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3
-  product : ∀ y : ℝ, y^l * LogSwitch.coverProduct y g =
-    (A.map (fun j => y+1+j)).prod
-  field : ∀ y : ℝ, F A y = (SaddleFamily.field l g y:ℂ)
-  centers_eq : ∀ i, deriv (SaddleFamily.field l g) (x i) = n * centers a i ∧
-    u * size a i ≤ Real.exp (x i)
-  bounds : Estimates a u c δ n A x Z
-variable {a C u c δ ε : ℝ} {n l : ℕ} {g : List ℕ} {A : List ℝ}
-    {x : Ici a → ℝ} {Z : ℂ → ℂ}
-def window (a C ε : ℝ) (n : ℕ) : Set ℂ :=
-  {α | ∃ i : Ici a, centers a i ≤ C * Real.log n ∧ α ∈ ball (centers a i:ℂ) ε}
-end
-end Coupon.SaddleRelative
-namespace Coupon.GraphField
-open Real Set Metric SaddleFamily UniformSaddle LogConjugate DiskEstimates
-noncomputable section
-def f (g : List ℕ) := field 0 g
-def pad (w v : List ℕ) (m : ℕ) := LogSwitch.copies w m ++ v
-def floor (u : ℝ) := u * VarianceLower.factor u / 2
-end
-end Coupon.GraphField
+end Coupon.MixtureMoments
 namespace Coupon.RootParam
 open Real Set Filter Coupon.LogSwitch
 open scoped Topology ContDiff
@@ -373,107 +400,116 @@ def correction (l : ℕ) (g : List ℕ) (q : ℝ) :=
   q^l * (g.map fun j => 1 + q^j).prod
 end
 end Coupon.RootSmall
-namespace Coupon.RankWindow
-open Real Set Filter SaddleFamily GraphField
-noncomputable section
-variable {w v : List ℕ} {a b α x y : ℝ}
-def cost (w : List ℕ) (α t : ℝ) := f w t - w.sum * α * t
-end
-end Coupon.RankWindow
-namespace Coupon.PaddingError
-open Real Set
-noncomputable section
-def value (f g : ℝ → ℝ) (M d x : ℝ) := M*f x - d*x + g x
-def score (f g : ℝ → ℝ) (M d x : ℝ) := M*deriv f x + deriv g x - d
-def baseVar (f : ℝ → ℝ) (M x : ℝ) := M*deriv (deriv f) x
-def variance (f g : ℝ → ℝ) (M x : ℝ) := baseVar f M x + deriv (deriv g) x
-def twice (f : ℝ → ℝ) (x y : ℝ) : Prop :=
-  ∀ t ∈ uIcc x y, DifferentiableAt ℝ f t ∧ DifferentiableAt ℝ (deriv f) t
-def mainTerm (f g : ℝ → ℝ) (M d x : ℝ) :=
-  value f g M d x - (1/2)*Real.log (2*π*baseVar f M x)
-def budget (c C K : ℝ) : ℝ := K^2/c + C*(1+K/c)/c
-open scoped ComplexConjugate
-open ExactInterpolation
-def padded (B U : ℂ → ℂ) (M : ℕ) (t : ℂ) := B t ^ M * U t
-def axisLog (B : ℂ → ℂ) (f : ℝ → ℝ) : Prop :=
-  ∀ t : ℝ, B (Real.exp t) = ((Real.exp (f t) : ℝ) : ℂ)
-def normalized (P : ℂ → ℂ) (N d : ℕ) (y : ℝ) :=
-  IB P P N ((d : ℝ)/N) (Real.exp y)
-end
-end Coupon.PaddingError
-namespace Coupon.RankBernstein
-open Filter Finset Polynomial
-open scoped unitInterval Topology
-noncomputable section
-theorem weights (n : ℕ) (x : I) :
-    (∀ k : Fin (n+1), 0 ≤ bernstein n k x) ∧
-    (∑ k : Fin (n+1), bernstein n k x) = 1 := by sorry
-theorem variance {n : ℕ} (hn : 0 < n) (x : I) :
-    (∑ k : Fin (n+1), ((x:ℝ) - (k:ℝ)/n)^2 * bernstein n k x) ≤ 1/(4*(n:ℝ)) := by sorry
-theorem uniform (f : C(I, ℝ)) {ε : ℝ} (hε : 0 < ε) :
-    ∀ᶠ n : ℕ in atTop, ∀ x : I, |bernsteinApproximation n f x - f x| < ε := by sorry
-def rounded {n : ℕ} (q : Fin (n+1) → ℚ) : Polynomial ℚ :=
-  ∑ k : Fin (n+1), Polynomial.C (q k) * bernsteinPolynomial ℚ n k
-theorem rounded_value {n : ℕ} (q : Fin (n+1) → ℚ) (x : I) :
-    eval₂ (Rat.castHom ℝ) (x:ℝ) (rounded q) =
-      ∑ k : Fin (n+1), bernstein n k x * q k := by sorry
-theorem perturb {n : ℕ} (f : C(I, ℝ)) (q : Fin (n+1) → ℚ) {D : ℝ}
-    (hq : ∀ k, |(q k:ℝ) - f (bernstein.z k)| ≤ D) (x : I) :
-    |eval₂ (Rat.castHom ℝ) (x:ℝ) (rounded q) - bernsteinApproximation n f x| ≤ D := by sorry
-theorem rational (f : C(I, ℝ)) {ε : ℝ} (hε : 0 < ε) :
-    ∀ᶠ n : ℕ in atTop, ∃ q : Fin (n+1) → ℚ,
-      ∀ x : I, |eval₂ (Rat.castHom ℝ) (x:ℝ) (rounded q) - f x| < ε := by sorry
-end
-end Coupon.RankBernstein
-namespace Coupon.RankLimit
-open Real Set Filter SaddleFamily GraphField RankWindow
-noncomputable section
-variable {w v : List ℕ} {a b ε l u x y : ℝ}
-def density (w : List ℕ) (x : ℝ) := deriv (f w) x / w.sum
-theorem derivatives (hw : even w) (hv : even v) (hn : 0 < w.sum) (l u : ℝ)
-    (he : 0 < ε) :
-    ∀ᶠ m : ℕ in atTop, ∀ x ∈ Icc l u,
-      |density (pad w v m) x - density w x| < ε := by sorry
-theorem slope (hw : even w) (hn : 0 < w.sum) (hx : l ≤ x) (hy : l ≤ y) :
-    GraphField.floor (exp l)*|y-x| ≤ |density w y - density w x| := by sorry
-theorem convergence (hw : even w) (hv : even v) (hn : 0 < w.sum)
-    (ha : 1/2 < a) (hab : a ≤ b) (he : 0 < ε) :
-    ∀ᶠ m : ℕ in atTop, ∀ α ∈ Icc a b, ∀ x y : ℝ,
-      deriv (f w) x = w.sum*α →
-      deriv (f (pad w v m)) y = (pad w v m).sum*α → |y-x| < ε := by sorry
-theorem radius (hw : even w) (hv : even v) (hn : 0 < w.sum)
-    (ha : 1/2 < a) (hab : a ≤ b) (he : 0 < ε) :
-    ∀ᶠ m : ℕ in atTop, ∀ α ∈ Icc a b, ∀ x y : ℝ,
-      deriv (f w) x = w.sum*α →
-      deriv (f (pad w v m)) y = (pad w v m).sum*α → |exp y-exp x| < ε := by sorry
-end
-end Coupon.RankLimit
 namespace Coupon.PoissonWindow
 open Real Set Filter RootSmall
 open scoped Topology
 noncomputable section
 variable {t a q : ℝ}
-theorem identities (ht : 0 < t) :
-    u t = exp t - rho t ∧ rho t * exp t = 1-rho t+(rho t)^2 := by sorry
-theorem bounds (ht : 0 < t) :
-    rho t ≤ exp (-t) ∧ exp (-t)-rho t ≤ exp (-t)^2 ∧
-      exp (-t)*u t = 1 - exp (-t)*rho t := by sorry
-theorem log_small (hb : a ≤ 1/2) :
-    |log (1-a)+a| ≤ 2*a^2 := by sorry
-theorem single (ht : 0 < t) (hq : exp (-t) ≤ 1/2) :
-    |log (exp (-t)*u t)+exp (-t)^2| ≤ 2*exp (-t)^3 := by sorry
-theorem factors (g : List ℕ) (hg : ∀ j ∈ g, 4 ≤ j) (hp : 0 < q) (hq : q ≤ 1) :
-    0 ≤ log (correction 0 g q) ∧ log (correction 0 g q) ≤ g.sum*q^4 := by sorry
 def poisson (g : List ℕ) (t : ℝ) := exp (-(g.sum:ℝ)*t) * LogSwitch.coverProduct (exp t-1) g
-theorem normalize {g : List ℕ} (hg : SaddleFamily.even g) (ht : 0 < t) :
-    poisson g t = (exp (-t)*u t)^g.sum * correction 0 g (rho t) := by sorry
-theorem estimate {g : List ℕ} (hg : SaddleFamily.even g) (hl : ∀ j ∈ g, 4 ≤ j)
-    (ht : 0 < t) (hq : exp (-t) ≤ 1/2) :
-    0 < poisson g t ∧
-      |log (poisson g t) + g.sum*exp (-t)^2| ≤ 3*g.sum*exp (-t)^3 := by sorry
-theorem increase {x y : ℝ} (hx : x ≤ 0) (h : y ≤ x) : exp x - exp y ≤ x-y := by sorry
-theorem approximate {g : List ℕ} (hg : SaddleFamily.even g) (hl : ∀ j ∈ g, 4 ≤ j)
-    (ht : 0 < t) (hq : exp (-t) ≤ 1/3) :
-    |poisson g t - exp (-(g.sum:ℝ)*exp (-t)^2)| ≤ 3*g.sum*exp (-t)^3 := by sorry
 end
 end Coupon.PoissonWindow
+namespace Coupon.PoissonTransfer
+open Real Filter MixtureMoments
+noncomputable section
+variable {μ r a : ℝ} {p : ℕ → ℝ} {d : ℕ}
+theorem shift (μ : ℝ) (n : ℕ) :
+    ((n:ℝ)+1) * poisson μ (n+1) = μ*poisson μ n := by sorry
+theorem first (μ : ℝ) :
+    HasSum (fun k : ℕ => (k:ℝ)*poisson μ k) μ := by sorry
+theorem pair (μ : ℝ) :
+    HasSum (fun k : ℕ => ((k:ℝ)-1)*k*poisson μ k) (μ^2) := by sorry
+theorem variance (μ : ℝ) :
+    HasSum (fun k : ℕ => ((k:ℝ)-μ)^2*poisson μ k) μ := by sorry
+theorem lower (hμ : 0 < μ) (hp : Monotone p) (pb : ∀ j, p j ∈ Set.Icc (0:ℝ) 1)
+    (hs : HasSum (fun k => p k * poisson μ k) a) (hr : 0 < r) (hd : μ+r ≤ d) :
+    a - μ / r^2 ≤ p d := by sorry
+theorem upper (hμ : 0 < μ) (hp : Monotone p) (pb : ∀ j, p j ∈ Set.Icc (0:ℝ) 1)
+    (hs : HasSum (fun k => p k * poisson μ k) a) (hr : 0 < r) (hd : d+r ≤ μ) :
+    p d ≤ a + μ / r^2 := by sorry
+end
+end Coupon.PoissonTransfer
+namespace Coupon.WindowLimit
+open Real Filter PoissonWindow
+open scoped Topology
+noncomputable section
+variable {B ε n t y δ : ℝ}
+def center (n t : ℝ) := 2*t-log n
+def shape (c : ℝ) := exp (-exp (-c))
+theorem parameters (B : ℝ) (he : 0 < ε) :
+    ∃ δ : ℝ, 0 < δ ∧ 2*δ ≤ 1 ∧ exp B * (4*δ) < ε/3 := by sorry
+theorem intensity (hn : 0 < n) (t y : ℝ) :
+    n*exp (-y)^2 = exp (-center n t) * exp (-2*(y-t)) := by sorry
+theorem shift (hn : 0 < n) (h : |center n t| ≤ B) (hy : |y-t| ≤ δ) (hd : 2*δ ≤ 1) :
+    n*exp (-y)^2 ≤ exp (B+1) ∧
+    |exp (-n*exp (-y)^2)-shape (center n t)| ≤ exp B*(4*δ) := by sorry
+theorem threshold (B : ℝ) (he : 0 < ε) (hp : 0 < δ) (hd : 2*δ ≤ 1) :
+    ∀ᶠ n : ℕ in atTop, 0 < n ∧ ∀ t y : ℝ, |center n t| ≤ B → |y-t| ≤ δ →
+      0 < y ∧ exp (-y) ≤ 1/3 ∧ 3*n*exp (-y)^3 < ε/3 ∧
+      n*y/((n:ℝ)*δ)^2 < ε/3 := by sorry
+end
+end Coupon.WindowLimit
+namespace Coupon.WordBridgeTest
+open WordSeries Unions Real
+noncomputable section
+def good (g : List ℕ) : List (List ℕ) := by
+  classical
+  let A := List.range g.sum
+  exact (Words.subsets A).filter (fun M =>
+    decide (Words.covered (left g) (right g) (Words.seen (Words.complement A M))))
+def wt (g : List ℕ) (y : ℝ) (w : List Bool) : ℝ := by
+  classical
+  exact if ok g w then y^(w.count false) else 0
+open scoped Classical in
+end
+end Coupon.WordBridgeTest
+namespace Coupon.SmallProbability
+open Real LogSwitch Unions
+noncomputable section
+def prob (g : List ℕ) (d : ℕ) : ℝ := (successes g d:ℝ) / GraphVariation.denominator g d
+end
+end Coupon.SmallProbability
+namespace Coupon.ProbabilityBridge
+open Real Unions SeriesCoefficient
+noncomputable section
+def probability (g : List ℕ) (d : ℕ) :=
+  (successes g d:ℝ) / GraphVariation.denominator g d
+def coefficient (g : List ℕ) (d : ℕ) :=
+  iteratedDeriv d (fun t : ℝ => LogSwitch.coverProduct (exp t-1) g) 0 / (d.factorial:ℝ)
+end
+end Coupon.ProbabilityBridge
+namespace Coupon.BudgetBridge
+open Real Filter Set ProbabilityBridge
+open Words (words covered count seen)
+noncomputable section
+variable {V : Type} {g : List ℕ} {t : ℝ}
+theorem more (a b : V → ℕ) (x : ℕ) (W : List (List ℕ)) :
+    count W (fun w => covered a b (seen w)) ≤
+    count (W.map (x :: ·)) (fun w => covered a b (seen w)) := by sorry
+theorem extend (a b : V → ℕ) (A : List ℕ) (W : List (List ℕ)) :
+    A.length*count W (fun w => covered a b (seen w)) ≤
+      count (A.flatMap (fun x => W.map (x :: ·))) (fun w => covered a b (seen w)) := by sorry
+theorem successes (g : List ℕ) (k : ℕ) :
+    g.sum * Unions.successes g k ≤ Unions.successes g (k+1) := by sorry
+theorem support (hg : 0 < g.sum) (k : ℕ) : probability g k ∈ Icc (0:ℝ) 1 := by sorry
+theorem increasing (hg : 0 < g.sum) : Monotone (probability g) := by sorry
+theorem average (hg : Unions.admissible g) (hn : 0 < g.sum) (t : ℝ) :
+    HasSum (fun k => probability g k * MixtureMoments.poisson (g.sum*t) k)
+      (PoissonWindow.poisson g t) := by sorry
+end
+end Coupon.BudgetBridge
+namespace Coupon.WindowProbability
+open Filter Real ProbabilityBridge WindowLimit
+noncomputable section
+theorem valid {g : List ℕ} (hg : Unions.admissible g) : SaddleFamily.even g := by sorry
+theorem squeeze {g : List ℕ} {d : ℕ} (hg : Unions.admissible g) (hn : 0 < g.sum)
+    {t δ ε B : ℝ} (hp : 0 < δ) (hδ : 2*δ ≤ 1) (hsmall : exp B*(4*δ) < ε/3)
+    (hc : |center g.sum t| ≤ B) (hd : (g.sum:ℝ)*t = d)
+    (hu : ∀ y : ℝ, |y-t| ≤ δ → 0 < y ∧ exp (-y) ≤ 1/3 ∧
+      3*g.sum*exp (-y)^3 < ε/3 ∧ g.sum*y/((g.sum:ℝ)*δ)^2 < ε/3) :
+    |probability g d - shape (center g.sum t)| < ε := by sorry
+theorem uniform (B : ℝ) {ε : ℝ} (he : 0 < ε) :
+    ∀ᶠ n : ℕ in atTop, ∀ g : List ℕ, Unions.admissible g → g.sum = n →
+      ∀ d : ℕ, |2*(d:ℝ)/n-log n| ≤ B →
+        |probability g d - exp (-exp (-(2*(d:ℝ)/n-log n)))| < ε := by sorry
+end
+end Coupon.WindowProbability
