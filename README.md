@@ -2,13 +2,14 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Connecting finite draws and analytic generating functions
-for labelled unions of cycles. The independent retention probability
-and exact draw-count law refer to the same graphs. We also prove
-an exponential bound at bounded density and two exact signed counts.
+Integer polynomial ranking on disjoint parameter intervals,
+an exact Fourier coefficient identity, a real saddle equation,
+and a root product inequality including converging clusters.
 
-This snapshot verifies the comparison targets in theorems.json.
-The asymptotic main theorems are still outside the verified scope.
+The ranking concerns generating functions. The uniform complex
+saddle asymptotics and the three main theorems remain outside
+the scope of this snapshot. Earlier verified work for the same
+preprint is retained in the repository history.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
