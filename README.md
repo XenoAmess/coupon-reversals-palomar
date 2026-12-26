@@ -2,13 +2,12 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-An all-radii bound for the exponential increment from
-the odd part of its series, and a shifted outer arc estimate
-for nonnegative coefficient polynomials with a degree floor.
+Cycle factorization, disk estimates, logarithmic branches,
+Taylor remainders and quantitative holomorphic inversion for the
+auxiliary family in the saddle analysis.
 
-The normalized bound requires hypotheses on the complex saddle,
-denominator and angle. Verification of those hypotheses for the
-entire family and proof of the main results remain open.
+The proof targets are the listed lemmas, not the complete
+interpolation theorem or any of the three main theorems.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

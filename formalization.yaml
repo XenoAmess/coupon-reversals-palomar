@@ -2,9 +2,9 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    An all-radii bound for the exponential increment from
-    the odd part of its series, and a shifted outer arc estimate
-    for nonnegative coefficient polynomials with a degree floor.
+    Cycle factorization, disk estimates, logarithmic branches,
+    Taylor remainders and quantitative holomorphic inversion for the
+    auxiliary family in the saddle analysis.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -23,7 +23,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 10 declarations listed in theorems.json. The independent
+    All 89 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -43,6 +43,5 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    The normalized bound requires hypotheses on the complex saddle,
-    denominator and angle. Verification of those hypotheses for the
-    entire family and proof of the main results remain open.
+    The proof targets are the listed lemmas, not the complete
+    interpolation theorem or any of the three main theorems.
