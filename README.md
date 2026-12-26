@@ -2,12 +2,14 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-The graph interpretation of the Taylor kernels in
-    Section 7.2, the two-letter insertion bound, counts of component
-    subsets, and strict positivity of the weighted kernel sum.
+Signed expansion by complementary component subsets
+    including the midpoint. An exact identity for the successful word
+    counts and eventual strict ordering of the two actual probabilities
+    at all budgets in the unbounded tail of Section 7.2.
 
-The identity between the signed sum and the original
-    probability difference requires a further argument.
+This batch concerns the tail above the rounded cutoff.
+    The analysis below this cutoff and limits of reversal locations
+    are separate questions.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
