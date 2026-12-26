@@ -2,12 +2,13 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Integer-mean Poisson mode and concentration in Section 5.
-Truncation of the Poisson sum with the rounded parameters of the
-uniform tail comparison in Section 7.2.
+Uniform coefficient ratio bound in Section 7.2 for all
+    draw counts above the rounded threshold. The two kernels use
+    Taylor coefficients of the trace products, including the midpoint.
 
-The comparison of graph coefficients also needs the
-combinatorial identification of the kernel and the word counts.
+The proof groups terms by support size and compares
+    surjection counts. It does not claim the remaining signed sum
+    is positive or bound the number of reversals.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

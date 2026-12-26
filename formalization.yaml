@@ -2,9 +2,9 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Integer-mean Poisson mode and concentration in Section 5.
-    Truncation of the Poisson sum with the rounded parameters of the
-    uniform tail comparison in Section 7.2.
+    Uniform coefficient ratio bound in Section 7.2 for all
+        draw counts above the rounded threshold. The two kernels use
+        Taylor coefficients of the trace products, including the midpoint.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -23,7 +23,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 8 declarations listed in theorems.json. The independent
+    All 33 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -43,5 +43,6 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    The comparison of graph coefficients also needs the
-    combinatorial identification of the kernel and the word counts.
+    The proof groups terms by support size and compares
+        surjection counts. It does not claim the remaining signed sum
+        is positive or bound the number of reversals.
