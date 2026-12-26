@@ -2,12 +2,12 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Quantitative relative-error estimates on the
-logarithmically growing range and existence of a common positive
-width under explicit bounds on the parameters.
+Uniform saddle interpolation for the actual auxiliary products on
+a common complex neighborhood of the growing density interval,
+with a relative error, positivity and exact coefficient extraction.
 
-The inputs include a full absolute-error inequality.
-This unit does not assert the three main theorems.
+The targets include the uniform contour result. The perturbation
+estimate for remainders and the three main theorems are separate.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

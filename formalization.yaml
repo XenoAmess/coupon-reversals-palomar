@@ -2,9 +2,9 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Quantitative relative-error estimates on the
-    logarithmically growing range and existence of a common positive
-    width under explicit bounds on the parameters.
+    Uniform saddle interpolation for the actual auxiliary products on
+    a common complex neighborhood of the growing density interval,
+    with a relative error, positivity and exact coefficient extraction.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -23,7 +23,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 9 declarations listed in theorems.json. The independent
+    All 21 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -43,5 +43,5 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    The inputs include a full absolute-error inequality.
-    This unit does not assert the three main theorems.
+    The targets include the uniform contour result. The perturbation
+    estimate for remainders and the three main theorems are separate.
