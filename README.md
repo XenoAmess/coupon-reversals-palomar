@@ -2,14 +2,14 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Integer polynomial ranking on disjoint parameter intervals,
-an exact Fourier coefficient identity, a real saddle equation,
-and a root product inequality including converging clusters.
+Real saddles of the full auxiliary family of even cycles,
+a lower bound for the variance uniform in all admissible graphs
+and a quantitative local Gaussian replacement estimate.
 
-The ranking concerns generating functions. The uniform complex
-saddle asymptotics and the three main theorems remain outside
-the scope of this snapshot. Earlier verified work for the same
-preprint is retained in the repository history.
+The Gaussian estimate requires a uniform cubic remainder as
+a hypothesis. Complex continuation, the outer arc and the three main
+theorems are outside this snapshot. All earlier targets are retained
+at their own commits in the repository history.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

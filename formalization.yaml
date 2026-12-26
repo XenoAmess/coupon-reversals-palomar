@@ -2,9 +2,9 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Integer polynomial ranking on disjoint parameter intervals,
-    an exact Fourier coefficient identity, a real saddle equation,
-    and a root product inequality including converging clusters.
+    Real saddles of the full auxiliary family of even cycles,
+    a lower bound for the variance uniform in all admissible graphs
+    and a quantitative local Gaussian replacement estimate.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -23,7 +23,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 142 declarations listed in theorems.json. The independent
+    All 34 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -43,7 +43,7 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    The ranking concerns generating functions. The uniform complex
-    saddle asymptotics and the three main theorems remain outside
-    the scope of this snapshot. Earlier verified work for the same
-    preprint is retained in the repository history.
+    The Gaussian estimate requires a uniform cubic remainder as
+    a hypothesis. Complex continuation, the outer arc and the three main
+    theorems are outside this snapshot. All earlier targets are retained
+    at their own commits in the repository history.
