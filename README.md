@@ -2,14 +2,13 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Real saddles of the full auxiliary family of even cycles,
-a lower bound for the variance uniform in all admissible graphs
-and a quantitative local Gaussian replacement estimate.
+An all-radii bound for the exponential increment from
+the odd part of its series, and a shifted outer arc estimate
+for nonnegative coefficient polynomials with a degree floor.
 
-The Gaussian estimate requires a uniform cubic remainder as
-a hypothesis. Complex continuation, the outer arc and the three main
-theorems are outside this snapshot. All earlier targets are retained
-at their own commits in the repository history.
+The normalized bound requires hypotheses on the complex saddle,
+denominator and angle. Verification of those hypotheses for the
+entire family and proof of the main results remain open.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

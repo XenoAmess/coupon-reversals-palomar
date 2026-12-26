@@ -2,9 +2,9 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Real saddles of the full auxiliary family of even cycles,
-    a lower bound for the variance uniform in all admissible graphs
-    and a quantitative local Gaussian replacement estimate.
+    An all-radii bound for the exponential increment from
+    the odd part of its series, and a shifted outer arc estimate
+    for nonnegative coefficient polynomials with a degree floor.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -23,7 +23,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 34 declarations listed in theorems.json. The independent
+    All 10 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -43,7 +43,6 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    The Gaussian estimate requires a uniform cubic remainder as
-    a hypothesis. Complex continuation, the outer arc and the three main
-    theorems are outside this snapshot. All earlier targets are retained
-    at their own commits in the repository history.
+    The normalized bound requires hypotheses on the complex saddle,
+    denominator and angle. Verification of those hypotheses for the
+    entire family and proof of the main results remain open.
