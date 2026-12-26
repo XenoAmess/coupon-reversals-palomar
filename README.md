@@ -2,13 +2,13 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Theorem 1 of the preprint. Arbitrary prescribed rankings
-on finitely many disjoint density intervals, with a single exponential
-gap and a finite set of cycle lengths for all sufficiently large even
-sizes. Draw probabilities use counts of successful labelled words.
+Bernstein weights, rational approximation and uniform
+convergence of the minimizers in Section 5. An explicit uniform
+estimate for the Poissonized completion function in Section 7.
 
-The theorem compares all earlier and later ranks, including
-adjacent ones. Theorems 2 and 3 are outside this batch.
+The Section 7 estimates in this batch concern a generating
+function evaluated at real arguments. The transfer to exact draw
+counts requires a further proof.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

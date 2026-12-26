@@ -1,7 +1,6 @@
 module
 public import Mathlib.Algebra.Polynomial.Splits
 public import Mathlib.Analysis.Analytic.IsolatedZeros
-public import Mathlib.Analysis.Analytic.OfScalars
 public import Mathlib.Analysis.Analytic.Uniqueness
 public import Mathlib.Analysis.Calculus.DSlope
 public import Mathlib.Analysis.Calculus.Deriv.MeanValue
@@ -20,6 +19,7 @@ public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
+public import Mathlib.Analysis.SpecialFunctions.Sqrt
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
@@ -30,182 +30,6 @@ public import Mathlib.Tactic.Positivity
 public import Mathlib.Tactic.Ring
 public import Mathlib.Topology.ContinuousMap.Weierstrass
 @[expose] public section
-namespace Coupon
-def Sign (s : Bool) (x : Int) : Prop := if s then 0 < x else x < 0
-def Alt (f : Nat → Int) : Nat → Bool → Nat → Prop
-  | 0, _, _ => True
-  | r+1, s, lo => ∃ i, lo ≤ i ∧ Sign s (f i) ∧ Alt f r (!s) (i+1)
-def Local (f g : Nat → Int) :=
-  ∀ i s, Sign s (g i) → ∃ j, j ≤ i ∧ i ≤ j+1 ∧ Sign s (f j)
-def step (b : Nat → Int) (i : Nat) : Int :=
-  (i : Int) * b i + ((i+1 : Nat) : Int) * b (i+1)
-def row (b : Nat → Int) : Nat → Nat → Int
-  | 0 => b
-  | d+1 => step (row b d)
-def output (b : Nat → Int) (i : Nat) : Int := row b i 0
-def frontier (b : Nat → Int) (d i : Nat) : Int :=
-  if i < d then output b i else row b d (i-d)
-def dot (a b : Nat → Int) : Nat → Int
-  | 0 => 0
-  | n+1 => dot a b n + a n * b n
-def advance (a : Nat → Int) (j : Nat) : Int :=
-  (j : Int) * (a j + a (j-1))
-def onto : Nat → Nat → Int
-  | 0 => fun k => if k = 0 then 1 else 0
-  | d+1 => advance (onto d)
-end Coupon
-namespace Coupon.Example
-def G : List Nat := [4,4,10,10,12,12,12,12,20,32,36]
-def H : List Nat := [6,6,6,6,8,16,16,18,18,24,40]
-def plus : List Nat → List Nat → List Nat
-  | [], ys => ys
-  | xs, [] => xs
-  | x::xs, y::ys => (x+y) :: plus xs ys
-def times (p : List Nat) : List Nat → List Nat
-  | [] => []
-  | x::xs => plus (p.map (· * x)) (0 :: times p xs)
-def ring : Nat → List Nat
-  | 0 => [2]
-  | 1 => [1]
-  | n+2 => plus (ring (n+1)) (0 :: ring n)
-def matching : List Nat → List Nat
-  | [] => [1]
-  | n::ns => times (ring n) (matching ns)
-def sign (a b : Nat) : Int := if a < b then -1 else if b < a then 1 else 0
-def update (i : Nat) : List Nat → List Nat
-  | [] => []
-  | [_] => []
-  | a::b::xs => (i*a+(i+1)*b) :: update (i+1) (b::xs)
-def draws : Nat → List Nat → List Nat
-  | 0, _ => []
-  | _+1, [] => []
-  | d+1, a::xs => a :: draws d (update 0 (a::xs))
-def counts (g : List Nat) :=
-  draws 98 ((List.replicate 82 0 ++ (matching g).reverse).take 98)
-end Coupon.Example
-namespace Coupon.Example
-open Coupon
-def base (g : List Nat) := List.replicate 82 0 ++ (matching g).reverse
-def atIndex (xs : List Nat) (i : Nat) : Int :=
-  (xs[i]?.getD 0 : Nat)
-def coeffDiff (i : Nat) := atIndex (base G) i - atIndex (base H) i
-def pattern (i : Nat) (x : Int) :=
-  (x < 0 → (i = 83 ∨ (86 ≤ i ∧ i ≤ 92))) ∧
-  (0 < x → (84 ≤ i ∧ i ≤ 85) ∨ (93 ≤ i ∧ i ≤ 160))
-instance (i : Nat) (x : Int) : Decidable (pattern i x) := by unfold pattern; infer_instance
-end Coupon.Example
-namespace Coupon.CycleCount
-def words : Nat → List (List Bool)
-  | 0 => [[]]
-  | n+1 => (words n).map (false :: ·) ++ (words n).map (true :: ·)
-def valid (l r : Bool) : List Bool → Bool
-  | [] => !(l && r)
-  | b :: w => !(l && b) && valid b r w
-def cyclic : List Bool → Bool
-  | [] => true
-  | b :: w => valid b b w
-def count (l r : Bool) (n k : Nat) : Nat :=
-  (words n).countP fun w => valid l r w && (w.count true == k)
-def coeff (n k : Nat) : Nat :=
-  (words n).countP fun w => cyclic w && (w.count true == k)
-def matchings (n k : Nat) : List (List Bool) :=
-  (words n).filter fun w => cyclic w && (w.count true == k)
-def path (n k : Nat) := count false false n k
-def binom : Nat → Nat → Nat
-  | _, 0 => 1
-  | 0, _+1 => 0
-  | n+1, k+1 => binom n (k+1) + binom n k
-def entry (p : List Nat) (i : Nat) := p[i]?.getD 0
-end Coupon.CycleCount
-namespace Coupon.Words
-def words (A : List Nat) : Nat → List (List Nat)
-  | 0 => [[]]
-  | d+1 => A.flatMap (fun x => (words A d).map (x :: ·))
-def seen (w : List Nat) : Nat → Prop := fun x => x ∈ w
-def total {α : Type} (L : List α) (f : α → Int) : Int := (L.map f).sum
-noncomputable def flag (P : Prop) : Int := by
-  classical
-  exact if P then 1 else 0
-noncomputable def count {α : Type} (L : List α) (p : α → Prop) : Nat := by
-  classical
-  exact (L.filter (fun x => decide (p x))).length
-def subsets : List Nat → List (List Nat)
-  | [] => [[]]
-  | x :: A => subsets A ++ (subsets A).map (x :: ·)
-def picked (A w : List Nat) := A.filter (fun x => decide (x ∈ w))
-noncomputable def successes (A : List Nat) (ok : (Nat → Prop) → Prop) (d : Nat) : Nat :=
-  count (words A d) (fun w => ok (seen w))
-noncomputable def feasible (A : List Nat) (ok : (Nat → Prop) → Prop) (k : Nat) : Nat :=
-  count (subsets A) (fun S => S.length = k ∧ ok (seen S))
-def complement (A S : List Nat) := A.filter (fun x => decide (x ∉ S))
-def covered {V : Type} (a b : V → Nat) (P : Nat → Prop) : Prop :=
-  ∀ v, P (a v) ∨ P (b v)
-def matching {V : Type} (a b : V → Nat) (M : List Nat) : Prop :=
-  ∀ v, ¬(a v ∈ M ∧ b v ∈ M)
-noncomputable def matchings {V : Type} (A : List Nat) (a b : V → Nat) (j : Nat) : Nat :=
-  count (subsets A) (fun M => M.length = j ∧ matching a b M)
-end Coupon.Words
-namespace Coupon.Words
-def mask (A S : List Nat) : List Bool := A.map fun x => decide (x ∈ S)
-end Coupon.Words
-namespace Coupon.Unions
-open CycleCount
-def ok : List Nat → List Bool → Prop
-  | [], w => w = []
-  | n :: g, w => n ≤ w.length ∧ cyclic (w.take n) = true ∧ ok g (w.drop n)
-def block (P Q : List (List Bool)) :=
-  P.flatMap (fun u => Q.map (u ++ ·))
-def split (n : Nat) (R : Nat → List (List Bool)) (j : Nat) : Nat → List (List Bool)
-  | 0 => block (matchings n 0) (R j)
-  | k+1 => block (matchings n (k+1)) (R j) ++ split n R (j+1) k
-def masks : List Nat → Nat → List (List Bool)
-  | [], 0 => [[]]
-  | [], _+1 => []
-  | n::g, k => split n (masks g) 0 k
-def admissible (g : List Nat) : Prop := ∀ n ∈ g, n % 2 = 0 ∧ 4 ≤ n
-def supports (g : List Nat) : List Nat :=
-  List.replicate (g.sum/2) 0 ++ (Example.matching g).reverse
-def following : List Nat → Nat → Nat
-  | [], i => i
-  | n::g, i => if i < n then (i+1) % n else n + following g (i-n)
-def left (g : List Nat) (v : Fin g.sum) : Nat := v.val
-def right (g : List Nat) (v : Fin g.sum) : Nat := following g v.val
-noncomputable def successes (g : List Nat) (d : Nat) : Nat :=
-  Words.successes (List.range g.sum) (Words.covered (left g) (right g)) d
-def incident (g : List Nat) (x : Nat) (v : Fin g.sum) : Prop :=
-  left g v = x ∨ right g v = x
-end Coupon.Unions
-namespace Coupon.DrawExample
-open Example Unions
-def alphabet := List.range 164
-noncomputable def diff (d : Nat) : Int := (successes G d : Int) - successes H d
-def lower (b : Nat → Int) (m : Int) (i : Nat) : Int :=
-  m * b i - (if i = 83 then 1 else 0)
-end Coupon.DrawExample
-namespace Coupon.GraphVariation
-open Unions
-noncomputable def m (g : List Nat) (j : Nat) : Nat :=
-  Words.matchings (List.range g.sum) (left g) (right g) j
-noncomputable def matchDiff (g h : List Nat) (j : Nat) : Int := (m g j : Int) - m h j
-noncomputable def drawDiff (g h : List Nat) (d : Nat) : Int :=
-  (successes g d : Int) - successes h d
-def factorial : Nat → Nat
-  | 0 => 1
-  | i+1 => (i+1) * factorial i
-def stirling : Nat → Nat → Nat
-  | 0, i => if i = 0 then 1 else 0
-  | _+1, 0 => 0
-  | d+1, i+1 => (i+1) * stirling d (i+1) + stirling d i
-def reversedDiff (g h : List Nat) (i : Nat) : Int :=
-  ((supports g)[i]?.getD 0 : Int) - (supports h)[i]?.getD 0
-def denominator (g : List Nat) (d : Nat) : Nat := (Words.words (List.range g.sum) d).length
-noncomputable def cross (g h : List Nat) (d : Nat) : Int :=
-  ((successes g d * denominator h d : Nat) : Int) -
-  ((successes h d * denominator g d : Nat) : Int)
-def atLeast (f : Nat → Int) (r : Nat) : Prop := r = 0 ∨ ∃ s, Alt f (r+1) s 0
-def changeCount (f : Nat → Int) (r : Nat) : Prop :=
-  atLeast f r ∧ ∀ q, atLeast f q → q ≤ r
-end Coupon.GraphVariation
 namespace Coupon.DiskEstimates
 open Complex Set Metric
 open scoped ContDiff
@@ -390,12 +214,6 @@ def Estimates (a u c δ : ℝ) (n : ℕ) (A : List ℝ) (x : Ici a → ℝ) (Z :
       ‖deriv (deriv (F A)) (Z α)‖ ≤ coef u 2*n*size a i
 end
 end Coupon.UniformSaddle
-namespace Coupon.RootParam
-open Real Set Filter Coupon.LogSwitch
-open scoped Topology ContDiff
-noncomputable def param (t : ℝ) : ℝ := X (exp t - 1)
-noncomputable def back (x : ℝ) : ℝ := (1 - √x)^2 / √x
-end Coupon.RootParam
 namespace Coupon.ExactInterpolation
 open Real Complex
 noncomputable section
@@ -529,47 +347,6 @@ def window (a C ε : ℝ) (n : ℕ) : Set ℂ :=
   {α | ∃ i : Ici a, centers a i ≤ C * Real.log n ∧ α ∈ ball (centers a i:ℂ) ε}
 end
 end Coupon.SaddleRelative
-namespace Coupon.TubeInterpolation
-open Set Metric LogConjugate UniformSaddle SaddleArcs ContourAnalytic SaddleRelative
-open scoped ComplexConjugate
-noncomputable section
-variable {a C u c δ ε : ℝ} {n l : ℕ} {g : List ℕ} {A : List ℝ}
-    {x : Ici a → ℝ} {Z : ℂ → ℂ}
-structure Conclusion (a C ε c V K : ℝ) (n l : ℕ) (g : List ℕ)
-    (A : List ℝ) (Z : ℂ → ℂ) : Prop where
-  product : ∀ t : ℝ, B A t =
-    (((Real.exp t-1)^l * LogSwitch.coverProduct (Real.exp t-1) g : ℝ):ℂ)
-  entire : Differentiable ℂ (B A)
-  saddle : AnalyticOnNhd ℂ Z (window a C ε n)
-  branch : ∀ α ∈ window a C ε n,
-    AnalyticAt ℂ (F A) (Z α) ∧ Complex.exp (F A (Z α)) = B A (Complex.exp (Z α))
-  bounds : ∀ α ∈ window a C ε n,
-    1/2 ≤ 1+α.re ∧ deriv (F A) (Z α) = (n:ℂ)*α ∧
-    c*n*(1+α.re) ≤ (deriv (deriv (F A)) (Z α)).re ∧
-    ‖deriv (deriv (F A)) (Z α)‖ ≤ V*n*(1+α.re)
-  gaussian_error : ∀ α ∈ window a C ε n,
-    let val := ‖IB (B A) (B A) n (Complex.exp ∘ Z) α * gaussian (F A) Z α - 1‖
-    val < 1 ∧ val ≤ K / Real.sqrt (n*(1+α.re))
-  integrals : ∀ P : ℂ → ℂ, Differentiable ℂ P →
-    AnalyticOnNhd ℂ (IB (B A) P n (Complex.exp ∘ Z)) (window a C ε n) ∧
-    AnalyticOnNhd ℂ (LB (B A) (F A) Z n) (window a C ε n) ∧
-    AnalyticOnNhd ℂ (fun α => IB (B A) P n (Complex.exp ∘ Z) α /
-      IB (B A) (B A) n (Complex.exp ∘ Z) α) (window a C ε n)
-  real_axis : ∀ t : ℝ, (t:ℂ) ∈ window a C ε n →
-    (∃ z : ℝ, Z t = (z:ℂ)) ∧
-    0 < (IB (B A) (B A) n (Complex.exp ∘ Z) t).re ∧
-    (IB (B A) (B A) n (Complex.exp ∘ Z) t).im = 0 ∧
-    LB (B A) (F A) Z n t = (ExactInterpolation.LB (B A) n t (Z t).re : ℂ)
-  grid : ∀ P : ℂ → ℂ, Differentiable ℂ P → ∀ d : ℕ,
-    (((d:ℝ)/n:ℝ):ℂ) ∈ window a C ε n →
-    let t := (((d:ℝ)/n:ℝ):ℂ)
-    0 < (ExactInterpolation.coeff (B A) d).re ∧
-    (ExactInterpolation.coeff (B A) d).im = 0 ∧
-    LB (B A) (F A) Z n t = (Real.log (ExactInterpolation.coeff (B A) d).re : ℂ) ∧
-    IB (B A) P n (Complex.exp ∘ Z) t / IB (B A) (B A) n (Complex.exp ∘ Z) t =
-      ExactInterpolation.coeff P d / ExactInterpolation.coeff (B A) d
-end
-end Coupon.TubeInterpolation
 namespace Coupon.GraphField
 open Real Set Metric SaddleFamily UniformSaddle LogConjugate DiskEstimates
 noncomputable section
@@ -578,6 +355,31 @@ def pad (w v : List ℕ) (m : ℕ) := LogSwitch.copies w m ++ v
 def floor (u : ℝ) := u * VarianceLower.factor u / 2
 end
 end Coupon.GraphField
+namespace Coupon.RootParam
+open Real Set Filter Coupon.LogSwitch
+open scoped Topology ContDiff
+noncomputable def param (t : ℝ) : ℝ := X (exp t - 1)
+noncomputable def back (x : ℝ) : ℝ := (1 - √x)^2 / √x
+end Coupon.RootParam
+namespace Coupon.RootSmall
+open Real Set Filter LogSwitch
+open scoped Topology Asymptotics
+noncomputable section
+def u (t : ℝ) := U (exp t - 1)
+def rho (t : ℝ) := -V (exp t - 1) / u t
+def gap (y : ℝ) := √(y^2 + 4*y)
+variable {t y : ℝ}
+def correction (l : ℕ) (g : List ℕ) (q : ℝ) :=
+  q^l * (g.map fun j => 1 + q^j).prod
+end
+end Coupon.RootSmall
+namespace Coupon.RankWindow
+open Real Set Filter SaddleFamily GraphField
+noncomputable section
+variable {w v : List ℕ} {a b α x y : ℝ}
+def cost (w : List ℕ) (α t : ℝ) := f w t - w.sum * α * t
+end
+end Coupon.RankWindow
 namespace Coupon.PaddingError
 open Real Set
 noncomputable section
@@ -599,240 +401,79 @@ def normalized (P : ℂ → ℂ) (N d : ℕ) (y : ℝ) :=
   IB P P N ((d : ℝ)/N) (Real.exp y)
 end
 end Coupon.PaddingError
-namespace Coupon.CoefficientValue
-open Real Set Metric LogConjugate UniformSaddle SaddleArcs ContourAnalytic
-open SaddleRelative TubeInterpolation GraphField
+namespace Coupon.RankBernstein
+open Filter Finset Polynomial
+open scoped unitInterval Topology
 noncomputable section
-variable {a C u c δ ε : ℝ} {n : ℕ} {g : List ℕ} {A : List ℝ}
-    {x : Ici a → ℝ} {Z : ℂ → ℂ}
+theorem weights (n : ℕ) (x : I) :
+    (∀ k : Fin (n+1), 0 ≤ bernstein n k x) ∧
+    (∑ k : Fin (n+1), bernstein n k x) = 1 := by sorry
+theorem variance {n : ℕ} (hn : 0 < n) (x : I) :
+    (∑ k : Fin (n+1), ((x:ℝ) - (k:ℝ)/n)^2 * bernstein n k x) ≤ 1/(4*(n:ℝ)) := by sorry
+theorem uniform (f : C(I, ℝ)) {ε : ℝ} (hε : 0 < ε) :
+    ∀ᶠ n : ℕ in atTop, ∀ x : I, |bernsteinApproximation n f x - f x| < ε := by sorry
+def rounded {n : ℕ} (q : Fin (n+1) → ℚ) : Polynomial ℚ :=
+  ∑ k : Fin (n+1), Polynomial.C (q k) * bernsteinPolynomial ℚ n k
+theorem rounded_value {n : ℕ} (q : Fin (n+1) → ℚ) (x : I) :
+    eval₂ (Rat.castHom ℝ) (x:ℝ) (rounded q) =
+      ∑ k : Fin (n+1), bernstein n k x * q k := by sorry
+theorem perturb {n : ℕ} (f : C(I, ℝ)) (q : Fin (n+1) → ℚ) {D : ℝ}
+    (hq : ∀ k, |(q k:ℝ) - f (bernstein.z k)| ≤ D) (x : I) :
+    |eval₂ (Rat.castHom ℝ) (x:ℝ) (rounded q) - bernsteinApproximation n f x| ≤ D := by sorry
+theorem rational (f : C(I, ℝ)) {ε : ℝ} (hε : 0 < ε) :
+    ∀ᶠ n : ℕ in atTop, ∃ q : Fin (n+1) → ℚ,
+      ∀ x : I, |eval₂ (Rat.castHom ℝ) (x:ℝ) (rounded q) - f x| < ε := by sorry
 end
-end Coupon.CoefficientValue
-namespace Coupon.DensityWindow
-open Real Filter Asymptotics
-open scoped Topology
-variable {ι : Type*} {l : Filter ι} {M m : ι → ℝ}
-end Coupon.DensityWindow
-namespace Coupon.CompactPadding
-open Real Set SaddleFamily UniformSaddle GraphField PaddingError
-open SaddleArcs SaddleRelative CoefficientValue
-noncomputable section
-def upper (u T : ℝ) := (coef u 1 + coef u 2 + coef u 3)*T
-variable {w v : List ℕ} {m d : ℕ} {u T α x y K L J Q : ℝ}
-end
-end Coupon.CompactPadding
-namespace Coupon.SeriesCoefficient
-open ExactInterpolation
-noncomputable section
-variable {P Q : ℂ → ℂ} {W p q : ℕ → ℝ} {f : ℝ → ℝ} {n : ℕ}
-structure Represents (P : ℂ → ℂ) (n : ℕ) (p : ℕ → ℝ) : Prop where
-  entire : Differentiable ℂ P
-  series : ∀ t : ℝ, HasSum (fun d : ℕ => (n:ℝ)^d * p d * t^d / d.factorial) (P t).re
-  real : ∀ t : ℝ, (P t).im = 0
-def scale (n d : ℕ) : ℝ := (n:ℝ)^d / d.factorial
-end
-end Coupon.SeriesCoefficient
-namespace Coupon.EventualPadding
-open Real Set Filter Asymptotics SaddleFamily UniformSaddle GraphField
-open SaddleRelative SaddleArcs TubeInterpolation CompactPadding
-open scoped Topology
-noncomputable section
-def series (g : List ℕ) (t : ℝ) := LogSwitch.coverProduct (Real.exp t - 1) g
-def coeff (g : List ℕ) (d : ℕ) := iteratedDeriv d (series g) 0 / (d.factorial:ℝ)
-variable {a C u c δ ε : ℝ} {n : ℕ} {g : List ℕ} {A : List ℝ}
-    {x : Ici a → ℝ} {Z : ℂ → ℂ}
-def Models (a u c δ : ℝ) : Prop :=
-  ∀ g : List ℕ, even g → 0 < g.sum →
-    ∃ A x Z, Model a u c δ g.sum 0 g A x Z
-def D (u C : ℝ) := upper u (1+C)
-def displacement (u C K : ℝ) := (K+D u C)/GraphField.floor u
-def remainder (u C K : ℝ) := PaddingError.budget (GraphField.floor u) (D u C) (K+D u C)
-end
-end Coupon.EventualPadding
-namespace Coupon.WordSeries
-open Finset Real
-noncomputable section
-def diff : ℕ → (ℕ → ℝ) → ℕ → ℝ
-  | 0, f, a => f a
-  | k+1, f, a => diff k f (a+1) - diff k f a
-def stirling : ℕ → ℕ → ℕ
-  | 0, k => if k = 0 then 1 else 0
-  | _+1, 0 => 0
-  | d+1, k+1 => (k+1) * stirling d (k+1) + stirling d k
-def CountLaw (n r : ℕ) (m W : ℕ → ℕ) : Prop :=
-  ∀ d, W d = ((List.range (r+1)).map
-    (fun j => m j * (n-j).factorial * stirling d (n-j))).sum
-def Q (n r : ℕ) (m : ℕ → ℕ) (y : ℝ) :=
-  ∑ j ∈ range (r+1), (m j:ℝ) * y^(n-j)
-def probability (n : ℕ) (W : ℕ → ℕ) (d : ℕ) := (W d:ℝ) / (n:ℝ)^d
-variable {n r : ℕ} {m W : ℕ → ℕ}
-def atom (p : ℝ) (A M : List ℕ) : ℝ :=
-  (A.map fun i => if i ∈ M then 1-p else p).prod
-def event (p : ℝ) (A : List ℕ) (L : List (List ℕ)) :=
-  (L.map fun M => atom p A M).sum
-def hist (L : List (List ℕ)) (j : ℕ) :=
-  (L.filter fun M => decide (M.length = j)).length
-end
-end Coupon.WordSeries
-namespace Coupon.Scores
-open Finset Real Filter LogSwitch
-variable {σ : Type} [Fintype σ] [Nonempty σ]
-omit [Nonempty σ] in
-variable {ι : Type} [Fintype ι]
-end Coupon.Scores
-namespace Coupon.RankWindow
-open Real Set Filter SaddleFamily GraphField
-noncomputable section
-variable {w v : List ℕ} {a b α x y : ℝ}
-def cost (w : List ℕ) (α t : ℝ) := f w t - w.sum * α * t
-end
-end Coupon.RankWindow
-namespace Coupon.RankBoxes
+end Coupon.RankBernstein
+namespace Coupon.RankLimit
 open Real Set Filter SaddleFamily GraphField RankWindow
+noncomputable section
+variable {w v : List ℕ} {a b ε l u x y : ℝ}
+def density (w : List ℕ) (x : ℝ) := deriv (f w) x / w.sum
+theorem derivatives (hw : even w) (hv : even v) (hn : 0 < w.sum) (l u : ℝ)
+    (he : 0 < ε) :
+    ∀ᶠ m : ℕ in atTop, ∀ x ∈ Icc l u,
+      |density (pad w v m) x - density w x| < ε := by sorry
+theorem slope (hw : even w) (hn : 0 < w.sum) (hx : l ≤ x) (hy : l ≤ y) :
+    GraphField.floor (exp l)*|y-x| ≤ |density w y - density w x| := by sorry
+theorem convergence (hw : even w) (hv : even v) (hn : 0 < w.sum)
+    (ha : 1/2 < a) (hab : a ≤ b) (he : 0 < ε) :
+    ∀ᶠ m : ℕ in atTop, ∀ α ∈ Icc a b, ∀ x y : ℝ,
+      deriv (f w) x = w.sum*α →
+      deriv (f (pad w v m)) y = (pad w v m).sum*α → |y-x| < ε := by sorry
+theorem radius (hw : even w) (hv : even v) (hn : 0 < w.sum)
+    (ha : 1/2 < a) (hab : a ≤ b) (he : 0 < ε) :
+    ∀ᶠ m : ℕ in atTop, ∀ α ∈ Icc a b, ∀ x y : ℝ,
+      deriv (f w) x = w.sum*α →
+      deriv (f (pad w v m)) y = (pad w v m).sum*α → |exp y-exp x| < ε := by sorry
+end
+end Coupon.RankLimit
+namespace Coupon.PoissonWindow
+open Real Set Filter RootSmall
 open scoped Topology
 noncomputable section
-variable {ι σ : Type} [Fintype ι] [Fintype σ] [Nonempty σ]
-def coord (x : ℝ) := RootParam.param (exp x)
+variable {t a q : ℝ}
+theorem identities (ht : 0 < t) :
+    u t = exp t - rho t ∧ rho t * exp t = 1-rho t+(rho t)^2 := by sorry
+theorem bounds (ht : 0 < t) :
+    rho t ≤ exp (-t) ∧ exp (-t)-rho t ≤ exp (-t)^2 ∧
+      exp (-t)*u t = 1 - exp (-t)*rho t := by sorry
+theorem log_small (hb : a ≤ 1/2) :
+    |log (1-a)+a| ≤ 2*a^2 := by sorry
+theorem single (ht : 0 < t) (hq : exp (-t) ≤ 1/2) :
+    |log (exp (-t)*u t)+exp (-t)^2| ≤ 2*exp (-t)^3 := by sorry
+theorem factors (g : List ℕ) (hg : ∀ j ∈ g, 4 ≤ j) (hp : 0 < q) (hq : q ≤ 1) :
+    0 ≤ log (correction 0 g q) ∧ log (correction 0 g q) ≤ g.sum*q^4 := by sorry
+def poisson (g : List ℕ) (t : ℝ) := exp (-(g.sum:ℝ)*t) * LogSwitch.coverProduct (exp t-1) g
+theorem normalize {g : List ℕ} (hg : SaddleFamily.even g) (ht : 0 < t) :
+    poisson g t = (exp (-t)*u t)^g.sum * correction 0 g (rho t) := by sorry
+theorem estimate {g : List ℕ} (hg : SaddleFamily.even g) (hl : ∀ j ∈ g, 4 ≤ j)
+    (ht : 0 < t) (hq : exp (-t) ≤ 1/2) :
+    0 < poisson g t ∧
+      |log (poisson g t) + g.sum*exp (-t)^2| ≤ 3*g.sum*exp (-t)^3 := by sorry
+theorem increase {x y : ℝ} (hx : x ≤ 0) (h : y ≤ x) : exp x - exp y ≤ x-y := by sorry
+theorem approximate {g : List ℕ} (hg : SaddleFamily.even g) (hl : ∀ j ∈ g, 4 ≤ j)
+    (ht : 0 < t) (hq : exp (-t) ≤ 1/3) :
+    |poisson g t - exp (-(g.sum:ℝ)*exp (-t)^2)| ≤ 3*g.sum*exp (-t)^3 := by sorry
 end
-end Coupon.RankBoxes
-namespace Coupon.RankBlock
-open Real Set Filter SaddleFamily GraphField RankWindow RankBoxes
-open LogSwitch (Legal)
-noncomputable section
-variable {ι σ : Type} [Fintype ι] [Fintype σ] [Nonempty σ]
-end
-end Coupon.RankBlock
-namespace Coupon.RankEstimate
-open Real Set Filter Asymptotics SaddleFamily GraphField RankWindow EventualPadding
-open scoped Topology
-noncomputable section
-variable {w v : List ℕ} {a b α x K : ℝ} {M d : ℕ}
-def draws (n : ℕ) (α : ℝ) := ⌊(n:ℝ)*α⌋₊
-theorem rounding {N e : ℕ} (hα : 0 ≤ α) (hb : α ≤ b) :
-    |(draws (M*N+e) α:ℝ) - M*(N:ℝ)*α| ≤ (b+1)*(e+1:ℝ) := by sorry
-def correction (w v : List ℕ) (x : ℝ) :=
-  f v x - (1/2)*log (2*π*deriv (deriv (f w)) x)
-theorem remainder_bound (hw : even w) (hv : even v) (hn : 0 < w.sum)
-    (hK : 0 ≤ K) (l u : ℝ) :
-    ∃ C : ℝ, ∀ x ∈ Icc l u, K*|x| + |correction w v x| ≤ C := by sorry
-theorem main (hw : even w) (hn : 0 < w.sum) (hm : 0 < M) :
-    PaddingError.mainTerm (f w) (f v) M d x - ((M:ℝ)*cost w α x - (1/2)*log M) =
-      -((d:ℝ)-M*w.sum*α)*x + correction w v x := by sorry
-theorem bounded (ha : 1/2 < a) (hab : a ≤ b)
-    (hw : even w) (hv : even v) (hn : 0 < w.sum) :
-    ∃ C : ℝ, ∀ᶠ m : ℕ in atTop, ∀ α ∈ Icc a b,
-      let d := draws (pad w v m).sum α
-      0 < coeff (pad w v m) d ∧ ∃ x : ℝ, deriv (f w) x = w.sum*α ∧
-      |log (coeff (pad w v m) d) - ((m:ℝ)*cost w α x - (1/2)*log m)| ≤ C := by sorry
-end
-end Coupon.RankEstimate
-namespace Coupon.RankCompare
-open Real Set Filter SaddleFamily GraphField RankWindow RankEstimate EventualPadding
-noncomputable section
-theorem comparison {a b δ η : ℝ} {w u v : List ℕ} (ha : 1/2 < a) (hab : a ≤ b)
-    (hw : even w) (hu : even u) (hv : even v) (hn : 0 < w.sum) (he : u.sum = w.sum)
-    (hη : η * w.sum < δ)
-    (hg : ∀ α ∈ Icc a b, ∀ x y : ℝ, deriv (f w) x = w.sum*α →
-      deriv (f u) y = w.sum*α → δ ≤ cost w α x - cost u α y) :
-    ∀ᶠ m : ℕ in atTop, ∀ α ∈ Icc a b,
-      let n := m*w.sum+v.sum
-      let d := draws n α
-      0 < coeff (pad w v m) d ∧ 0 < coeff (pad u v m) d ∧
-      η*n ≤ log (coeff (pad w v m) d) - log (coeff (pad u v m) d) := by sorry
-theorem division (h b n M : ℕ) (hb : 0 < b) (he : b % 2 = 0)
-    (hn : n % 2 = 0) (hm : 2*h+M*b ≤ n) :
-    ∃ m e : ℕ, M ≤ m ∧ 2*h ≤ e ∧ e < 2*h+b ∧ e % 2 = 0 ∧ m*b+e = n := by sorry
-theorem length_cap {j : ℕ} {w : List ℕ} (hj : j ∈ w) : j ≤ w.sum := by sorry
-theorem copies_mem {j : ℕ} {w : List ℕ} {m : ℕ} (hj : j ∈ LogSwitch.copies w m) :
-    j ∈ w := by sorry
-end
-end Coupon.RankCompare
-namespace Coupon.RankFinish
-open Real Set Filter SaddleFamily GraphField RankWindow RankEstimate EventualPadding RankBlock RankCompare
-open LogSwitch (Legal)
-noncomputable section
-variable {ι σ : Type} [Fintype ι] [Fintype σ]
-theorem eventual (a b : ι → ℝ) (ha : ∀ i, 1/2 < a i) (hab : ∀ i, a i ≤ b i)
-    (h : ℕ) (hh : 2 ≤ h) (z : ι → σ → ℤ)
-    {W : σ → List ℕ} {n L : ℕ} {δ η : ℝ} (hn : 0 < n) (hη : η*n < δ)
-    (hW : ∀ s, Legal h (W s) ∧ (W s).sum = n ∧ (W s).length = L)
-    (gap : ∀ i, ∀ α ∈ Icc (a i) (b i), ∀ s l, z i l < z i s →
-      ∀ x y : ℝ, deriv (f (W s)) x = n*α → deriv (f (W l)) y = n*α →
-      δ ≤ cost (W s) α x - cost (W l) α y) :
-    ∀ᶠ m : ℕ in atTop, ∀ e : Fin (2*h+n), 2*h ≤ e.val → e.val % 2 = 0 →
-    ∀ i s l, z i l < z i s → ∀ α ∈ Icc (a i) (b i),
-      let N := m*n+e.val
-      let d := draws N α
-      let c := fun j => coeff (pad (W j) [e.val] m) d
-      0 < c s ∧ 0 < c l ∧ η*N ≤ log (c s) - log (c l) := by sorry
-theorem ranking [Nonempty σ] (a b : ι → ℝ) (ha : ∀ i, 1/2 < a i) (hab : ∀ i, a i ≤ b i)
-    (hs : ∀ i j, i ≠ j → Disjoint (Icc (a i) (b i)) (Icc (a j) (b j)))
-    (h : ℕ) (hh : 2 ≤ h) (z : ι → σ → ℤ) :
-    ∃ (η : ℝ) (B : ℕ), 0 < η ∧ ∀ᶠ N : ℕ in atTop, N % 2 = 0 →
-      ∃ (G : σ → List ℕ) (L : ℕ), 0 < N ∧
-      (∀ s, Legal h (G s) ∧ (∀ j ∈ G s, j ≤ B) ∧ (G s).sum = N ∧ (G s).length = L) ∧
-      ∀ i, ∀ α ∈ Icc (a i) (b i), ∀ s l, z i l < z i s →
-        let c := fun j => coeff (G j) (draws N α)
-        0 < c s ∧ 0 < c l ∧ η*N ≤ log (c s) - log (c l) := by sorry
-end
-end Coupon.RankFinish
-namespace Coupon.WordBridgeTest
-open WordSeries Unions Real
-noncomputable section
-def good (g : List ℕ) : List (List ℕ) := by
-  classical
-  let A := List.range g.sum
-  exact (Words.subsets A).filter (fun M =>
-    decide (Words.covered (left g) (right g) (Words.seen (Words.complement A M))))
-def wt (g : List ℕ) (y : ℝ) (w : List Bool) : ℝ := by
-  classical
-  exact if ok g w then y^(w.count false) else 0
-open scoped Classical in
-end
-end Coupon.WordBridgeTest
-namespace Coupon.SmallProbability
-open Real LogSwitch Unions
-noncomputable section
-def prob (g : List ℕ) (d : ℕ) : ℝ := (successes g d:ℝ) / GraphVariation.denominator g d
-end
-end Coupon.SmallProbability
-namespace Coupon.ProbabilityBridge
-open Real Unions SeriesCoefficient
-noncomputable section
-def probability (g : List ℕ) (d : ℕ) :=
-  (successes g d:ℝ) / GraphVariation.denominator g d
-def coefficient (g : List ℕ) (d : ℕ) :=
-  iteratedDeriv d (fun t : ℝ => LogSwitch.coverProduct (exp t-1) g) 0 / (d.factorial:ℝ)
-end
-end Coupon.ProbabilityBridge
-namespace Coupon.RankProbability
-open Filter Set Real ProbabilityBridge RankEstimate
-open LogSwitch (Legal)
-noncomputable section
-variable {ι : Type} [Fintype ι]
-theorem admissible {g : List ℕ} {h : ℕ} (hh : 2 ≤ h) (p : Legal h g) :
-    Unions.admissible g := by sorry
-theorem scores {σ : Type} [Fintype σ] [Nonempty σ]
-    (a b : ι → ℝ) (ha : ∀ i, 1/2 < a i) (hab : ∀ i, a i ≤ b i)
-    (hs : ∀ i j, i ≠ j → Disjoint (Icc (a i) (b i)) (Icc (a j) (b j)))
-    (h : ℕ) (hh : 2 ≤ h) (z : ι → σ → ℤ) :
-    ∃ (η : ℝ) (B : ℕ), 0 < η ∧ ∀ᶠ n : ℕ in atTop, n % 2 = 0 →
-      ∃ (G : σ → List ℕ) (L : ℕ), 0 < n ∧
-      (∀ s, Legal h (G s) ∧ (∀ j ∈ G s, j ≤ B) ∧ (G s).sum = n ∧ (G s).length = L) ∧
-      ∀ i, ∀ α ∈ Icc (a i) (b i), ∀ s l, z i l < z i s →
-        0 < exp (η*n)*probability (G l) (draws n α) ∧
-        exp (η*n)*probability (G l) (draws n α) ≤ probability (G s) (draws n α) := by sorry
-theorem prescribed (h q : ℕ) (hh : 2 ≤ h) (hq : 2 ≤ q)
-    (a b : ι → ℝ) (ha : ∀ i, 1/2 < a i) (hab : ∀ i, a i ≤ b i)
-    (hs : ∀ i j, i ≠ j → Disjoint (Icc (a i) (b i)) (Icc (a j) (b j)))
-    (perm : ι → Equiv.Perm (Fin q)) :
-    ∃ (η : ℝ) (S : Finset ℕ), 0 < η ∧ (∀ j ∈ S, 2*h ≤ j ∧ j % 2 = 0) ∧
-      ∀ᶠ n : ℕ in atTop, n % 2 = 0 →
-      ∃ (G : Fin q → List ℕ) (L : ℕ), 0 < n ∧
-      (∀ s, Unions.admissible (G s) ∧ (∀ j ∈ G s, j ∈ S) ∧
-        (G s).sum = n ∧ (G s).length = L) ∧
-      ∀ i, ∀ α ∈ Icc (a i) (b i), ∀ j k : Fin q, j < k →
-        0 < exp (η*n)*probability (G (perm i k)) ⌊(n:ℝ)*α⌋₊ ∧
-        exp (η*n)*probability (G (perm i k)) ⌊(n:ℝ)*α⌋₊ ≤
-          probability (G (perm i j)) ⌊(n:ℝ)*α⌋₊ := by sorry
-end
-end Coupon.RankProbability
+end Coupon.PoissonWindow
