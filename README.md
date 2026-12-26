@@ -2,12 +2,13 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Prescribed order on disjoint density intervals. Construct
-equal-sized blocks with matching cycle counts and a common strictly
-positive gap between the minima of the logarithmic objectives.
+Theorem 1 of the preprint. Arbitrary prescribed rankings
+on finitely many disjoint density intervals, with a single exponential
+gap and a finite set of cycle lengths for all sufficiently large even
+sizes. Draw probabilities use counts of successful labelled words.
 
-These targets give the block construction in Section 5.
-The passage to exact integer budgets is a separate step.
+The theorem compares all earlier and later ranks, including
+adjacent ones. Theorems 2 and 3 are outside this batch.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

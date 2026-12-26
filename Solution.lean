@@ -1,6 +1,7 @@
 module
 public import Mathlib.Algebra.Polynomial.Splits
 public import Mathlib.Analysis.Analytic.IsolatedZeros
+public import Mathlib.Analysis.Analytic.OfScalars
 public import Mathlib.Analysis.Analytic.Uniqueness
 public import Mathlib.Analysis.Calculus.DSlope
 public import Mathlib.Analysis.Calculus.Deriv.MeanValue
@@ -29,6 +30,1878 @@ public import Mathlib.Tactic.Positivity
 public import Mathlib.Tactic.Ring
 public import Mathlib.Topology.ContinuousMap.Weierstrass
 @[expose] public section
+namespace Coupon
+def Sign (s : Bool) (x : Int) : Prop := if s then 0 < x else x < 0
+def Alt (f : Nat → Int) : Nat → Bool → Nat → Prop
+  | 0, _, _ => True
+  | r+1, s, lo => ∃ i, lo ≤ i ∧ Sign s (f i) ∧ Alt f r (!s) (i+1)
+theorem opposite {s : Bool} {x : Int} (h : Sign s x) : ¬ Sign (!s) x := by
+  cases s <;> simp [Sign] at * <;> omega
+def Local (f g : Nat → Int) :=
+  ∀ i s, Sign s (g i) → ∃ j, j ≤ i ∧ i ≤ j+1 ∧ Sign s (f j)
+theorem pull {f g : Nat → Int} (h : Local f g) (r : Nat) (s : Bool) (lo : Nat)
+    (avoid : ∀ j, lo = j+1 → ¬ Sign s (f j)) (a : Alt g r s lo) :
+    Alt f r s lo := by
+  induction r generalizing s lo with
+  | zero => trivial
+  | succ r ih =>
+    obtain ⟨i, hi, si, tail⟩ := a
+    obtain ⟨j, ji, ij, sj⟩ := h i s si
+    have lj : lo ≤ j := by
+      by_cases hj : lo = j+1
+      · exact False.elim (avoid j hj sj)
+      · omega
+    refine ⟨j, lj, sj, ih (!s) (j+1) ?_ ?_⟩
+    · intro k eq
+      have e : k = j := by omega
+      rw [e]
+      exact opposite sj
+    · cases r with
+      | zero => trivial
+      | succ r =>
+        obtain ⟨k, hk, u, v⟩ := tail
+        exact ⟨k, by omega, u, v⟩
+def step (b : Nat → Int) (i : Nat) : Int :=
+  (i : Int) * b i + ((i+1 : Nat) : Int) * b (i+1)
+def row (b : Nat → Int) : Nat → Nat → Int
+  | 0 => b
+  | d+1 => step (row b d)
+def output (b : Nat → Int) (i : Nat) : Int := row b i 0
+def frontier (b : Nat → Int) (d i : Nat) : Int :=
+  if i < d then output b i else row b d (i-d)
+theorem witness (i : Nat) (b : Nat → Int) (s : Bool) (h : Sign s (step b i)) :
+    Sign s (b i) ∨ Sign s (b (i+1)) := by
+  have k : (0:Int) ≤ i := by omega
+  have l : (0:Int) ≤ ((i:Int)+1) := by omega
+  apply Classical.byContradiction
+  intro hn
+  cases s <;> simp [Sign, step] at h hn ⊢
+  · have x := Int.mul_nonneg k hn.1
+    have y := Int.mul_nonneg l hn.2
+    omega
+  · have x := Int.mul_nonpos_of_nonneg_of_nonpos k hn.1
+    have y := Int.mul_nonpos_of_nonneg_of_nonpos l hn.2
+    omega
+theorem frontier_local (b : Nat → Int) (d : Nat) :
+    Local (frontier b d) (frontier b (d+1)) := by
+  intro i s h
+  by_cases e : i ≤ d
+  · refine ⟨i, Nat.le_refl _, by omega, ?_⟩
+    by_cases lt : i < d
+    · simpa [frontier, lt, show i < d+1 by omega] using h
+    · have u : i = d := by omega
+      subst i
+      simpa [frontier, output] using h
+  · let j := i-(d+1)
+    have hi : i = d+1+j := by omega
+    have hs : Sign s (step (row b d) j) := by
+      simpa [frontier, row, j, show ¬ i < d+1 by omega] using h
+    rcases witness j (row b d) s hs with a | a
+    · exact ⟨d+j, by omega, by omega, by simpa [frontier, show ¬ d+j < d by omega] using a⟩
+    · exact ⟨d+(j+1), by omega, by omega, by simpa [frontier, show ¬ d+(j+1) < d by omega] using a⟩
+theorem frontier_bound (b : Nat → Int) (d r : Nat) (s : Bool)
+    (a : Alt (frontier b d) r s 0) : Alt b r s 0 := by
+  induction d with
+  | zero =>
+    have e : frontier b 0 = b := by funext i; simp [frontier, row]
+    rwa [e] at a
+  | succ d ih => exact ih (pull (frontier_local b d) r s 0 (by intros; omega) a)
+theorem finite_prefix {f : Nat → Int} {r lo : Nat} {s : Bool} (a : Alt f r s lo) :
+    ∃ d, ∀ g : Nat → Int, (∀ i, i < d → g i = f i) → Alt g r s lo := by
+  induction r generalizing lo s with
+  | zero => exact ⟨0, fun _ _ => trivial⟩
+  | succ r ih =>
+    obtain ⟨i, hi, si, t⟩ := a
+    obtain ⟨d, hd⟩ := ih t
+    refine ⟨d+i+1, fun g e => ⟨i, hi, ?_, hd g (fun j h => e j (by omega))⟩⟩
+    rwa [e i (by omega)]
+theorem variation (b : Nat → Int) (r : Nat) (s : Bool)
+    (a : Alt (output b) r s 0) : Alt b r s 0 := by
+  obtain ⟨d, hd⟩ := finite_prefix a
+  exact frontier_bound b d r s (hd _ (by intro i h; simp [frontier, h]))
+def dot (a b : Nat → Int) : Nat → Int
+  | 0 => 0
+  | n+1 => dot a b n + a n * b n
+def advance (a : Nat → Int) (j : Nat) : Int :=
+  (j : Int) * (a j + a (j-1))
+def onto : Nat → Nat → Int
+  | 0 => fun k => if k = 0 then 1 else 0
+  | d+1 => advance (onto d)
+theorem support (d k : Nat) (h : d < k) : onto d k = 0 := by
+  induction d generalizing k with
+  | zero => simp [onto, show k ≠ 0 by omega]
+  | succ d ih =>
+    simp [onto, advance, ih k (by omega), ih (k-1) (by omega)]
+theorem adjoint (a b : Nat → Int) (n : Nat) :
+    dot a (step b) n =
+    dot (advance a) b n + (n:Int) * a (n-1) * b n := by
+  induction n with
+  | zero => simp [dot]
+  | succ n ih =>
+    rw [dot, dot, ih]
+    simp only [step, advance, Nat.add_sub_cancel]
+    grind only
+theorem shift (b : Nat → Int) (d : Nat) :
+    row b (d+1) = row (step b) d := by
+  induction d with
+  | zero => rfl
+  | succ d ih => exact congrArg step ih
+theorem fibres (b : Nat → Int) (d : Nat) :
+    output b d = dot (onto d) b (d+1) := by
+  induction d generalizing b with
+  | zero => simp [output, row, dot, onto]
+  | succ d ih =>
+    change row b (d+1) 0 = _
+    rw [shift]
+    change output (step b) d = _
+    rw [ih, adjoint]
+    conv => rhs; rw [dot, onto]
+    simp only [advance, support d (d+1) (by omega)]
+    grind only
+theorem variation_fibres (b : Nat → Int) (r : Nat) (s : Bool)
+    (h : Alt (fun d => dot (onto d) b (d+1)) r s 0) : Alt b r s 0 := by
+  apply variation b r s
+  rwa [show output b = fun d => dot (onto d) b (d+1) from funext (fibres b)]
+end Coupon
+namespace Coupon.Example
+def G : List Nat := [4,4,10,10,12,12,12,12,20,32,36]
+def H : List Nat := [6,6,6,6,8,16,16,18,18,24,40]
+theorem geometry :
+    G.sum = 164 ∧ H.sum = 164 ∧ G.length = 11 ∧ H.length = 11 ∧
+    (G ++ H).all (fun r => r % 2 == 0 && 4 ≤ r) = true := by decide +kernel
+def plus : List Nat → List Nat → List Nat
+  | [], ys => ys
+  | xs, [] => xs
+  | x::xs, y::ys => (x+y) :: plus xs ys
+def times (p : List Nat) : List Nat → List Nat
+  | [] => []
+  | x::xs => plus (p.map (· * x)) (0 :: times p xs)
+def ring : Nat → List Nat
+  | 0 => [2]
+  | 1 => [1]
+  | n+2 => plus (ring (n+1)) (0 :: ring n)
+def matching : List Nat → List Nat
+  | [] => [1]
+  | n::ns => times (ring n) (matching ns)
+def sign (a b : Nat) : Int := if a < b then -1 else if b < a then 1 else 0
+set_option maxRecDepth 8000
+set_option maxHeartbeats 1000000
+theorem initial :
+    List.zipWith sign (matching G) (matching H) =
+    List.replicate 4 0 ++ List.replicate 68 1 ++ List.replicate 7 (-1) ++ [1,1,-1,0] := by
+  decide +kernel
+def update (i : Nat) : List Nat → List Nat
+  | [] => []
+  | [_] => []
+  | a::b::xs => (i*a+(i+1)*b) :: update (i+1) (b::xs)
+def draws : Nat → List Nat → List Nat
+  | 0, _ => []
+  | _+1, [] => []
+  | d+1, a::xs => a :: draws d (update 0 (a::xs))
+def counts (g : List Nat) :=
+  draws 98 ((List.replicate 82 0 ++ (matching g).reverse).take 98)
+theorem signs :
+    List.zipWith sign (counts G) (counts H) =
+    List.replicate 83 0 ++ [-1,1,1,1] ++ List.replicate 10 (-1) ++ [1] := by
+  decide +kernel
+end Coupon.Example
+namespace Coupon.Example
+open Coupon
+def base (g : List Nat) := List.replicate 82 0 ++ (matching g).reverse
+def atIndex (xs : List Nat) (i : Nat) : Int :=
+  (xs[i]?.getD 0 : Nat)
+def coeffDiff (i : Nat) := atIndex (base G) i - atIndex (base H) i
+set_option maxRecDepth 8000
+set_option maxHeartbeats 1500000
+theorem four_witnesses :
+    output coeffDiff 83 < 0 ∧ 0 < output coeffDiff 84 ∧
+    output coeffDiff 87 < 0 ∧ 0 < output coeffDiff 97 := by
+  decide +kernel
+def pattern (i : Nat) (x : Int) :=
+  (x < 0 → (i = 83 ∨ (86 ≤ i ∧ i ≤ 92))) ∧
+  (0 < x → (84 ≤ i ∧ i ≤ 85) ∨ (93 ≤ i ∧ i ≤ 160))
+instance (i : Nat) (x : Int) : Decidable (pattern i x) := by unfold pattern; infer_instance
+theorem all_indices (i : Nat) : pattern i (coeffDiff i) := by
+  by_cases l : i < 165
+  · have h : ∀ j : Fin 165, pattern j.val (coeffDiff j.val) := by decide +kernel
+    exact h ⟨i,l⟩
+  · have g : (base G).length = 165 := by decide +kernel
+    have h : (base H).length = 165 := by decide +kernel
+    have hg : (base G)[i]? = none := List.getElem?_eq_none (by omega)
+    have hh : (base H)[i]? = none := List.getElem?_eq_none (by omega)
+    simp [pattern, coeffDiff, atIndex, hg, hh]
+theorem block (s : Bool) (i : Nat) (h : Sign s (coeffDiff i)) :
+    (s = false ∧ (i = 83 ∨ (86 ≤ i ∧ i ≤ 92))) ∨
+    (s = true ∧ ((84 ≤ i ∧ i ≤ 85) ∨ (93 ≤ i ∧ i ≤ 160))) := by
+  have p := all_indices i
+  cases s
+  · exact Or.inl ⟨rfl, p.1 h⟩
+  · exact Or.inr ⟨rfl, p.2 h⟩
+theorem no_five (s : Bool) : ¬ Alt (output coeffDiff) 5 s 0 := by
+  intro h
+  obtain ⟨i, _, hi, j, ij, hj, k, jk, hk, l, kl, hl, m, lm, hm, _⟩ :=
+    variation coeffDiff 5 s h
+  have a := block _ i hi
+  have b := block _ j hj
+  have c := block _ k hk
+  have d := block _ l hl
+  have e := block _ m hm
+  cases s <;> simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true,
+    Bool.true_eq_false, false_and, true_and, or_false, false_or] at a b c d e <;> omega
+theorem exact_alternation :
+    Alt (output coeffDiff) 4 false 0 ∧
+    (∀ s, ¬ Alt (output coeffDiff) 5 s 0) := by
+  obtain ⟨h₁,h₂,h₃,h₄⟩ := four_witnesses
+  exact ⟨⟨83, by decide, h₁, 84, by decide, h₂, 87, by decide, h₃, 97, by decide, h₄,
+      trivial⟩, no_five⟩
+theorem exact_prefix :
+    ∀ d : Fin 98,
+      (if output coeffDiff d.val < 0 then (-1:Int)
+       else if 0 < output coeffDiff d.val then 1 else 0) =
+      (if d.val < 83 then 0 else if d.val = 83 then -1
+       else if d.val < 87 then 1 else if d.val < 97 then -1 else 1) := by
+  decide +kernel
+end Coupon.Example
+namespace Coupon.CycleCount
+def words : Nat → List (List Bool)
+  | 0 => [[]]
+  | n+1 => (words n).map (false :: ·) ++ (words n).map (true :: ·)
+theorem mem_words (n : Nat) (w : List Bool) : w ∈ words n ↔ w.length = n := by
+  induction n generalizing w with
+  | zero => simp [words]
+  | succ n ih =>
+    cases w with
+    | nil => simp [words]
+    | cons b w => cases b <;> simp [words, ih]
+theorem words_nodup (n : Nat) : (words n).Nodup := by
+  induction n with
+  | zero => simp [words]
+  | succ n ih =>
+    rw [words, List.nodup_append]
+    refine ⟨?_, ?_, ?_⟩
+    · rw [List.Nodup, List.pairwise_map]
+      exact ih.imp fun h he => h (List.cons.inj he).2
+    · rw [List.Nodup, List.pairwise_map]
+      exact ih.imp fun h he => h (List.cons.inj he).2
+    · simp
+def valid (l r : Bool) : List Bool → Bool
+  | [] => !(l && r)
+  | b :: w => !(l && b) && valid b r w
+def cyclic : List Bool → Bool
+  | [] => true
+  | b :: w => valid b b w
+theorem valid_iff (l r : Bool) (w : List Bool) :
+    valid l r w = true ↔
+      ∀ i, i ≤ w.length → ¬ ((l::w)[i]? = some true ∧ (w ++ [r])[i]? = some true) := by
+  induction w generalizing l with
+  | nil => cases l <;> cases r <;> simp [valid]
+  | cons b w ih =>
+    rw [valid, Bool.and_eq_true, ih]
+    constructor
+    · rintro ⟨h, hw⟩ i hi
+      cases i with
+      | zero => cases l <;> cases b <;> simp_all
+      | succ i =>
+        simp only [List.getElem?_cons_succ, List.cons_append]
+        exact hw i (Nat.le_of_succ_le_succ hi)
+    · intro h
+      constructor
+      · have h0 := h 0 (Nat.zero_le _)
+        cases l <;> cases b <;> simp at h0 ⊢
+      · intro i hi
+        exact h (i+1) (Nat.succ_le_succ hi)
+theorem next_bit (b : Bool) (w : List Bool) (i : Nat) (hi : i < (b::w).length) :
+    (w ++ [b])[i]? = (b::w)[(i+1) % (b::w).length]? := by
+  rw [List.length_cons] at hi ⊢
+  by_cases h : i < w.length
+  · rw [List.getElem?_append_left h, Nat.mod_eq_of_lt (Nat.succ_lt_succ h)]
+    rfl
+  · rw [show i = w.length by omega, List.getElem?_append_right (Nat.le_refl _),
+        Nat.sub_self, Nat.mod_self]
+    rfl
+theorem cyclic_iff (w : List Bool) :
+    cyclic w = true ↔
+      ∀ i, i < w.length → ¬ (w[i]? = some true ∧ w[(i+1) % w.length]? = some true) := by
+  cases w with
+  | nil => simp [cyclic]
+  | cons b w =>
+    rw [cyclic, valid_iff]
+    constructor
+    · intro h i hi
+      rw [← next_bit b w i hi]
+      exact h i (Nat.le_of_lt_succ hi)
+    · intro h i hi
+      rw [next_bit b w i (Nat.lt_succ_of_le hi)]
+      exact h i (Nat.lt_succ_of_le hi)
+def count (l r : Bool) (n k : Nat) : Nat :=
+  (words n).countP fun w => valid l r w && (w.count true == k)
+def coeff (n k : Nat) : Nat :=
+  (words n).countP fun w => cyclic w && (w.count true == k)
+def matchings (n k : Nat) : List (List Bool) :=
+  (words n).filter fun w => cyclic w && (w.count true == k)
+theorem mem_matchings (n k : Nat) (w : List Bool) :
+    w ∈ matchings n k ↔ w.length = n ∧ w.count true = k ∧
+      ∀ i, i < n → ¬ (w[i]? = some true ∧ w[(i+1) % n]? = some true) := by
+  simp only [matchings, List.mem_filter, mem_words, Bool.and_eq_true, beq_iff_eq, cyclic_iff]
+  constructor
+  · rintro ⟨rfl, h, e⟩
+    exact ⟨rfl, e, h⟩
+  · rintro ⟨rfl, e, h⟩
+    exact ⟨rfl, h, e⟩
+theorem matchings_nodup (n k : Nat) : (matchings n k).Nodup :=
+  (words_nodup n).filter _
+theorem coeff_card (n k : Nat) : coeff n k = (matchings n k).length :=
+  List.countP_eq_length_filter
+theorem count_forced (r : Bool) (n k : Nat) :
+    count true r (n+1) k = count false r n k := by
+  simp [count, words, List.countP_map, Function.comp_def, valid]
+theorem count_step (r : Bool) (n k : Nat) :
+    count false r (n+1) (k+1) = count false r n (k+1) + count true r n k := by
+  simp [count, words, List.countP_map, Function.comp_def, valid]
+theorem count_zero_step (r : Bool) (n : Nat) :
+    count false r (n+1) 0 = count false r n 0 := by
+  simp [count, words, List.countP_map, Function.comp_def, valid]
+theorem coeff_step (n k : Nat) :
+    coeff (n+1) (k+1) = count false false n (k+1) + count true true n k := by
+  simp [coeff, count, words, List.countP_map, Function.comp_def, cyclic]
+theorem coeff_zero_step (n : Nat) : coeff (n+1) 0 = count false false n 0 := by
+  simp [coeff, count, words, List.countP_map, Function.comp_def, cyclic]
+theorem count_right_forced (l : Bool) (n k : Nat) :
+    count l true (n+1) k = count l false n k := by
+  induction n generalizing l k with
+  | zero => cases l <;> cases k <;> simp [count, words, valid]
+  | succ n ih =>
+    cases l with
+    | true => rw [count_forced, count_forced, ih]
+    | false =>
+      cases k with
+      | zero => rw [count_zero_step true, count_zero_step false, ih]
+      | succ k => rw [count_step true, count_step false, ih, ih]
+def path (n k : Nat) := count false false n k
+theorem path_zero (n : Nat) : path n 0 = 1 := by
+  induction n with
+  | zero => rfl
+  | succ n ih => exact (count_zero_step false n).trans ih
+theorem path_rec (n k : Nat) :
+    path (n+2) (k+1) = path (n+1) (k+1) + path n k := by
+  unfold path
+  rw [count_step, count_forced]
+theorem coeff_zero (n : Nat) : coeff n 0 = 1 := by
+  cases n with
+  | zero => rfl
+  | succ n => exact (coeff_zero_step n).trans (path_zero n)
+theorem coeff_paths (n k : Nat) :
+    coeff (n+3) (k+1) = path (n+2) (k+1) + path n k := by
+  rw [coeff_step, count_forced, count_right_forced]
+  rfl
+def binom : Nat → Nat → Nat
+  | _, 0 => 1
+  | 0, _+1 => 0
+  | n+1, k+1 => binom n (k+1) + binom n k
+theorem binom_step (n k : Nat) : binom (n+1) (k+1) = binom n (k+1) + binom n k := by
+  rfl
+theorem binom_large (n k : Nat) (h : n < k) : binom n k = 0 := by
+  induction n generalizing k with
+  | zero => cases k <;> first | omega | rfl
+  | succ n ih =>
+    cases k with
+    | zero => omega
+    | succ k => rw [binom, ih _ (by omega), ih _ (by omega)]
+theorem binom_mul (n k : Nat) :
+    (k+1) * binom (n+1) (k+1) = (n+1) * binom n k := by
+  induction n generalizing k with
+  | zero => cases k <;> simp [binom]
+  | succ n ih =>
+    cases k with
+    | zero =>
+      have hi := ih 0
+      rw [binom_step (n+1) 0]
+      simp only [show ∀ i, binom i 0 = 1 by intro i; rw [binom], Nat.mul_one] at hi ⊢
+      omega
+    | succ k =>
+      have h₁ := ih (k+1)
+      have h₂ := ih k
+      rw [binom_step (n+1) (k+1)]
+      rw [Nat.mul_add, h₁, Nat.succ_mul (k+1), h₂, Nat.succ_mul (n+1)]
+      rw [← Nat.add_assoc, ← Nat.mul_add, ← binom_step]
+theorem path_closed (n k : Nat) : path n k = binom (n+1-k) k := by
+  match n, k with
+  | _, 0 => exact path_zero _
+  | 0, k+1 =>
+    rw [show 0 + 1 - (k + 1) = 0 by omega]
+    simp [path, count, words, binom]
+  | 1, 1 => rfl
+  | 1, k+2 =>
+    rw [show 1 + 1 - (k + 2) = 0 by omega]
+    simp [path, count, words, binom]
+  | n+2, k+1 =>
+    rw [path_rec, path_closed (n+1), path_closed n]
+    by_cases h : k ≤ n+1
+    · rw [show n+2+1-(k+1) = n+1-k+1 by omega,
+          show n+1+1-(k+1) = n+1-k by omega, binom_step (n+1-k)]
+    · rw [binom_large _ (k+1) (by omega), binom_large _ k (by omega),
+          binom_large _ (k+1) (by omega)]
+theorem coeff_binom (n k : Nat) :
+    coeff (n+3) (k+1) = binom (n+3-(k+1)) (k+1) + binom (n+1-k) k := by
+  rw [coeff_paths, path_closed, path_closed]
+theorem coeff_mul (n k : Nat) (hn : 3 ≤ n) (hk : k < n) :
+    (n-k) * coeff n k = n * binom (n-k) k := by
+  obtain ⟨m, rfl⟩ : ∃ m, n = m+3 := ⟨n-3, by omega⟩
+  cases k with
+  | zero => rw [coeff_zero, Nat.sub_zero, binom]
+  | succ k =>
+    have h := binom_mul (m+1-k) k
+    rw [coeff_binom, show m+3-(k+1) = m+1-k+1 by omega, Nat.mul_add, ← h,
+        ← Nat.add_mul, show m+1-k+1+(k+1) = m+3 by omega]
+theorem coeff_closed (n k : Nat) (hn : 3 ≤ n) (hk : k < n) :
+    coeff n k = n * binom (n-k) k / (n-k) := by
+  rw [← coeff_mul n k hn hk, Nat.mul_div_cancel_left _ (by omega)]
+theorem coeff_large (n k : Nat) (hn : 3 ≤ n) (hk : n < 2*k) : coeff n k = 0 := by
+  obtain ⟨m, rfl⟩ : ∃ m, n = m+3 := ⟨n-3, by omega⟩
+  cases k with
+  | zero => omega
+  | succ k =>
+    rw [coeff_binom, binom_large _ (k+1) (by omega), binom_large _ k (by omega)]
+theorem path_empty (k : Nat) : path 0 (k+1) = 0 := by
+  simp [path, count, words]
+theorem coeff_one (k : Nat) : coeff 1 (k+1) = 0 := by
+  simp [coeff, words, cyclic, valid]
+theorem coeff_two (k : Nat) : coeff 2 (k+1) = 2 * path 0 k := by
+  rw [coeff_step, count_forced, count_step]
+  change path 0 (k+1) + _ + _ = _
+  rw [path_empty, Nat.zero_add, Nat.two_mul]
+  simp [path, count, words, valid]
+theorem coeff_rec (n k : Nat) :
+    coeff (n+3) (k+1) = coeff (n+2) (k+1) + coeff (n+1) k := by
+  rw [coeff_paths, path_rec]
+  match n, k with
+  | 0, k =>
+    rw [coeff_two]
+    cases k with
+    | zero => rfl
+    | succ k =>
+      rw [coeff_one, path_empty]
+      have h : path 1 (k+2) = 0 := by simp [path, count, words, valid]
+      rw [h]
+  | n+1, 0 => rw [coeff_paths, coeff_zero, path_zero, path_zero]
+  | 1, k+1 =>
+    rw [coeff_paths, coeff_two, path_empty]
+    have h : path 1 (k+1) = path 0 k := by
+      unfold path
+      rw [count_step]
+      change path 0 (k+1) + _ = _
+      rw [path_empty, Nat.zero_add]
+      simp [count, words, valid]
+    rw [h]
+    simp only [Nat.reduceAdd]
+    omega
+  | n+2, k+1 =>
+    rw [coeff_paths, coeff_paths, path_rec n k]
+    rw [show n+2+1 = n+1+2 by omega]
+    omega
+def entry (p : List Nat) (i : Nat) := p[i]?.getD 0
+theorem plus_entry (p q : List Nat) (i : Nat) :
+    entry (Example.plus p q) i = entry p i + entry q i := by
+  induction p generalizing q i with
+  | nil => simp [Example.plus, entry]
+  | cons x p ih =>
+    cases q with
+    | nil => simp [Example.plus, entry]
+    | cons y q => cases i with
+      | zero => rfl
+      | succ i => exact ih q i
+theorem ring_zero (n : Nat) : entry (Example.ring (n+1)) 0 = 1 := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [Example.ring, plus_entry, ih]
+    rfl
+theorem ring_entry (n k : Nat) : entry (Example.ring (n+1)) k = coeff (n+1) k := by
+  match n, k with
+  | n, 0 => rw [ring_zero, coeff_zero]
+  | 0, k+1 => rw [coeff_one]; rfl
+  | 1, 1 => rfl
+  | 1, k+2 => rw [coeff_two, path_empty]; rfl
+  | n+2, k+1 =>
+    rw [Example.ring, plus_entry, coeff_rec, ring_entry (n+1)]
+    exact congrArg (_ + ·) (ring_entry n k)
+theorem ring_card (n k : Nat) (hn : 0 < n) :
+    (Example.ring n)[k]?.getD 0 = (matchings n k).length := by
+  cases n with
+  | zero => omega
+  | succ n => exact (ring_entry n k).trans (coeff_card _ _)
+end Coupon.CycleCount
+namespace Coupon.Words
+def words (A : List Nat) : Nat → List (List Nat)
+  | 0 => [[]]
+  | d+1 => A.flatMap (fun x => (words A d).map (x :: ·))
+def seen (w : List Nat) : Nat → Prop := fun x => x ∈ w
+theorem mem_words (A w : List Nat) (d : Nat) :
+    w ∈ words A d ↔ w.length = d ∧ w ⊆ A := by
+  induction d generalizing w with
+  | zero => cases w <;> simp [words]
+  | succ d ih =>
+    cases w with
+    | nil => simp [words, List.mem_flatMap]
+    | cons x w =>
+      simp [words, List.mem_flatMap, ih, List.cons_subset]
+      grind
+theorem length_words (A : List Nat) (d : Nat) :
+    (words A d).length = A.length ^ d := by
+  induction d with
+  | zero => simp [words]
+  | succ d ih =>
+    rw [words, List.length_flatMap]
+    simp only [List.length_map, ih]
+    rw [show (fun _ : Nat => A.length ^ d) = Function.const Nat (A.length ^ d) by rfl,
+      List.map_const, List.sum_replicate_nat, Nat.pow_succ, Nat.mul_comm]
+theorem nodup_prefix (x : Nat) {W : List (List Nat)} (h : W.Nodup) :
+    (W.map (x :: ·)).Nodup := by
+  simpa [List.Nodup, List.pairwise_map, Ne] using h
+theorem nodup_blocks {A : List Nat} {W : List (List Nat)} (ha : A.Nodup) (hw : W.Nodup) :
+    (A.flatMap (fun x => W.map (x :: ·))).Nodup := by
+  induction A with
+  | nil => simp
+  | cons x A ih =>
+    obtain ⟨hx, hn⟩ := List.nodup_cons.mp ha
+    rw [List.flatMap_cons, List.nodup_append]
+    refine ⟨nodup_prefix x hw, ih hn, ?_⟩
+    intro u hu v hv h
+    obtain ⟨w, _, rfl⟩ := List.mem_map.mp hu
+    obtain ⟨y, hy, hv⟩ := List.mem_flatMap.mp hv
+    obtain ⟨z, _, rfl⟩ := List.mem_map.mp hv
+    exact hx ((List.cons.inj h).1.symm ▸ hy)
+theorem nodup_words {A : List Nat} (ha : A.Nodup) (d : Nat) : (words A d).Nodup := by
+  induction d with
+  | zero => simp [words]
+  | succ d ih => exact nodup_blocks ha ih
+def total {α : Type} (L : List α) (f : α → Int) : Int := (L.map f).sum
+theorem total_congr {α : Type} (L : List α) {f g : α → Int}
+    (h : ∀ x ∈ L, f x = g x) : total L f = total L g :=
+  congrArg List.sum (List.map_congr_left h)
+theorem total_zero {α : Type} (L : List α) : total L (fun _ => 0) = 0 := by
+  induction L <;> simp_all [total]
+theorem total_add {α : Type} (L : List α) (f g : α → Int) :
+    total L (fun x => f x + g x) = total L f + total L g := by
+  induction L with
+  | nil => simp [total]
+  | cons x L ih =>
+    simp only [total, List.map_cons, List.sum_cons] at *
+    rw [ih]
+    omega
+theorem total_mul {α : Type} (L : List α) (c : Int) (f : α → Int) :
+    total L (fun x => c * f x) = c * total L f := by
+  induction L with
+  | nil => simp [total]
+  | cons x L ih =>
+    simp only [total, List.map_cons, List.sum_cons] at *
+    rw [ih, Int.mul_add]
+theorem total_swap {α β : Type} (L : List α) (R : List β) (f : α → β → Int) :
+    total L (fun x => total R (f x)) = total R (fun y => total L (fun x => f x y)) := by
+  induction L with
+  | nil => simp [total_zero, show ∀ g : α → Int, total [] g = 0 by intro g; rfl]
+  | cons x L ih =>
+    have eq : ∀ g : α → Int, total (x :: L) g = g x + total L g :=
+      fun g => by simp [total]
+    simp only [eq]
+    rw [total_add, ih]
+theorem total_blocks (A : List Nat) (W : List (List Nat)) (f : List Nat → Int) :
+    total (A.flatMap (fun x => W.map (x :: ·))) f =
+      total A (fun x => total W (fun w => f (x :: w))) := by
+  induction A with
+  | nil => rfl
+  | cons x A ih =>
+    simp only [total, List.flatMap_cons, List.map_append, List.sum_append, List.map_map,
+      Function.comp_def, List.map_cons, List.sum_cons] at *
+    rw [ih]
+noncomputable def flag (P : Prop) : Int := by
+  classical
+  exact if P then 1 else 0
+theorem flag_true {P : Prop} (h : P) : flag P = 1 := by simp [flag, h]
+theorem flag_false {P : Prop} (h : ¬P) : flag P = 0 := by simp [flag, h]
+noncomputable def count {α : Type} (L : List α) (p : α → Prop) : Nat := by
+  classical
+  exact (L.filter (fun x => decide (p x))).length
+theorem count_eq {α : Type} (L : List α) (p : α → Prop) :
+    (count L p : Int) = total L (fun x => flag (p x)) := by
+  induction L with
+  | nil => rfl
+  | cons x L ih =>
+    by_cases h : p x <;>
+      simp [count, flag, total, h] at *
+    all_goals omega
+theorem total_letters {A S : List Nat} (ha : A.Nodup) (hs : S.Nodup) (sub : S ⊆ A)
+    (c : Int) : total A (fun x => if x ∈ S then c else 0) = (S.length : Int) * c := by
+  let T := A.filter (fun x => decide (x ∈ S))
+  have ht : T.Nodup := ha.sublist List.filter_sublist
+  have hperm : T.Perm S := (List.perm_ext_iff_of_nodup ht hs).mpr (by
+    intro x
+    simp [T]
+    exact fun hx => sub hx)
+  have hlen : count A (fun x => x ∈ S) = S.length := by
+    classical
+    have eq : count A (fun x => x ∈ S) = T.length := by
+      unfold count T
+      congr 1
+      apply List.filter_congr
+      intro x _
+      simp
+    exact eq.trans hperm.length_eq
+  rw [← hlen, count_eq, Int.mul_comm, ← total_mul]
+  apply total_congr
+  intro x _
+  by_cases h : x ∈ S <;> simp [flag, h]
+theorem flag_prefix {S : List Nat} (hs : S.Nodup) (w : List Nat) (x : Nat) :
+    flag (seen (x :: w) = seen S) =
+      if x ∈ S then flag (seen w = seen S) + flag (seen w = seen (S.erase x))
+      else 0 := by
+  have test (a b : List Nat) : seen a = seen b ↔ ∀ y, y ∈ a ↔ y ∈ b := by
+    constructor
+    · intro e y
+      exact Iff.of_eq (congrFun e y)
+    · intro e
+      exact funext fun y => propext (e y)
+  have key : seen (x :: w) = seen S ↔
+      x ∈ S ∧ (seen w = seen S ∨ seen w = seen (S.erase x)) := by
+    simp only [test, List.mem_cons, hs.mem_erase_iff]
+    by_cases hx : x ∈ w <;> grind
+  have disj : seen w = seen S → seen w = seen (S.erase x) → x ∉ S := by
+    intro a b h
+    exact hs.not_mem_erase (((test _ _).mp (a.symm.trans b) x).mp h)
+  by_cases h : x ∈ S
+  · by_cases a : seen w = seen S
+    · simp [key, h, a, flag_false (show seen S ≠ seen (S.erase x) from
+        fun b => disj a (a.trans b) h), flag_true]
+    · simp [key, h, a, flag_false]
+  · simp [key, h, flag_false]
+theorem total_prefix {S : List Nat} (hs : S.Nodup) (W : List (List Nat)) (x : Nat) :
+    total W (fun w => flag (seen (x :: w) = seen S)) =
+      if x ∈ S then total W (fun w => flag (seen w = seen S)) +
+        total W (fun w => flag (seen w = seen (S.erase x))) else 0 := by
+  by_cases h : x ∈ S
+  · rw [ite_eq_left h, ← total_add]
+    exact total_congr W fun w _ => by rw [flag_prefix hs, ite_eq_left h]
+  · rw [ite_eq_right h, ← total_zero W]
+    exact total_congr W fun w _ => by rw [flag_prefix hs, ite_eq_right h]
+theorem total_onto {A S : List Nat} (ha : A.Nodup) (hs : S.Nodup) (sub : S ⊆ A)
+    (d : Nat) : total (words A d) (fun w => flag (seen w = seen S)) = onto d S.length := by
+  induction d generalizing S with
+  | zero =>
+    cases S with
+    | nil => simp [words, total, flag, onto]
+    | cons x S =>
+      have h : seen [] ≠ seen (x :: S) := by
+        intro e
+        have t := congrFun e x
+        simp [seen] at t
+      simp [words, total, flag_false h, onto]
+  | succ d ih =>
+    rw [words, total_blocks, onto, advance, ← total_letters ha hs sub]
+    apply total_congr
+    intro x _
+    rw [total_prefix hs]
+    by_cases h : x ∈ S
+    · rw [ite_eq_left h, ite_eq_left h, ih hs sub, ih (hs.erase x) (List.erase_subset.trans sub),
+        List.length_erase_of_mem h]
+    · rw [ite_eq_right h, ite_eq_right h]
+theorem exact_support {A S : List Nat} (ha : A.Nodup) (hs : S.Nodup) (sub : S ⊆ A)
+    (d : Nat) :
+    (count (words A d) (fun w => seen w = seen S) : Int) = onto d S.length := by
+  rw [count_eq, total_onto ha hs sub]
+def subsets : List Nat → List (List Nat)
+  | [] => [[]]
+  | x :: A => subsets A ++ (subsets A).map (x :: ·)
+theorem mem_subsets (A S : List Nat) : S ∈ subsets A ↔ S.Sublist A := by
+  induction A generalizing S with
+  | nil => simp [subsets]
+  | cons x A ih =>
+    simp only [subsets, List.mem_append, List.mem_map, ih, List.sublist_cons_iff]
+    grind
+theorem nodup_subsets {A : List Nat} (ha : A.Nodup) : (subsets A).Nodup := by
+  induction A with
+  | nil => simp [subsets]
+  | cons x A ih =>
+    obtain ⟨hx, hn⟩ := List.nodup_cons.mp ha
+    rw [subsets, List.nodup_append]
+    refine ⟨ih hn, nodup_prefix x (ih hn), ?_⟩
+    intro u hu v hv h
+    obtain ⟨S, _, rfl⟩ := List.mem_map.mp hv
+    subst u
+    exact hx (((mem_subsets A _).mp hu).subset List.mem_cons_self)
+def picked (A w : List Nat) := A.filter (fun x => decide (x ∈ w))
+theorem picked_mem (A w : List Nat) : picked A w ∈ subsets A :=
+  (mem_subsets A _).mpr List.filter_sublist
+theorem seen_picked {A w : List Nat} (sub : w ⊆ A) : seen (picked A w) = seen w := by
+  funext x
+  apply propext
+  simp [seen, picked]
+  exact fun h => sub h
+theorem picked_sublist {A S : List Nat} (ha : A.Nodup) (hs : S.Sublist A) :
+    picked A S = S := by
+  induction A generalizing S with
+  | nil =>
+    obtain rfl := List.sublist_nil.mp hs
+    rfl
+  | cons x A ih =>
+    obtain ⟨hx, hn⟩ := List.nodup_cons.mp ha
+    rcases List.sublist_cons_iff.mp hs with h | ⟨T, rfl, h⟩
+    · have e : x ∉ S := fun hm => hx (h.subset hm)
+      simpa [picked, e] using ih hn h
+    · have e : picked A (x :: T) = picked A T := by
+        apply List.filter_congr
+        intro y hy
+        have ne : y ≠ x := by intro eq; exact hx (eq ▸ hy)
+        simp [ne]
+      change ((x :: A).filter (fun y => decide (y ∈ x :: T))) = _
+      rw [List.filter_cons, ite_eq_left (by simp)]
+      exact congrArg (x :: ·) (e.trans (ih hn h))
+theorem support_unique {A S w : List Nat} (ha : A.Nodup) (hs : S ∈ subsets A)
+    (hw : w ⊆ A) : seen w = seen S ↔ picked A w = S := by
+  constructor
+  · intro e
+    have he : picked A w = picked A S := by
+      apply List.filter_congr
+      intro x _
+      have h : x ∈ w ↔ x ∈ S := Iff.of_eq (congrFun e x)
+      simp [h]
+    exact he.trans (picked_sublist ha ((mem_subsets A S).mp hs))
+  · intro h
+    rw [← h, seen_picked hw]
+theorem total_at {α : Type} {L : List α} (hn : L.Nodup) (a : α) (ha : a ∈ L) (f : α → Int) :
+    total L (fun x => flag (a = x) * f x) = f a := by
+  induction L with
+  | nil => contradiction
+  | cons x L ih =>
+    obtain ⟨hx, hL⟩ := List.nodup_cons.mp hn
+    have eq : ∀ g : α → Int, total (x :: L) g = g x + total L g :=
+      fun g => by simp [total]
+    rw [eq]
+    rcases List.mem_cons.mp ha with rfl | hm
+    · have z : total L (fun y => flag (a = y) * f y) = 0 := by
+        rw [← total_zero L]
+        apply total_congr
+        intro y hy
+        have ne : a ≠ y := fun e => hx (e ▸ hy)
+        simp [flag_false ne]
+      rw [z, flag_true rfl, Int.one_mul, Int.add_zero]
+    · have ne : a ≠ x := fun e => hx (e ▸ hm)
+      rw [ih hL hm, flag_false ne, Int.zero_mul, Int.zero_add]
+theorem by_support {A : List Nat} (ha : A.Nodup) (d : Nat) (f : (Nat → Prop) → Int) :
+    total (words A d) (fun w => f (seen w)) =
+      total (subsets A) (fun S => onto d S.length * f (seen S)) := by
+  let term := fun w S => flag (seen w = seen S) * f (seen S)
+  calc
+    _ = total (words A d) (fun w => total (subsets A) (term w)) := by
+      apply total_congr
+      intro w hw
+      have sub := ((mem_words A w d).mp hw).2
+      have e := total_at (nodup_subsets ha) (picked A w) (picked_mem A w)
+        (fun S => f (seen S))
+      rw [seen_picked sub] at e
+      rw [← e]
+      apply total_congr
+      intro S hs
+      simp only [term, support_unique ha hs sub]
+    _ = total (subsets A) (fun S => total (words A d) (fun w => term w S)) :=
+      total_swap _ _ term
+    _ = _ := by
+      apply total_congr
+      intro S hs
+      have sub := (mem_subsets A S).mp hs
+      rw [← total_onto ha (ha.sublist sub) sub.subset, Int.mul_comm, ← total_mul]
+      apply total_congr
+      intro w _
+      exact Int.mul_comm _ _
+noncomputable def successes (A : List Nat) (ok : (Nat → Prop) → Prop) (d : Nat) : Nat :=
+  count (words A d) (fun w => ok (seen w))
+noncomputable def feasible (A : List Nat) (ok : (Nat → Prop) → Prop) (k : Nat) : Nat :=
+  count (subsets A) (fun S => S.length = k ∧ ok (seen S))
+theorem dot_total {α : Type} (a : Nat → Int) (L : List α) (f : α → Nat → Int) (n : Nat) :
+    dot a (fun k => total L (fun x => f x k)) n = total L (fun x => dot a (f x) n) := by
+  induction n with
+  | zero => simp [dot, total_zero]
+  | succ n ih =>
+    simp only [dot, total_add, total_mul, ih]
+theorem dot_single (a : Nat → Int) (k n : Nat) (c : Int) :
+    dot a (fun i => if i = k then c else 0) n = if k < n then a k * c else 0 := by
+  induction n with
+  | zero => simp [dot]
+  | succ n ih =>
+    rw [dot, ih]
+    by_cases h : n = k
+    · subst n
+      simp
+    · rw [ite_eq_right h, Int.mul_zero, Int.add_zero]
+      simp only [show k < n+1 ↔ k < n by omega]
+theorem dot_indicator (d k : Nat) (p : Prop) :
+    dot (onto d) (fun i => flag (k = i ∧ p)) (d+1) = onto d k * flag p := by
+  have e : (fun i => flag (k = i ∧ p)) = (fun i => if i = k then flag p else 0) := by
+    funext i
+    by_cases h : i = k
+    · simp [h]
+    · simp [h, Ne.symm h, flag_false]
+  rw [e, dot_single]
+  by_cases h : k < d+1
+  · exact ite_eq_left h
+  · simp [h, Coupon.support d k (by omega)]
+theorem success_dot {A : List Nat} (ha : A.Nodup) (ok : (Nat → Prop) → Prop) (d : Nat) :
+    (successes A ok d : Int) = dot (onto d) (fun k => (feasible A ok k : Int)) (d+1) := by
+  unfold successes feasible
+  rw [count_eq, by_support ha d (fun s => flag (ok s))]
+  simp only [count_eq]
+  rw [dot_total (onto d) (subsets A)
+    (fun S k => flag (S.length = k ∧ ok (seen S))) (d+1)]
+  simp only [dot_indicator]
+theorem dot_sub (a b c : Nat → Int) (n : Nat) :
+    dot a (fun i => b i - c i) n = dot a b n - dot a c n := by
+  induction n with
+  | zero => simp [dot]
+  | succ n ih =>
+    rw [dot, dot, dot, ih, Int.mul_sub]
+    omega
+theorem variation_words {A B : List Nat} (ha : A.Nodup) (hb : B.Nodup)
+    (okA okB : (Nat → Prop) → Prop) (r : Nat) (s : Bool)
+    (h : Alt (fun d => (successes A okA d : Int) - successes B okB d) r s 0) :
+    Alt (fun k => (feasible A okA k : Int) - feasible B okB k) r s 0 := by
+  apply variation_fibres
+  simpa only [dot_sub, success_dot ha, success_dot hb] using h
+def complement (A S : List Nat) := A.filter (fun x => decide (x ∉ S))
+theorem mem_complement (A S : List Nat) (x : Nat) :
+    x ∈ complement A S ↔ x ∈ A ∧ x ∉ S := by
+  simp [complement]
+theorem complement_mem (A S : List Nat) : complement A S ∈ subsets A :=
+  (mem_subsets A _).mpr List.filter_sublist
+theorem complement_twice {A S : List Nat} (ha : A.Nodup) (hs : S ∈ subsets A) :
+    complement A (complement A S) = S := by
+  have h : complement A (complement A S) = picked A S := by
+    apply List.filter_congr
+    intro x hx
+    simp [mem_complement, hx]
+  exact h.trans (picked_sublist ha ((mem_subsets A S).mp hs))
+theorem length_complement {A S : List Nat} (ha : A.Nodup) (hs : S ∈ subsets A) :
+    (complement A S).length + S.length = A.length := by
+  have h (L : List Nat) : (complement L S).length + (picked L S).length = L.length := by
+    induction L with
+    | nil => rfl
+    | cons x L ih =>
+      by_cases hx : x ∈ S <;>
+        simp [complement, picked, hx] at * <;> omega
+  simpa only [picked_sublist ha ((mem_subsets A S).mp hs)] using h A
+theorem total_complements {A : List Nat} (ha : A.Nodup) (f : List Nat → Int) :
+    total (subsets A) f = total (subsets A) (fun S => f (complement A S)) := by
+  have hn := nodup_subsets ha
+  let t := fun S M => flag (complement A M = S) * f S
+  calc
+    _ = total (subsets A) (fun S => total (subsets A) (t S)) := by
+      apply total_congr
+      intro S hs
+      have eq := total_at hn (complement A S) (complement_mem A S) (fun _ => f S)
+      rw [← eq]
+      apply total_congr
+      intro M hm
+      have h : complement A M = S ↔ complement A S = M := by
+        constructor <;> intro e
+        · rw [← e, complement_twice ha hm]
+        · rw [← e, complement_twice ha hs]
+      simp only [t, h]
+    _ = total (subsets A) (fun M => total (subsets A) (fun S => t S M)) :=
+      total_swap _ _ t
+    _ = _ := by
+      apply total_congr
+      intro M _
+      exact total_at hn _ (complement_mem A M) f
+def covered {V : Type} (a b : V → Nat) (P : Nat → Prop) : Prop :=
+  ∀ v, P (a v) ∨ P (b v)
+def matching {V : Type} (a b : V → Nat) (M : List Nat) : Prop :=
+  ∀ v, ¬(a v ∈ M ∧ b v ∈ M)
+noncomputable def matchings {V : Type} (A : List Nat) (a b : V → Nat) (j : Nat) : Nat :=
+  count (subsets A) (fun M => M.length = j ∧ matching a b M)
+theorem covered_complement {V : Type} {A : List Nat} {a b : V → Nat}
+    (ha : ∀ v, a v ∈ A) (hb : ∀ v, b v ∈ A) (M : List Nat) :
+    covered a b (seen (complement A M)) ↔ matching a b M := by
+  simp only [covered, seen, mem_complement, ha, hb, true_and, matching]
+  constructor
+  · intro h v hn
+    exact (h v).elim (fun x => x hn.1) (fun x => x hn.2)
+  · intro h v
+    by_cases hx : a v ∈ M
+    · exact Or.inr fun hy => h v ⟨hx, hy⟩
+    · exact Or.inl hx
+theorem feasible_matchings {V : Type} {A : List Nat} {a b : V → Nat}
+    (hn : A.Nodup) (ha : ∀ v, a v ∈ A) (hb : ∀ v, b v ∈ A) (k : Nat) :
+    feasible A (covered a b) k =
+      if k ≤ A.length then matchings A a b (A.length-k) else 0 := by
+  apply Int.ofNat_inj.mp
+  unfold feasible matchings
+  rw [count_eq, total_complements hn]
+  by_cases h : k ≤ A.length
+  · rw [ite_eq_left h, count_eq]
+    apply total_congr
+    intro M hm
+    have hl := length_complement hn hm
+    have he : (complement A M).length = k ↔ M.length = A.length-k := by omega
+    simp only [he, covered_complement ha hb]
+  · rw [ite_eq_right h, Int.natCast_zero, ← total_zero (subsets A)]
+    apply total_congr
+    intro M hm
+    have hl := length_complement hn hm
+    exact flag_false (by intro ht; omega)
+theorem dot_flag (a : Nat → Int) (n k : Nat) (hk : k ≤ n) (p : Prop) :
+    dot a (fun i => flag (k = i ∧ p)) (n+1) = a k * flag p := by
+  have e : (fun i => flag (k = i ∧ p)) = (fun i => if i = k then flag p else 0) := by
+    funext i
+    by_cases h : i = k
+    · simp [h]
+    · simp [h, Ne.symm h, flag_false]
+  rw [e, dot_single, ite_eq_left (show k < n+1 by omega)]
+theorem matching_formula {V : Type} {A : List Nat} {a b : V → Nat}
+    (hn : A.Nodup) (ha : ∀ v, a v ∈ A) (hb : ∀ v, b v ∈ A) (d : Nat) :
+    (successes A (covered a b) d : Int) =
+      dot (fun j => onto d (A.length-j)) (fun j => (matchings A a b j : Int)) (A.length+1) := by
+  unfold successes matchings
+  rw [count_eq, by_support hn d (fun P => flag (covered a b P)), total_complements hn]
+  simp only [count_eq]
+  rw [dot_total (fun j => onto d (A.length-j)) (subsets A)
+    (fun M j => flag (M.length = j ∧ matching a b M)) (A.length+1)]
+  apply total_congr
+  intro M hm
+  have hl := length_complement hn hm
+  have he : (complement A M).length = A.length - M.length := by omega
+  rw [covered_complement ha hb, he, dot_flag _ _ _ (by omega)]
+end Coupon.Words
+namespace Coupon.Words
+def mask (A S : List Nat) : List Bool := A.map fun x => decide (x ∈ S)
+theorem mask_length (A S : List Nat) : (mask A S).length = A.length := by
+  simp [mask]
+theorem mask_index (A S : List Nat) (i : Nat) :
+    (mask A S)[i]? = some true ↔ ∃ x, A[i]? = some x ∧ x ∈ S := by
+  simp [mask, List.getElem?_map]
+theorem mask_size (A S : List Nat) (ha : A.Nodup) (hs : S.Sublist A) :
+    (A.map fun x => decide (x ∈ S)).count true = S.length := by
+  have h (L : List Nat) :
+      (L.map fun x => decide (x ∈ S)).count true = (picked L S).length := by
+    induction L with
+    | nil => rfl
+    | cons x L ih =>
+      by_cases hx : x ∈ S <;> simp [picked, hx] at * <;> omega
+  rw [h A, picked_sublist ha hs]
+theorem mask_insert {A : List Nat} {x : Nat} (h : x ∉ A) (S : List Nat) :
+    mask (x :: A) (x :: S) = true :: mask A S := by
+  have e : mask A (x :: S) = mask A S := by
+    apply List.map_congr_left
+    intro y hy
+    have ne : y ≠ x := by intro eq; exact h (eq ▸ hy)
+    simp [ne]
+  change (decide (x ∈ x :: S) :: mask A (x :: S)) = _
+  simp [e]
+theorem mask_skip {A : List Nat} {x : Nat} (h : x ∉ A) {S : List Nat}
+    (hs : S ∈ subsets A) : mask (x :: A) S = false :: mask A S := by
+  have hn : x ∉ S := fun hx => h (((mem_subsets A S).mp hs).subset hx)
+  simp [mask, hn]
+theorem masks_enum (A : List Nat) (ha : A.Nodup) :
+    (subsets A).map (mask A) = CycleCount.words A.length := by
+  induction A with
+  | nil => rfl
+  | cons x A ih =>
+    obtain ⟨hx, hn⟩ := List.nodup_cons.mp ha
+    rw [subsets, List.map_append, List.length_cons, CycleCount.words, ← ih hn]
+    congr 1
+    · rw [List.map_map]
+      exact List.map_congr_left fun _ hs => mask_skip hx hs
+    · rw [List.map_map, List.map_map]
+      exact List.map_congr_left fun S _ => mask_insert hx S
+theorem count_map {α β : Type} (L : List α) (f : α → β) (p : β → Prop) :
+    count L (fun x => p (f x)) = count (L.map f) p := by
+  apply Int.ofNat_inj.mp
+  rw [count_eq, count_eq]
+  simp [total, Function.comp_def]
+theorem mask_count (A : List Nat) (ha : A.Nodup) (p : List Bool → Prop) :
+    count (subsets A) (fun S => p (A.map fun x => decide (x ∈ S))) =
+      count (CycleCount.words A.length) p := by
+  rw [← masks_enum A ha, ← count_map]
+  rfl
+end Coupon.Words
+namespace Coupon.Unions
+open CycleCount
+def ok : List Nat → List Bool → Prop
+  | [], w => w = []
+  | n :: g, w => n ≤ w.length ∧ cyclic (w.take n) = true ∧ ok g (w.drop n)
+theorem ok_length (g : List Nat) (w : List Bool) (h : ok g w) : w.length = g.sum := by
+  induction g generalizing w with
+  | nil => simp [ok] at h; simp [h]
+  | cons n g ih =>
+    obtain ⟨hle, _, htail⟩ := h
+    have he := ih _ htail
+    rw [List.length_drop] at he
+    rw [List.sum_cons]
+    omega
+def block (P Q : List (List Bool)) :=
+  P.flatMap (fun u => Q.map (u ++ ·))
+theorem block_length (P Q : List (List Bool)) :
+    (block P Q).length = P.length * Q.length := by
+  unfold block
+  rw [List.length_flatMap]
+  simp only [List.length_map]
+  rw [show (fun _ : List Bool => Q.length) = Function.const _ Q.length by rfl,
+      List.map_const, List.sum_replicate_nat]
+theorem block_nodup (P Q : List (List Bool)) (hp : P.Nodup) (hq : Q.Nodup)
+    (n : Nat) (hn : ∀ u ∈ P, u.length = n) : (block P Q).Nodup := by
+  induction P with
+  | nil => simp [block]
+  | cons u P ih =>
+    obtain ⟨hu, hp⟩ := List.nodup_cons.mp hp
+    have hu' := hn u List.mem_cons_self
+    have hP : ∀ v ∈ P, v.length = n := fun v hv => hn v (List.mem_cons_of_mem _ hv)
+    change ((Q.map (u ++ ·)) ++ block P Q).Nodup
+    rw [List.nodup_append]
+    refine ⟨?_, ih hp hP, ?_⟩
+    · rw [List.Nodup, List.pairwise_map]
+      exact hq.imp fun h e => h (List.append_cancel_left e)
+    · intro a ha b hb he
+      obtain ⟨x, _, rfl⟩ := List.mem_map.mp ha
+      obtain ⟨v, hv, hb⟩ := List.mem_flatMap.mp hb
+      obtain ⟨y, _, rfl⟩ := List.mem_map.mp hb
+      have e := congrArg (List.take n) he
+      rw [← hu', List.take_left, hu', ← hP _ hv, List.take_left] at e
+      exact hu (e.symm ▸ hv)
+theorem mem_block (n k : Nat) (Q : List (List Bool)) (w : List Bool) :
+    w ∈ block (matchings n k) Q ↔
+      n ≤ w.length ∧ cyclic (w.take n) = true ∧
+      (w.take n).count true = k ∧ w.drop n ∈ Q := by
+  have hm (u : List Bool) :
+      u ∈ matchings n k ↔ u.length = n ∧ cyclic u = true ∧ u.count true = k := by
+    simp [matchings, mem_words]
+  constructor
+  · intro hw
+    obtain ⟨u, hu, h⟩ := List.mem_flatMap.mp hw
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp h
+    obtain ⟨rfl, hc, he⟩ := (hm u).mp hu
+    simp [hc, he, hv]
+  · rintro ⟨hle, hc, he, hq⟩
+    apply List.mem_flatMap.mpr
+    refine ⟨w.take n, (hm _).mpr ⟨List.length_take_of_le hle, hc, he⟩, ?_⟩
+    exact List.mem_map.mpr ⟨w.drop n, hq, List.take_append_drop _ _⟩
+def split (n : Nat) (R : Nat → List (List Bool)) (j : Nat) : Nat → List (List Bool)
+  | 0 => block (matchings n 0) (R j)
+  | k+1 => block (matchings n (k+1)) (R j) ++ split n R (j+1) k
+theorem mem_split (n : Nat) (g : List Nat) (R : Nat → List (List Bool))
+    (hr : ∀ j w, w ∈ R j ↔ ok g w ∧ w.count true = j)
+    (j k : Nat) (w : List Bool) :
+    w ∈ split n R j k ↔
+      ok (n::g) w ∧ w.count true = j+k ∧ j ≤ (w.drop n).count true := by
+  have hw : (w.take n).count true + (w.drop n).count true = w.count true := by
+    rw [← List.count_append, List.take_append_drop]
+  induction k generalizing j with
+  | zero =>
+    rw [split, mem_block, hr, ok]
+    grind only
+  | succ k ih =>
+    rw [split, List.mem_append, mem_block, hr]
+    simp only [ih (j+1), ok]
+    grind only
+theorem split_nodup (n : Nat) (g : List Nat) (R : Nat → List (List Bool))
+    (hr : ∀ j w, w ∈ R j ↔ ok g w ∧ w.count true = j) (hd : ∀ j, (R j).Nodup)
+    (j k : Nat) : (split n R j k).Nodup := by
+  have hb (a b : Nat) := block_nodup _ _ (matchings_nodup n a) (hd b) n
+    (fun u hu => ((mem_matchings n a u).mp hu).1)
+  induction k generalizing j with
+  | zero => exact hb 0 j
+  | succ k ih =>
+    rw [split, List.nodup_append]
+    refine ⟨hb _ _, ih _, ?_⟩
+    rintro x hx y hy rfl
+    have h₁ := ((hr j _).mp ((mem_block _ _ _ _).mp hx).2.2.2).2
+    have h₂ := ((mem_split n g R hr _ _ _).mp hy).2.2
+    omega
+def masks : List Nat → Nat → List (List Bool)
+  | [], 0 => [[]]
+  | [], _+1 => []
+  | n::g, k => split n (masks g) 0 k
+theorem mem_masks (g : List Nat) (k : Nat) (w : List Bool) :
+    w ∈ masks g k ↔ ok g w ∧ w.count true = k := by
+  induction g generalizing k w with
+  | nil => cases k <;> cases w <;> simp [masks, ok]
+  | cons n g ih => simp [masks, mem_split n g _ ih]
+theorem masks_nodup (g : List Nat) (k : Nat) : (masks g k).Nodup := by
+  induction g generalizing k with
+  | nil => cases k <;> simp [masks]
+  | cons n g ih => exact split_nodup n g _ (mem_masks g) ih _ _
+theorem scale_entry (p : List Nat) (x k : Nat) :
+    entry (p.map (· * x)) k = entry p k * x := by
+  unfold entry
+  rw [List.getElem?_map]
+  cases p[k]? <;> simp
+theorem times_zero (p q : List Nat) :
+    entry (Example.times p q) 0 = entry p 0 * entry q 0 := by
+  cases q with
+  | nil => simp [entry, Example.times]
+  | cons x q =>
+    rw [Example.times, plus_entry, scale_entry]
+    rfl
+theorem times_step (p q : List Nat) (k : Nat) :
+    entry (Example.times p q) (k+1) =
+      entry p (k+1) * entry q 0 + entry (Example.times p q.tail) k := by
+  cases q with
+  | nil => simp [entry, Example.times]
+  | cons x q =>
+    rw [Example.times, plus_entry, scale_entry]
+    rfl
+theorem drop_zero (q : List Nat) (j : Nat) : entry (q.drop j) 0 = entry q j := by
+  simp [entry]
+theorem tail_drop (q : List Nat) (j : Nat) : (q.drop j).tail = q.drop (j+1) := by
+  apply List.ext_getElem?
+  intro i
+  rw [List.getElem?_tail, List.getElem?_drop, List.getElem?_drop,
+      show j+(i+1) = j+1+i by omega]
+theorem split_length (n : Nat) (hn : 0 < n)
+    (R : Nat → List (List Bool)) (q : List Nat)
+    (h : ∀ j, entry q j = (R j).length) (j k : Nat) :
+    entry (Example.times (Example.ring n) (q.drop j)) k = (split n R j k).length := by
+  have he (i : Nat) : entry (Example.ring n) i = (matchings n i).length := ring_card n i hn
+  induction k generalizing j with
+  | zero => rw [times_zero, drop_zero, h, he, split, block_length]
+  | succ k ih =>
+    rw [times_step, tail_drop, drop_zero, he, h, ih, split, List.length_append, block_length]
+theorem matching_card (g : List Nat) (hg : ∀ n ∈ g, 0 < n) (k : Nat) :
+    entry (Example.matching g) k = (masks g k).length := by
+  induction g generalizing k with
+  | nil => cases k <;> rfl
+  | cons n g ih =>
+    have hg' : ∀ m ∈ g, 0 < m := fun m hm => hg m (List.mem_cons_of_mem _ hm)
+    exact split_length n (hg n List.mem_cons_self) _ _ (ih hg') 0 k
+theorem plus_length (p q : List Nat) :
+    (Example.plus p q).length = max p.length q.length := by
+  induction p generalizing q with
+  | nil => simp [Example.plus]
+  | cons x p ih =>
+    cases q with
+    | nil => simp [Example.plus]
+    | cons y q =>
+      rw [Example.plus, List.length_cons, ih, List.length_cons, List.length_cons]
+      omega
+theorem times_length (p q : List Nat) (hp : 0 < p.length) (hq : 0 < q.length) :
+    (Example.times p q).length + 1 = p.length + q.length := by
+  induction q with
+  | nil => simp at hq
+  | cons y q ih =>
+    rw [Example.times, plus_length, List.length_map, List.length_cons, List.length_cons]
+    cases q with
+    | nil => simp [Example.times]; omega
+    | cons z q => have h := ih (by simp); omega
+theorem ring_length (n : Nat) : (Example.ring n).length = n/2 + 1 := by
+  match n with
+  | 0 => rfl
+  | 1 => rfl
+  | n+2 =>
+    rw [Example.ring, plus_length, List.length_cons, ring_length (n+1), ring_length n]
+    omega
+theorem matching_length (g : List Nat) (hg : ∀ n ∈ g, n % 2 = 0) :
+    (Example.matching g).length = g.sum/2 + 1 := by
+  induction g with
+  | nil => rfl
+  | cons n g ih =>
+    have he := hg n List.mem_cons_self
+    have h := ih fun m hm => hg m (List.mem_cons_of_mem _ hm)
+    have hm := ring_length n
+    have ht := times_length (Example.ring n) (Example.matching g) (by omega) (by omega)
+    rw [Example.matching, List.sum_cons]
+    omega
+def admissible (g : List Nat) : Prop := ∀ n ∈ g, n % 2 = 0 ∧ 4 ≤ n
+theorem positive (g : List Nat) (hg : admissible g) : ∀ n ∈ g, 0 < n := by
+  intro n hn
+  have h := (hg n hn).2
+  omega
+theorem even_sum (g : List Nat) (hg : admissible g) : g.sum % 2 = 0 := by
+  induction g with
+  | nil => rfl
+  | cons n g ih =>
+    have he := (hg n List.mem_cons_self).1
+    have ht := ih fun m hm => hg m (List.mem_cons_of_mem _ hm)
+    rw [List.sum_cons]
+    omega
+theorem half_length (g : List Nat) (hg : admissible g) :
+    (Example.matching g).length = g.sum/2 + 1 :=
+  matching_length g (fun n hn => (hg n hn).1)
+theorem matching_cutoff (g : List Nat) (hg : admissible g)
+    (k : Nat) (hk : g.sum/2 < k) : entry (Example.matching g) k = 0 := by
+  have h := half_length g hg
+  unfold entry
+  rw [List.getElem?_eq_none (by omega)]
+  rfl
+theorem masks_cutoff (g : List Nat) (hg : admissible g)
+    (k : Nat) (hk : g.sum/2 < k) : masks g k = [] := by
+  have h := matching_cutoff g hg k hk
+  rw [matching_card g (positive _ hg)] at h
+  exact List.length_eq_zero_iff.mp h
+def supports (g : List Nat) : List Nat :=
+  List.replicate (g.sum/2) 0 ++ (Example.matching g).reverse
+theorem supports_length (g : List Nat) (hg : admissible g) :
+    (supports g).length = g.sum + 1 := by
+  have he := even_sum g hg
+  rw [supports, List.length_append, List.length_replicate, List.length_reverse, half_length g hg]
+  omega
+theorem supports_entry (g : List Nat) (hg : admissible g) (j : Nat) :
+    entry (supports g) j =
+      if j ≤ g.sum then entry (Example.matching g) (g.sum-j) else 0 := by
+  have he := even_sum g hg
+  have hm := half_length g hg
+  by_cases hu : j ≤ g.sum
+  · rw [ite_eq_left hu]
+    by_cases hl : j < g.sum/2
+    · rw [matching_cutoff _ hg _ (by omega), entry, supports,
+          List.getElem?_append_left (by simp [hl]), List.getElem?_replicate, ite_eq_left hl]
+      rfl
+    · rw [entry, supports, List.getElem?_append_right (by simp; omega), List.length_replicate,
+          List.getElem?_reverse' (j := g.sum-j) (by omega)]
+      rfl
+  · have hs := supports_length g hg
+    rw [ite_eq_right hu, entry, List.getElem?_eq_none (by omega)]
+    rfl
+theorem supports_card (g : List Nat) (hg : admissible g) (j : Nat) :
+    (supports g)[j]?.getD 0 =
+      if j ≤ g.sum then (masks g (g.sum-j)).length else 0 := by
+  rw [← matching_card g (positive _ hg)]
+  exact supports_entry g hg j
+theorem prefix_card (g : List Nat) (hg : admissible g) (d j : Nat) (hj : j < d) :
+    ((supports g).take d)[j]?.getD 0 =
+      if j ≤ g.sum then (masks g (g.sum-j)).length else 0 := by
+  rw [List.getElem?_take, ite_eq_left hj, supports_card g hg]
+def following : List Nat → Nat → Nat
+  | [], i => i
+  | n::g, i => if i < n then (i+1) % n else n + following g (i-n)
+theorem following_lt (g : List Nat) (i : Nat) (hi : i < g.sum) : following g i < g.sum := by
+  induction g generalizing i with
+  | nil => simp at hi
+  | cons n g ih =>
+    rw [List.sum_cons] at hi ⊢
+    rw [following]
+    by_cases h : i < n
+    · rw [ite_eq_left h]
+      have hm := Nat.mod_lt (i+1) (show 0 < n by omega)
+      omega
+    · rw [ite_eq_right h]
+      exact Nat.add_lt_add_left (ih (i-n) (by omega)) _
+theorem following_tail (n : Nat) (g : List Nat) (i : Nat) :
+    following (n::g) (n+i) = n + following g i := by
+  rw [following, ite_eq_right (by omega), Nat.add_sub_cancel_left]
+theorem first_cycle (n : Nat) (g : List Nat) (w : List Bool) (hn : n ≤ w.length) :
+    cyclic (w.take n) = true ↔
+      ∀ i, i < n → ¬ (w[i]? = some true ∧ w[following (n::g) i]? = some true) := by
+  rw [cyclic_iff, List.length_take_of_le hn]
+  have ht (i : Nat) (hi : i < n) :
+      (w.take n)[i]? = w[i]? ∧
+      (w.take n)[(i+1)%n]? = w[following (n::g) i]? := by
+    rw [List.getElem?_take, ite_eq_left hi, List.getElem?_take,
+        ite_eq_left (Nat.mod_lt (i+1) (show 0 < n by omega)), following, ite_eq_left hi]
+    exact ⟨rfl, rfl⟩
+  constructor
+  · intro h i hi
+    rw [← (ht i hi).1, ← (ht i hi).2]
+    exact h i hi
+  · intro h i hi
+    rw [(ht i hi).1, (ht i hi).2]
+    exact h i hi
+theorem ok_iff (g : List Nat) (w : List Bool) (hw : w.length = g.sum) :
+    ok g w ↔ ∀ i, i < g.sum → ¬ (w[i]? = some true ∧ w[following g i]? = some true) := by
+  induction g generalizing w with
+  | nil => simp [ok, List.length_eq_zero_iff.mp (show w.length = 0 from hw)]
+  | cons n g ih =>
+    rw [List.sum_cons] at hw
+    have hn : n ≤ w.length := by omega
+    have hd : (w.drop n).length = g.sum := by rw [List.length_drop]; omega
+    rw [ok, first_cycle n g w hn, ih _ hd, List.sum_cons]
+    simp only [List.getElem?_drop]
+    constructor
+    · rintro ⟨_, h₁, h₂⟩ i hi
+      by_cases h : i < n
+      · exact h₁ i h
+      · obtain ⟨j, rfl⟩ : ∃ j, i = n+j := ⟨i-n, by omega⟩
+        rw [following_tail]
+        exact h₂ j (by omega)
+    · intro h
+      refine ⟨hn, fun i hi => h i (by omega), ?_⟩
+      intro i hi
+      rw [← following_tail]
+      exact h (n+i) (by omega)
+def left (g : List Nat) (v : Fin g.sum) : Nat := v.val
+def right (g : List Nat) (v : Fin g.sum) : Nat := following g v.val
+theorem left_mem (g : List Nat) (v : Fin g.sum) : left g v ∈ List.range g.sum :=
+  List.mem_range.mpr v.isLt
+theorem right_mem (g : List Nat) (v : Fin g.sum) : right g v ∈ List.range g.sum :=
+  List.mem_range.mpr (following_lt g v.val v.isLt)
+theorem mask_range (n : Nat) (S : List Nat) (i : Nat) (hi : i < n) :
+    (Words.mask (List.range n) S)[i]? = some true ↔ i ∈ S := by
+  simp [Words.mask_index, List.getElem?_range hi]
+theorem mask_ok (g S : List Nat) :
+    ok g (Words.mask (List.range g.sum) S) ↔ Words.matching (left g) (right g) S := by
+  rw [ok_iff _ _ (by simp [Words.mask_length])]
+  constructor
+  · intro h v
+    have hv := h v.val v.isLt
+    rw [mask_range _ _ _ v.isLt, mask_range _ _ _ (following_lt g _ v.isLt)] at hv
+    exact hv
+  · intro h i hi
+    rw [mask_range _ _ _ hi, mask_range _ _ _ (following_lt g _ hi)]
+    exact h ⟨i, hi⟩
+theorem masks_count (g : List Nat) (k : Nat) :
+    Words.count (words g.sum) (fun w => ok g w ∧ w.count true = k) = (masks g k).length := by
+  classical
+  unfold Words.count
+  apply List.Perm.length_eq
+  apply (List.perm_ext_iff_of_nodup ((words_nodup g.sum).filter _) (masks_nodup g k)).mpr
+  intro w
+  simp only [List.mem_filter, mem_words, decide_eq_true_eq, mem_masks]
+  exact ⟨fun h => h.2, fun h => ⟨ok_length g w h.1, h⟩⟩
+theorem subset_masks (g : List Nat) (k : Nat) :
+    Words.matchings (List.range g.sum) (left g) (right g) k = (masks g k).length := by
+  let A := List.range g.sum
+  have ha : A.Nodup := List.nodup_range
+  let p := fun w : List Bool => ok g w ∧ w.count true = k
+  calc
+    _ = Words.count (Words.subsets A) (fun S => p (Words.mask A S)) := by
+      unfold Words.matchings Words.count
+      apply congrArg List.length
+      apply List.filter_congr
+      intro S hS
+      have hs : S.Sublist A := (Words.mem_subsets A S).mp hS
+      have hw : (Words.mask A S).count true = S.length := Words.mask_size A S ha hs
+      apply Bool.eq_iff_iff.mpr
+      simp only [decide_eq_true_eq, p, hw, A, mask_ok, and_comm]
+    _ = Words.count (words A.length) p := Words.mask_count A ha p
+    _ = _ := by rw [show A.length = g.sum from List.length_range]; exact masks_count g k
+theorem matching_entry (g : List Nat) (hg : ∀ n ∈ g, 0 < n) (k : Nat) :
+    (Example.matching g)[k]?.getD 0 =
+      Words.matchings (List.range g.sum) (left g) (right g) k := by
+  rw [subset_masks]
+  exact matching_card g hg k
+theorem support_feasible (g : List Nat) (hg : admissible g) (j : Nat) :
+    (supports g)[j]?.getD 0 =
+      Words.feasible (List.range g.sum) (Words.covered (left g) (right g)) j := by
+  rw [supports_card g hg, Words.feasible_matchings List.nodup_range (left_mem g) (right_mem g),
+      List.length_range, subset_masks]
+theorem prefix_feasible (g : List Nat) (hg : admissible g) (d j : Nat) (hj : j < d) :
+    ((supports g).take d)[j]?.getD 0 =
+      Words.feasible (List.range g.sum) (Words.covered (left g) (right g)) j := by
+  rw [List.getElem?_take, ite_eq_left hj, support_feasible g hg]
+noncomputable def successes (g : List Nat) (d : Nat) : Nat :=
+  Words.successes (List.range g.sum) (Words.covered (left g) (right g)) d
+theorem successes_dot (g : List Nat) (hg : admissible g) (d : Nat) :
+    (successes g d : Int) =
+      dot (onto d) (fun j => ((supports g)[j]?.getD 0 : Int)) (d+1) := by
+  simp only [successes, Words.success_dot List.nodup_range, support_feasible g hg]
+theorem following_head (n : Nat) (g : List Nat) (i : Nat) (hi : i < n) :
+    following (n::g) i = if i+1 = n then 0 else i+1 := by
+  rw [following, ite_eq_left hi]
+  by_cases h : i+1 = n
+  · rw [ite_eq_left h, h, Nat.mod_self]
+  · rw [ite_eq_right h, Nat.mod_eq_of_lt (by omega)]
+theorem following_preimage (g : List Nat) (j : Nat) (hj : j < g.sum) :
+    ∃ i, i < g.sum ∧ following g i = j ∧
+      ∀ k, k < g.sum → following g k = j → k = i := by
+  induction g generalizing j with
+  | nil => simp at hj
+  | cons n g ih =>
+    rw [List.sum_cons] at hj ⊢
+    by_cases h : j < n
+    · let i := if j = 0 then n-1 else j-1
+      have hi : i < n := by unfold i; split <;> omega
+      refine ⟨i, by omega, ?_, ?_⟩
+      · rw [following_head _ _ _ hi]
+        unfold i
+        split <;> split <;> omega
+      · intro k hk he
+        by_cases hl : k < n
+        · rw [following_head _ _ _ hl] at he
+          unfold i
+          split at he <;> split <;> omega
+        · rw [following, ite_eq_right hl] at he
+          omega
+    · obtain ⟨i, hi, he, hu⟩ := ih (j-n) (by omega)
+      refine ⟨n+i, by omega, ?_, ?_⟩
+      · rw [following_tail, he]
+        omega
+      · intro k hk hk'
+        by_cases hl : k < n
+        · rw [following_head _ _ _ hl] at hk'
+          split at hk' <;> omega
+        · rw [following, ite_eq_right hl] at hk'
+          have hki := hu (k-n) (by omega) (by omega)
+          omega
+theorem following_distinct (g : List Nat) (hg : admissible g) (i : Nat) (hi : i < g.sum) :
+    following g i ≠ i ∧ following g (following g i) ≠ i := by
+  induction g generalizing i with
+  | nil => simp at hi
+  | cons n g ih =>
+    have hn := (hg n List.mem_cons_self).2
+    have ht : admissible g := fun m hm => hg m (List.mem_cons_of_mem _ hm)
+    rw [List.sum_cons] at hi
+    by_cases h : i < n
+    · have hh : following (n::g) i < n := by
+        rw [following_head _ _ _ h]
+        split <;> omega
+      rw [following_head _ _ _ hh, following_head _ _ _ h]
+      split <;> split <;> omega
+    · obtain ⟨j, rfl⟩ : ∃ j, i = n+j := ⟨i-n, by omega⟩
+      obtain ⟨h₁, h₂⟩ := ih ht j (by omega)
+      rw [following_tail, following_tail]
+      omega
+def incident (g : List Nat) (x : Nat) (v : Fin g.sum) : Prop :=
+  left g v = x ∨ right g v = x
+theorem two_labels (g : List Nat) (hg : admissible g) (v : Fin g.sum) :
+    left g v ≠ right g v := Ne.symm (following_distinct g hg _ v.isLt).1
+theorem two_vertices (g : List Nat) (hg : admissible g) (x : Nat) (hx : x < g.sum) :
+    ∃ u v : Fin g.sum, u ≠ v ∧ ∀ w, incident g x w ↔ w = u ∨ w = v := by
+  obtain ⟨i, hi, he, hu⟩ := following_preimage _ _ hx
+  refine ⟨⟨x, hx⟩, ⟨i, hi⟩, ?_, ?_⟩
+  · intro h
+    exact (following_distinct g hg i hi).1 (he.trans (congrArg Fin.val h))
+  · intro w
+    constructor
+    · rintro (h|h)
+      · exact Or.inl (Fin.ext h)
+      · exact Or.inr (Fin.ext (hu _ w.isLt h))
+    · rintro (rfl|rfl)
+      · exact Or.inl rfl
+      · exact Or.inr he
+theorem distinct_packets (g : List Nat) (hg : admissible g) (x y : Nat)
+    (hx : x < g.sum) (hy : y < g.sum) (h : ∀ v, incident g x v ↔ incident g y v) :
+    x = y := by
+  apply Classical.byContradiction
+  intro hne
+  have hxy : following g x = y :=
+    ((h ⟨x, hx⟩).mp (Or.inl rfl)).resolve_left hne
+  have hyx : following g y = x :=
+    ((h ⟨y, hy⟩).mpr (Or.inl rfl)).resolve_left (Ne.symm hne)
+  exact (following_distinct g hg x hx).2 (by rw [hxy, hyx])
+end Coupon.Unions
+namespace Coupon.DrawExample
+open Example Unions
+theorem geometry_both :
+    admissible G ∧ admissible H ∧ G.sum = 164 ∧ H.sum = 164 ∧
+    G.length = 11 ∧ H.length = 11 := by
+  obtain ⟨hg, hh, lg, lh, he⟩ := geometry
+  have h : admissible (G ++ H) := by
+    intro n hn
+    have hn' := List.all_eq_true.mp he n hn
+    simpa using hn'
+  exact ⟨fun n hn => h n (List.mem_append_left _ hn),
+    fun n hn => h n (List.mem_append_right _ hn), hg, hh, lg, lh⟩
+def alphabet := List.range 164
+noncomputable def diff (d : Nat) : Int := (successes G d : Int) - successes H d
+theorem equal_space (d : Nat) :
+    List.range G.sum = alphabet ∧ List.range H.sum = alphabet ∧
+    (Words.words alphabet d).Nodup ∧ (Words.words alphabet d).length = 164^d ∧
+    0 < 164^d := by
+  obtain ⟨_, _, hg, hh, _, _⟩ := geometry_both
+  unfold alphabet
+  rw [hg, hh, Words.length_words, List.length_range]
+  exact ⟨rfl, rfl, Words.nodup_words List.nodup_range _, rfl, Nat.pow_pos (by decide)⟩
+theorem base_supports (g : List Nat) (hg : g.sum = 164) :
+    base g = supports g := by rw [base, supports, hg]
+theorem real_output (d : Nat) : diff d = output coeffDiff d := by
+  obtain ⟨ag, ah, hg, hh, _, _⟩ := geometry_both
+  rw [diff, successes_dot G ag, successes_dot H ah, fibres, ← Words.dot_sub]
+  rw [← base_supports G hg, ← base_supports H hh]
+  rfl
+theorem real_witnesses :
+    diff 83 < 0 ∧ 0 < diff 84 ∧ diff 87 < 0 ∧ 0 < diff 97 := by
+  simp only [real_output]
+  exact four_witnesses
+theorem real_alternation :
+    Alt diff 4 false 0 ∧ (∀ s, ¬ Alt diff 5 s 0) := by
+  rw [show diff = output coeffDiff from funext real_output]
+  exact exact_alternation
+theorem real_prefix (d : Nat) (hd : d < 98) :
+    (if diff d < 0 then (-1:Int) else if 0 < diff d then 1 else 0) =
+      (if d < 83 then 0 else if d = 83 then -1
+       else if d < 87 then 1 else if d < 97 then -1 else 1) := by
+  rw [real_output]
+  exact exact_prefix ⟨d, hd⟩
+theorem onto_nonneg (d i : Nat) : 0 ≤ onto d i := by
+  induction d generalizing i with
+  | zero => simp only [onto]; split <;> omega
+  | succ d ih =>
+    rw [onto, advance]
+    exact Int.mul_nonneg (by omega) (Int.add_nonneg (ih i) (ih _))
+theorem onto_pos (d i : Nat) (hi : 0 < i) (hd : i ≤ d) : 0 < onto d i := by
+  induction d generalizing i with
+  | zero => omega
+  | succ d ih =>
+    rw [onto, advance]
+    apply Int.mul_pos (by omega)
+    by_cases h : i ≤ d
+    · exact Int.add_pos_of_pos_of_nonneg (ih i hi h) (onto_nonneg _ _)
+    · apply Int.add_pos_of_nonneg_of_pos (onto_nonneg _ _)
+      cases d with
+      | zero =>
+        rw [show i-1 = 0 by omega]
+        decide
+      | succ d => exact ih _ (by omega) (by omega)
+theorem dot_scaled (a b : Nat → Int) (m : Int) (n : Nat) :
+    dot a (fun i => m * b i) n = m * dot a b n := by
+  induction n with
+  | zero => simp [dot]
+  | succ n ih =>
+    rw [dot, ih, dot, Int.mul_add, ← Int.mul_assoc, Int.mul_comm (a n) m, Int.mul_assoc]
+def lower (b : Nat → Int) (m : Int) (i : Nat) : Int :=
+  m * b i - (if i = 83 then 1 else 0)
+theorem lower_output (b : Nat → Int) (m : Int) (d : Nat) (hd : 83 ≤ d) :
+    output (lower b m) d = m * output b d - onto d 83 := by
+  rw [fibres, fibres, lower_as_sub, Words.dot_sub, dot_scaled,
+      Words.dot_single, ite_eq_left (by omega), Int.mul_one]
+  where
+    lower_as_sub : lower b m =
+        fun i => m * b i - (if i = 83 then 1 else 0) := rfl
+theorem lower_pattern (b : Nat → Int) (hb : ∀ i, pattern i (b i))
+    (m : Int) (hm : 0 < m) (i : Nat) : pattern i (lower b m i) := by
+  obtain ⟨hn, hp⟩ := hb i
+  constructor
+  · intro h
+    by_cases hi : i = 83
+    · exact Or.inl hi
+    · rw [lower, ite_eq_right hi, Int.sub_zero] at h
+      apply hn
+      exact Int.lt_of_not_ge (fun he => (Int.not_le.mpr h)
+        (Int.mul_nonneg (Int.le_of_lt hm) he))
+  · intro h
+    apply hp
+    apply Int.lt_of_not_ge
+    intro he
+    have h' := Int.mul_nonpos_of_nonneg_of_nonpos (Int.le_of_lt hm) he
+    rw [lower] at h
+    split at h <;> omega
+theorem pattern_sign {s : Bool} {i : Nat} {x : Int} (p : pattern i x) (h : Sign s x) :
+    (s = false ∧ (i = 83 ∨ (86 ≤ i ∧ i ≤ 92))) ∨
+    (s = true ∧ ((84 ≤ i ∧ i ≤ 85) ∨ (93 ≤ i ∧ i ≤ 160))) := by
+  cases s
+  · exact Or.inl ⟨rfl, p.1 h⟩
+  · exact Or.inr ⟨rfl, p.2 h⟩
+theorem pattern_bound (b : Nat → Int) (hb : ∀ i, pattern i (b i)) :
+    ¬ Alt (output b) 5 false 0 := by
+  intro h
+  obtain ⟨i, _, hi, j, ij, hj, k, jk, hk, l, kl, hl, m, lm, hm, _⟩ := variation _ _ _ h
+  have a := pattern_sign (hb i) hi
+  have c := pattern_sign (hb j) hj
+  have d := pattern_sign (hb k) hk
+  have e := pattern_sign (hb l) hl
+  have f := pattern_sign (hb m) hm
+  simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true, Bool.true_eq_false,
+    false_and, true_and, or_false, false_or] at a c d e f
+  omega
+theorem lower_pos (b : Nat → Int) (m : Int) (d : Nat) (hd : 83 ≤ d)
+    (hm : onto d 83 < m) (h : 0 < output b d) : 0 < output (lower b m) d := by
+  rw [lower_output b m d hd]
+  have ho := onto_nonneg d 83
+  have hx := Int.mul_le_mul_of_nonneg_left (show 1 ≤ output b d by omega)
+    (show 0 ≤ m by omega)
+  rw [Int.mul_one] at hx
+  omega
+theorem lower_neg (b : Nat → Int) (m : Int) (d : Nat) (hd : 83 ≤ d)
+    (hm : 0 < m) (h : output b d ≤ 0) : output (lower b m) d < 0 := by
+  rw [lower_output b m d hd]
+  have ho := onto_pos d 83 (by decide) hd
+  have hx := Int.mul_nonpos_of_nonneg_of_nonpos (Int.le_of_lt hm) h
+  omega
+theorem tail_positive (b : Nat → Int) (hb : ∀ i, pattern i (b i))
+    (hw : output b 83 < 0 ∧ 0 < output b 84 ∧ output b 87 < 0 ∧ 0 < output b 97)
+    (d : Nat) (hd : 97 ≤ d) : 0 < output b d := by
+  obtain ⟨h₁, h₂, h₃, h₄⟩ := hw
+  by_cases he : d = 97
+  · exact he.symm ▸ h₄
+  apply Int.lt_of_not_ge
+  intro hn
+  let m := onto 84 83 + onto 97 83 + 1
+  have hm : 0 < m ∧ onto 84 83 < m ∧ onto 97 83 < m := by
+    have h₅ := onto_nonneg 84 83
+    have h₆ := onto_nonneg 97 83
+    unfold m
+    omega
+  apply pattern_bound _ (lower_pattern b hb m hm.1)
+  exact ⟨83, by decide, lower_neg b m 83 (by decide) hm.1 (Int.le_of_lt h₁),
+    84, by decide, lower_pos b m 84 (by decide) hm.2.1 h₂,
+    87, by decide, lower_neg b m 87 (by decide) hm.1 (Int.le_of_lt h₃),
+    97, by decide, lower_pos b m 97 (by decide) hm.2.2 h₄,
+    d, by omega, lower_neg b m d (by omega) hm.1 hn, trivial⟩
+theorem real_tail (d : Nat) (hd : 97 ≤ d) : 0 < diff d := by
+  rw [real_output]
+  exact tail_positive coeffDiff all_indices four_witnesses d hd
+theorem real_sign (d : Nat) :
+    (if diff d < 0 then (-1:Int) else if 0 < diff d then 1 else 0) =
+      (if d < 83 then 0 else if d = 83 then -1
+       else if d < 87 then 1 else if d < 97 then -1 else 1) := by
+  by_cases h : d < 98
+  · exact real_prefix d h
+  · have hp := real_tail d (by omega)
+    rw [ite_eq_right (by omega), ite_eq_left hp, ite_eq_right (by omega),
+        ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+theorem read_sign (d : Nat) (x : Int)
+    (h : (if x < 0 then (-1:Int) else if 0 < x then 1 else 0) =
+      (if d < 83 then 0 else if d = 83 then -1
+       else if d < 87 then 1 else if d < 97 then -1 else 1)) :
+    (x = 0 ↔ d < 83) ∧
+    (x < 0 ↔ d = 83 ∨ (87 ≤ d ∧ d < 97)) ∧
+    (0 < x ↔ (84 ≤ d ∧ d < 87) ∨ 97 ≤ d) := by
+  split at h <;> omega
+theorem counts_order (d : Nat) :
+    (successes G d = successes H d ↔ d < 83) ∧
+    (successes G d < successes H d ↔ d = 83 ∨ (87 ≤ d ∧ d < 97)) ∧
+    (successes H d < successes G d ↔ (84 ≤ d ∧ d < 87) ∨ 97 ≤ d) := by
+  have h := read_sign d _ (real_sign d)
+  unfold diff at h
+  omega
+theorem probability_order (d : Nat) :
+    let Dg := (Words.words (List.range G.sum) d).length
+    let Dh := (Words.words (List.range H.sum) d).length
+    Dg = 164^d ∧ Dh = 164^d ∧ 0 < Dg ∧ 0 < Dh ∧
+    (successes G d * Dh = successes H d * Dg ↔ d < 83) ∧
+    (successes G d * Dh < successes H d * Dg ↔ d = 83 ∨ (87 ≤ d ∧ d < 97)) ∧
+    (successes H d * Dg < successes G d * Dh ↔ (84 ≤ d ∧ d < 87) ∨ 97 ≤ d) := by
+  obtain ⟨hg, hh, _, hlen, hpos⟩ := equal_space d
+  dsimp only
+  rw [hg, hh, hlen]
+  refine ⟨rfl, rfl, hpos, hpos, ?_⟩
+  rw [Nat.mul_right_cancel_iff hpos, Nat.mul_lt_mul_right hpos, Nat.mul_lt_mul_right hpos]
+  exact counts_order d
+end Coupon.DrawExample
+namespace Coupon.GraphVariation
+open Unions
+noncomputable def m (g : List Nat) (j : Nat) : Nat :=
+  Words.matchings (List.range g.sum) (left g) (right g) j
+noncomputable def matchDiff (g h : List Nat) (j : Nat) : Int := (m g j : Int) - m h j
+noncomputable def drawDiff (g h : List Nat) (d : Nat) : Int :=
+  (successes g d : Int) - successes h d
+theorem cutoff (g : List Nat) (hg : admissible g) (j : Nat) (hj : g.sum/2 < j) :
+    m g j = 0 := by
+  unfold m
+  rw [← matching_entry g (positive g hg)]
+  exact matching_cutoff g hg j hj
+theorem dot_truncate (a b : Nat → Int) (lo hi : Nat) (hle : lo ≤ hi)
+    (hz : ∀ i, lo ≤ i → b i = 0) : dot a b hi = dot a b lo := by
+  induction hi with
+  | zero => rw [show lo = 0 by omega]
+  | succ hi ih =>
+    by_cases h : lo = hi+1
+    · rw [h]
+    · rw [dot, hz hi (by omega), Int.mul_zero, Int.add_zero, ih (by omega)]
+theorem half_formula (g : List Nat) (hg : admissible g) (d : Nat) :
+    (successes g d : Int) =
+      dot (fun j => onto d (g.sum-j)) (fun j => (m g j : Int)) (g.sum/2+1) := by
+  rw [successes, Words.matching_formula List.nodup_range (left_mem g) (right_mem g),
+      List.length_range]
+  apply dot_truncate _ (fun j => (m g j : Int)) _ _ (by omega)
+  intro j hj
+  rw [cutoff g hg j (by omega)]
+  rfl
+def factorial : Nat → Nat
+  | 0 => 1
+  | i+1 => (i+1) * factorial i
+def stirling : Nat → Nat → Nat
+  | 0, i => if i = 0 then 1 else 0
+  | _+1, 0 => 0
+  | d+1, i+1 => (i+1) * stirling d (i+1) + stirling d i
+theorem onto_stirling (d i : Nat) : onto d i = ((factorial i * stirling d i : Nat) : Int) := by
+  induction d generalizing i with
+  | zero => cases i <;> simp [onto, stirling, factorial]
+  | succ d ih =>
+    rw [onto, advance, ih, ih]
+    cases i with
+    | zero => simp [stirling]
+    | succ i =>
+      rw [Nat.add_sub_cancel, stirling, factorial]
+      simp only [Int.natCast_mul, Int.natCast_add, Int.natCast_one]
+      grind only
+theorem dot_as_sum (a b : Nat → Nat) (n : Nat) :
+    dot (fun i => (a i : Int)) (fun i => (b i : Int)) n =
+      (((List.range n).map (fun i => b i * a i)).sum : Nat) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [dot, ih, List.range_succ, List.map_append, List.sum_append, List.map_singleton,
+        List.sum_singleton, Int.natCast_add, Int.natCast_mul, Int.mul_comm (a n : Int)]
+theorem count_formula (g : List Nat) (hg : admissible g) (d : Nat) :
+    successes g d =
+      ((List.range (g.sum/2+1)).map
+        (fun j => m g j * factorial (g.sum-j) * stirling d (g.sum-j))).sum := by
+  apply Int.ofNat_inj.mp
+  rw [half_formula g hg]
+  simp only [onto_stirling, Nat.mul_assoc]
+  exact dot_as_sum (fun j => factorial (g.sum-j) * stirling d (g.sum-j)) (m g) _
+def reversedDiff (g h : List Nat) (i : Nat) : Int :=
+  ((supports g)[i]?.getD 0 : Int) - (supports h)[i]?.getD 0
+theorem output_diff (g h : List Nat) (hg : admissible g) (hh : admissible h) :
+    drawDiff g h = output (reversedDiff g h) := by
+  funext d
+  rw [drawDiff, successes_dot g hg, successes_dot h hh, fibres, ← Words.dot_sub]
+  rfl
+theorem reversed_entry (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (i : Nat) :
+    reversedDiff g h i = if i ≤ g.sum then matchDiff g h (g.sum-i) else 0 := by
+  rw [reversedDiff, supports_card g hg, supports_card h hh, ← he, matchDiff, m, m,
+      subset_masks, subset_masks]
+  split <;> simp
+theorem alt_weaken {f : Nat → Int} {r u v : Nat} {s : Bool}
+    (huv : u ≤ v) (a : Alt f r s v) : Alt f r s u := by
+  cases r with
+  | zero => trivial
+  | succ r =>
+    obtain ⟨i, hi, h, tail⟩ := a
+    exact ⟨i, Nat.le_trans huv hi, h, tail⟩
+theorem sign_ne {x : Int} {s : Bool} (h : Sign s x) : x ≠ 0 := by
+  cases s <;> simp [Sign] at h <;> omega
+theorem reverse_acc {a b : Nat → Int} {n : Nat}
+    (h : ∀ i, a i = if i ≤ n then b (n-i) else 0)
+    (r t lo : Nat) (s : Bool) (x : Alt a r s lo) (y : Alt b t (!s) (n+1-lo)) :
+    ∃ z, Alt b (r+t) z 0 := by
+  induction r generalizing t lo s with
+  | zero => rw [Nat.zero_add]; exact ⟨!s, alt_weaken (Nat.zero_le _) y⟩
+  | succ r ih =>
+    obtain ⟨i, hi, hs, rest⟩ := x
+    have hn : i ≤ n := by
+      apply Nat.le_of_not_gt
+      intro e
+      exact sign_ne hs ((h i).trans (ite_eq_right (by omega)))
+    rw [h i, ite_eq_left hn] at hs
+    have acc : Alt b (t+1) (!(!s)) (n+1-(i+1)) := by
+      rw [Bool.not_not]
+      exact ⟨n-i, by omega, hs, alt_weaken (by omega) y⟩
+    rw [show r+1+t = r+(t+1) by omega]
+    exact ih _ _ _ rest acc
+theorem variation_counts (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (r : Nat) (s : Bool) (a : Alt (drawDiff g h) r s 0) :
+    ∃ z, Alt (matchDiff g h) r z 0 := by
+  rw [output_diff g h hg hh] at a
+  have v := variation _ _ _ a
+  exact reverse_acc (reversed_entry g h hg hh he) r 0 0 s v trivial
+theorem matchDiff_cutoff (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (i : Nat) (hi : g.sum/2 < i) :
+    matchDiff g h i = 0 := by
+  rw [matchDiff, cutoff g hg _ hi, cutoff h hh _ (by omega), Int.sub_self]
+theorem alt_span {f : Nat → Int} {k n : Nat}
+    (hb : ∀ i, f i ≠ 0 → k ≤ i ∧ i ≤ n) (r lo : Nat) (s : Bool)
+    (a : Alt f (r+1) s lo) : max k lo + r ≤ n := by
+  induction r generalizing lo s with
+  | zero =>
+    obtain ⟨i, hi, hs, _⟩ := a
+    have h := hb i (sign_ne hs)
+    omega
+  | succ r ih =>
+    obtain ⟨i, hi, hs, tail⟩ := a
+    have h := hb i (sign_ne hs)
+    have t := ih _ _ tail
+    omega
+theorem discrepancy_interval (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (k : Nat) (ha : ∀ i, i < k → m g i = m h i)
+    (i : Nat) (hi : matchDiff g h i ≠ 0) : k ≤ i ∧ i ≤ g.sum/2 := by
+  constructor
+  · apply Nat.le_of_not_gt
+    intro hlt
+    exact hi (by rw [matchDiff, ha i hlt, Int.sub_self])
+  · exact Nat.le_of_not_gt fun hlt => hi (matchDiff_cutoff g h hg hh he i hlt)
+theorem initial_agreement (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (k : Nat) (ha : ∀ i, i < k → m g i = m h i)
+    (r : Nat) (s : Bool) (a : Alt (drawDiff g h) (r+1) s 0) : k+r ≤ g.sum/2 := by
+  obtain ⟨z, hz⟩ := variation_counts g h hg hh he _ s a
+  have ht := alt_span (discrepancy_interval g h hg hh he k ha) _ _ _ hz
+  omega
+def denominator (g : List Nat) (d : Nat) : Nat := (Words.words (List.range g.sum) d).length
+theorem space (g : List Nat) (d : Nat) :
+    (Words.words (List.range g.sum) d).Nodup ∧ denominator g d = g.sum^d := by
+  refine ⟨Words.nodup_words List.nodup_range _, ?_⟩
+  rw [denominator, Words.length_words, List.length_range]
+theorem positive_space (g : List Nat) (hn : 0 < g.sum) (d : Nat) :
+    0 < denominator g d := by rw [(space g d).2]; exact Nat.pow_pos hn
+noncomputable def cross (g h : List Nat) (d : Nat) : Int :=
+  ((successes g d * denominator h d : Nat) : Int) -
+  ((successes h d * denominator g d : Nat) : Int)
+theorem cross_eq (g h : List Nat) (he : g.sum = h.sum) (d : Nat) :
+    cross g h d = drawDiff g h d * (denominator g d : Int) := by
+  have hd : denominator h d = denominator g d := by
+    rw [(space h d).2, (space g d).2, he]
+  rw [cross, hd, Int.natCast_mul, Int.natCast_mul, drawDiff, Int.sub_mul]
+theorem cross_sign (g h : List Nat) (he : g.sum = h.sum) (hn : 0 < g.sum)
+    (s : Bool) (d : Nat) : Sign s (cross g h d) ↔ Sign s (drawDiff g h d) := by
+  have hx := positive_space g hn d
+  have hp : (0 : Int) < (denominator g d : Int) := by omega
+  rw [cross_eq g h he]
+  cases s
+  · change drawDiff g h d * _ < 0 ↔ drawDiff g h d < 0
+    simpa only [Int.zero_mul] using
+      (Int.mul_lt_mul_right (b := drawDiff g h d) (c := 0) hp)
+  · change 0 < drawDiff g h d * _ ↔ 0 < drawDiff g h d
+    simpa only [Int.zero_mul] using
+      (Int.mul_lt_mul_right (b := 0) (c := drawDiff g h d) hp)
+theorem cross_alt (g h : List Nat) (he : g.sum = h.sum) (hn : 0 < g.sum)
+    (r : Nat) (s : Bool) (lo : Nat) :
+    Alt (cross g h) r s lo ↔ Alt (drawDiff g h) r s lo := by
+  induction r generalizing lo s with
+  | zero => rfl
+  | succ r ih => simp only [Alt, cross_sign g h he hn, ih]
+theorem variation_probabilities (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (hn : 0 < g.sum) (r : Nat) (s : Bool)
+    (a : Alt (cross g h) r s 0) : ∃ z, Alt (matchDiff g h) r z 0 :=
+  variation_counts g h hg hh he r s ((cross_alt g h he hn _ _ _).mp a)
+def atLeast (f : Nat → Int) (r : Nat) : Prop := r = 0 ∨ ∃ s, Alt f (r+1) s 0
+def changeCount (f : Nat → Int) (r : Nat) : Prop :=
+  atLeast f r ∧ ∀ q, atLeast f q → q ≤ r
+theorem count_unique (f : Nat → Int) (r q : Nat)
+    (hr : changeCount f r) (hq : changeCount f q) : r = q :=
+  Nat.le_antisymm (hq.2 r hr.1) (hr.2 q hq.1)
+theorem count_exists (f : Nat → Int) (n : Nat) (hb : ∀ r, atLeast f r → r ≤ n) :
+    ∃ r, changeCount f r := by
+  induction n with
+  | zero => exact ⟨0, Or.inl rfl, hb⟩
+  | succ n ih =>
+    by_cases h : atLeast f (n+1)
+    · exact ⟨n+1, h, hb⟩
+    · apply ih
+      intro r hr
+      have hl := hb _ hr
+      have he : r ≠ n+1 := by intro he; exact h (he ▸ hr)
+      omega
+theorem match_bound (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (k : Nat) (ha : ∀ i, i < k → m g i = m h i)
+    (r : Nat) (hr : atLeast (matchDiff g h) r) : r ≤ g.sum/2-k := by
+  rcases hr with rfl | ⟨s, h₁⟩
+  · exact Nat.zero_le _
+  have h₂ := alt_span (discrepancy_interval g h hg hh he k ha) _ _ _ h₁
+  omega
+theorem changes_transfer (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (r : Nat) (hr : atLeast (drawDiff g h) r) :
+    atLeast (matchDiff g h) r := by
+  rcases hr with rfl | ⟨s, h₁⟩
+  · exact Or.inl rfl
+  · exact Or.inr (variation_counts g h hg hh he _ s h₁)
+theorem variation_bound (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) :
+    ∃ r q, changeCount (drawDiff g h) r ∧ changeCount (matchDiff g h) q ∧
+      r ≤ q ∧ q ≤ g.sum/2 := by
+  have hb : ∀ q, atLeast (matchDiff g h) q → q ≤ g.sum/2 :=
+    match_bound g h hg hh he 0 (fun i hi => by omega)
+  obtain ⟨q, hq⟩ := count_exists _ _ hb
+  have hd (r : Nat) (hr : atLeast (drawDiff g h) r) : r ≤ q :=
+    hq.2 r (changes_transfer g h hg hh he r hr)
+  obtain ⟨r, hr⟩ := count_exists _ _ hd
+  exact ⟨r, q, hr, hq, hd _ hr.1, hb _ hq.1⟩
+theorem cross_count (g h : List Nat) (he : g.sum = h.sum) (hn : 0 < g.sum) (r : Nat) :
+    changeCount (cross g h) r ↔ changeCount (drawDiff g h) r := by
+  simp only [changeCount, atLeast, cross_alt g h he hn]
+theorem probability_bound (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (hn : 0 < g.sum) :
+    ∃ r q, changeCount (cross g h) r ∧ changeCount (drawDiff g h) r ∧
+      changeCount (matchDiff g h) q ∧ r ≤ q ∧ q ≤ g.sum/2 := by
+  obtain ⟨r, q, hr, hq, hle, hb⟩ := variation_bound g h hg hh he
+  exact ⟨r, q, (cross_count g h he hn _).mpr hr, hr, hq, hle, hb⟩
+theorem first_discrepancy (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (hn : 0 < g.sum) (k : Nat)
+    (ha : ∀ i, i < k → m g i = m h i) (hk : m g k ≠ m h k) :
+    k ≤ g.sum/2 ∧ ∃ r q, changeCount (cross g h) r ∧ changeCount (drawDiff g h) r ∧
+      changeCount (matchDiff g h) q ∧ r ≤ q ∧ q ≤ g.sum/2-k ∧ r ≤ g.sum/2-k := by
+  have hne : matchDiff g h k ≠ 0 := by unfold matchDiff; omega
+  have hle := (discrepancy_interval g h hg hh he k ha k hne).2
+  obtain ⟨r, q, hc, hr, hq, hrq, _⟩ := probability_bound g h hg hh he hn
+  have hb := match_bound g h hg hh he k ha q hq.1
+  exact ⟨hle, r, q, hc, hr, hq, hrq, hb, Nat.le_trans hrq hb⟩
+end Coupon.GraphVariation
 namespace Coupon.DiskEstimates
 open Complex Set Metric
 open scoped ContDiff
@@ -2087,6 +3960,136 @@ theorem uniform {a : ℝ} (ha : 1/2 < a) :
   exact ⟨A,x,Z,by omega,hw,p,agree,fun i => ⟨eq i,(est i).1⟩,hZ⟩
 end
 end Coupon.UniformSaddle
+namespace Coupon.RootParam
+open Real Set Filter Coupon.LogSwitch
+open scoped Topology ContDiff
+noncomputable def param (t : ℝ) : ℝ := X (exp t - 1)
+noncomputable def back (x : ℝ) : ℝ := (1 - √x)^2 / √x
+theorem sqrt_bounds {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : 0 < √x ∧ √x < 1 := by
+  exact ⟨Real.sqrt_pos.mpr hx.1, by simpa using Real.sqrt_lt_sqrt hx.1.le hx.2⟩
+theorem back_pos {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : 0 < back x := by
+  obtain ⟨hp, hl⟩ := sqrt_bounds hx
+  exact div_pos (pow_pos (sub_pos.mpr hl) 2) hp
+theorem back_strict : StrictAntiOn back (Ioo (0 : ℝ) 1) := by
+  intro x hx z hz h
+  obtain ⟨hp, hl⟩ := sqrt_bounds hx
+  have ha := Real.sqrt_lt_sqrt hx.1.le h
+  have hb := (sqrt_bounds hz).2
+  exact div_lt_div₀ ((sq_lt_sq₀ (sub_nonneg.mpr hb.le) (sub_nonneg.mpr hl.le)).mpr
+    (sub_lt_sub_left ha 1)) ha.le (sq_nonneg _) hp
+theorem X_mem {y : ℝ} (hy : 0 < y) : X y ∈ Ioo (0 : ℝ) 1 :=
+  (root_bounds hy).2.2
+theorem back_X {y : ℝ} (hy : 0 < y) : back (X y) = y :=
+  (root_relations hy).2.2.symm
+theorem X_back {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : X (back x) = x :=
+  back_strict.injOn (X_mem (back_pos hx)) hx (back_X (back_pos hx))
+theorem X_strict : StrictAntiOn X (Ioi (0 : ℝ)) := by
+  intro y hy z hz h
+  apply (back_strict.lt_iff_gt (X_mem hy) (X_mem hz)).mp
+  rwa [back_X hy, back_X hz]
+theorem X_image : X '' Ioi (0 : ℝ) = Ioo 0 1 := by
+  apply Set.Subset.antisymm
+  · rintro _ ⟨y, hy, rfl⟩
+    exact X_mem hy
+  · intro x hx
+    exact ⟨back x, back_pos hx, X_back hx⟩
+theorem exp_sub_pos {t : ℝ} (ht : 0 < t) : 0 < exp t - 1 :=
+  sub_pos.mpr (Real.one_lt_exp_iff.mpr ht)
+theorem param_mem {t : ℝ} (ht : 0 < t) : param t ∈ Ioo (0 : ℝ) 1 :=
+  X_mem (exp_sub_pos ht)
+theorem param_strict : StrictAntiOn param (Ioi (0 : ℝ)) := by
+  intro t ht s hs h
+  exact X_strict (exp_sub_pos ht) (exp_sub_pos hs) (sub_lt_sub_right (Real.exp_lt_exp.mpr h) 1)
+theorem param_preimage {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) :
+    0 < log (back x + 1) ∧ param (log (back x + 1)) = x := by
+  have hp := back_pos hx
+  refine ⟨Real.log_pos (by linarith), ?_⟩
+  rw [param, Real.exp_log (by linarith), add_sub_cancel_right, X_back hx]
+theorem param_image : param '' Ioi (0 : ℝ) = Ioo 0 1 := by
+  apply Set.Subset.antisymm
+  · rintro _ ⟨t, ht, rfl⟩
+    exact param_mem ht
+  · intro x hx
+    exact ⟨log (back x + 1), param_preimage hx⟩
+theorem sqrt_smooth {z : ℝ} (hz : 0 < z) : ContDiffAt ℝ ∞ Real.sqrt z := by
+  have h : ContDiffAt ℝ ∞ (fun a : ℝ => exp (log a / 2)) z :=
+    Real.contDiff_exp.contDiffAt.comp z
+      ((Real.contDiffAt_log.mpr hz.ne').div_const 2)
+  apply h.congr_of_eventuallyEq
+  filter_upwards [eventually_gt_nhds hz] with a ha
+  rw [Real.exp_half, Real.exp_log ha]
+theorem X_smooth {y : ℝ} (hy : 0 < y) : ContDiffAt ℝ ∞ X y := by
+  have hd : ContDiffAt ℝ ∞ (fun a : ℝ => a^2 + 4*a) y :=
+    (contDiffAt_id.pow 2).add (contDiffAt_const.mul contDiffAt_id)
+  have hs : ContDiffAt ℝ ∞ (fun a : ℝ => √(a^2 + 4*a)) y :=
+    (sqrt_smooth (by positivity)).comp y hd
+  have hu : ContDiffAt ℝ ∞ U y := (contDiffAt_id.add hs).div_const 2
+  have hv : ContDiffAt ℝ ∞ V y := (contDiffAt_id.sub hs).div_const 2
+  exact (hv.div hu (root_bounds hy).1.ne').pow 2
+theorem back_smooth {x : ℝ} (hx : 0 < x) : ContDiffAt ℝ ∞ back x := by
+  have hs := sqrt_smooth hx
+  exact ((contDiffAt_const.sub hs).pow 2).div hs (Real.sqrt_pos.mpr hx).ne'
+theorem param_smooth {t : ℝ} (ht : 0 < t) : ContDiffAt ℝ ∞ param t :=
+  (X_smooth (exp_sub_pos ht)).comp t (Real.contDiff_exp.contDiffAt.sub contDiffAt_const)
+theorem param_smoothOn : ContDiffOn ℝ ∞ param (Ioi (0 : ℝ)) :=
+  fun _ ht => (param_smooth ht).contDiffWithinAt
+theorem param_continuous : ContinuousOn param (Ioi (0 : ℝ)) :=
+  param_smoothOn.continuousOn
+theorem X_continuous : ContinuousOn X (Ioi (0 : ℝ)) :=
+  fun _ hy => (X_smooth hy).continuousAt.continuousWithinAt
+theorem inverse_derivative {y : ℝ} (hy : 0 < y) :
+    deriv back (X y) * deriv X y = 1 := by
+  have hb := (back_smooth (X_mem hy).1).differentiableAt (by simp)
+  have hx := (X_smooth hy).differentiableAt (by simp)
+  have h : (back ∘ X) =ᶠ[𝓝 y] id := by
+    filter_upwards [eventually_gt_nhds hy] with z hz
+    exact back_X hz
+  rw [← deriv_comp y hb hx, h.deriv_eq, deriv_id]
+theorem X_deriv_neg {y : ℝ} (hy : 0 < y) : deriv X y < 0 := by
+  have hd := X_strict.antitoneOn.derivWithin_nonpos (x := y)
+  rw [derivWithin_of_mem_nhds (Ioi_mem_nhds hy)] at hd
+  apply lt_of_le_of_ne hd
+  intro he
+  have hh := inverse_derivative hy
+  rw [he, mul_zero] at hh
+  exact zero_ne_one hh
+theorem param_deriv {t : ℝ} (ht : 0 < t) :
+    HasDerivAt param (deriv X (exp t - 1) * exp t) t := by
+  have hx := (X_smooth (exp_sub_pos ht)).differentiableAt (by simp)
+  exact hx.hasDerivAt.comp t ((Real.hasDerivAt_exp t).sub_const 1)
+theorem param_deriv_neg {t : ℝ} (ht : 0 < t) : deriv param t < 0 := by
+  rw [(param_deriv ht).deriv]
+  exact mul_neg_of_neg_of_pos (X_deriv_neg (exp_sub_pos ht)) (Real.exp_pos t)
+theorem param_deriv_ne {t : ℝ} (ht : 0 < t) : deriv param t ≠ 0 :=
+  (param_deriv_neg ht).ne
+theorem param_at_zero : Tendsto param (𝓝[>] (0 : ℝ)) (𝓝 1) := by
+  apply tendsto_order.mpr
+  constructor
+  · intro b hb
+    obtain ⟨u, hu, hu'⟩ := exists_between (max_lt (show (0 : ℝ) < 1 by norm_num) hb)
+    obtain ⟨t, ht, htu⟩ := (show Ioo (0 : ℝ) 1 ⊆ param '' Ioi 0 from param_image.ge)
+      (show u ∈ Ioo (0 : ℝ) 1 from ⟨(max_lt_iff.mp hu).1, hu'⟩)
+    have ht' : 0 < t := ht
+    filter_upwards [eventually_mem_nhdsWithin,
+      (eventually_lt_nhds ht').filter_mono nhdsWithin_le_nhds] with z hz hzt
+    exact lt_trans (max_lt_iff.mp hu).2 (htu ▸ param_strict hz ht hzt)
+  · intro b hb
+    filter_upwards [eventually_mem_nhdsWithin] with z hz
+    exact lt_trans (param_mem hz).2 hb
+theorem param_at_top : Tendsto param atTop (𝓝 0) := by
+  apply tendsto_order.mpr
+  constructor
+  · intro b hb
+    filter_upwards [eventually_gt_atTop (0 : ℝ)] with z hz
+    exact lt_trans hb (param_mem hz).1
+  · intro b hb
+    obtain ⟨u, hu, hu'⟩ := exists_between (lt_min hb (show (0 : ℝ) < 1 by norm_num))
+    obtain ⟨t, ht, htu⟩ := (show Ioo (0 : ℝ) 1 ⊆ param '' Ioi 0 from param_image.ge)
+      (show u ∈ Ioo (0 : ℝ) 1 from ⟨hu, (lt_min_iff.mp hu').2⟩)
+    filter_upwards [eventually_gt_atTop t] with z hz
+    have hp : 0 < z := lt_trans ht hz
+    exact lt_trans (htu ▸ param_strict ht hp hz) (lt_min_iff.mp hu').1
+end Coupon.RootParam
 namespace Coupon.ExactInterpolation
 open Real Complex
 noncomputable section
@@ -3709,6 +5712,163 @@ theorem radius_limit (S : Settings C u c δ ε) {η : ℝ} (hη : 0 < η) :
   exact bound.trans_lt (hT (size a i) (by linarith only [hsize,hL]))
 end
 end Coupon.SaddleRelative
+namespace Coupon.TubeInterpolation
+open Set Metric LogConjugate UniformSaddle SaddleArcs ContourAnalytic SaddleRelative
+open scoped ComplexConjugate
+noncomputable section
+theorem conjugate (A : List ℝ) (z : ℂ) : B A (conj z) = conj (B A z) := by
+  induction A with
+  | nil => simp [B]
+  | cons a A ih =>
+    change (Complex.exp (conj z) + (a:ℂ))*B A (conj z) =
+      conj ((Complex.exp z+(a:ℂ))*B A z)
+    rw [map_mul,map_add,Complex.conj_ofReal,Complex.exp_conj,ih]
+variable {a C u c δ ε : ℝ} {n l : ℕ} {g : List ℕ} {A : List ℝ}
+    {x : Ici a → ℝ} {Z : ℂ → ℂ}
+theorem real_branch (M : Model a u c δ n l g A x Z) (t : ℝ) :
+    F A t = (ExactInterpolation.psi (B A) t : ℂ) ∧
+    ∃ b : ℝ, 0 < b ∧ B A (Real.exp t) = (b:ℂ) := by
+  have h : B A (Real.exp t) = (Real.exp (SaddleFamily.field l g t):ℂ) := by
+    rw [Complex.ofReal_exp,exponential A M.range t (by simp), M.field,Complex.ofReal_exp]
+  refine ⟨?_,_,Real.exp_pos _,h⟩
+  rw [M.field,ExactInterpolation.psi,h,Complex.ofReal_re,Real.log_exp]
+theorem branch (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
+    {α : ℂ} (ha : α ∈ window a C ε n) :
+    AnalyticAt ℂ (F A) (Z α) ∧ Complex.exp (F A (Z α)) = B A (Complex.exp (Z α)) := by
+  obtain ⟨i,_,hi⟩ := ha
+  obtain ⟨p,_,_,_,q⟩ := M.bounds.2 i
+  have t := inner p S.dpos S.small (q α (ball_subset_ball S.inverse hi)).1
+  have h : ‖Z α - (x i:ℂ)‖ < 1/16 := by linarith
+  exact ⟨(hol A M.range (x i)).analyticOnNhd isOpen_ball _ (by
+    rwa [mem_ball,dist_eq_norm]),(exponential A M.range (x i) h).symm⟩
+theorem axis (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
+    {t : ℝ} (ht : (t:ℂ) ∈ window a C ε n) :
+    ∃ z : ℝ, Z t = (z:ℂ) := by
+  obtain ⟨i,_,hi⟩ := ht
+  obtain ⟨p,_,_,_,q⟩ := M.bounds.2 i
+  obtain ⟨mem,eq,uniq,_⟩ := q t (ball_subset_ball S.inverse hi)
+  have b := inner p S.dpos S.small mem
+  have h : conj (Z t) = Z t := by
+    apply uniq _ (QuantInverse.real_disk mem).1
+    rw [deriv_conj A M.range (x i) _ (by linarith),eq,map_mul,
+      Complex.conj_natCast,Complex.conj_ofReal]
+  exact ⟨(Z t).re,Complex.ext rfl (Complex.conj_eq_iff_im.mp h)⟩
+theorem integral_positive (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
+    (large : constant C u c δ ^ 2 < n) {t : ℝ} (ht : (t:ℂ) ∈ window a C ε n) :
+    0 < (IB (B A) (B A) n (Complex.exp ∘ Z) t).re ∧
+    (IB (B A) (B A) n (Complex.exp ∘ Z) t).im = 0 ∧
+    LB (B A) (F A) Z n t = (ExactInterpolation.LB (B A) n t (Z t).re : ℂ) := by
+  obtain ⟨z,hz⟩ := axis S M ht
+  have he := (relative S M large ht).1
+  have hr : (Complex.exp ∘ Z) (t:ℂ) = (Real.exp z:ℂ) := by
+    rw [Function.comp_apply,hz,Complex.ofReal_exp]
+  have sym := conjugate A
+  refine ⟨positive_of_relative sym (entire A).continuous n hr (root_nonneg _) he,
+    Complex.conj_eq_iff_im.mp (IB_conj sym sym (entire A).continuous n hr),?_⟩
+  rw [hz,Complex.ofReal_re]
+  exact LB_real (entire A) sym n hz (real_branch M z).1 he
+theorem grid (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
+    (large : constant C u c δ ^ 2 < n)
+    (P : ℂ → ℂ) (hP : Differentiable ℂ P) (d : ℕ)
+    (hd : (((d:ℝ)/n:ℝ):ℂ) ∈ window a C ε n) :
+    let t := (((d:ℝ)/n:ℝ):ℂ)
+    0 < (ExactInterpolation.coeff (B A) d).re ∧
+    (ExactInterpolation.coeff (B A) d).im = 0 ∧
+    LB (B A) (F A) Z n t = (Real.log (ExactInterpolation.coeff (B A) d).re : ℂ) ∧
+    IB (B A) P n (Complex.exp ∘ Z) t / IB (B A) (B A) n (Complex.exp ∘ Z) t =
+      ExactInterpolation.coeff P d / ExactInterpolation.coeff (B A) d := by
+  obtain ⟨z,hz⟩ := axis S M hd
+  obtain ⟨e,b,hb,h⟩ := real_branch M z
+  exact saddle_interpolation (entire A) hP (conjugate A) n d M.positive hz hb h e
+    (relative S M large hd).1
+theorem holomorphic (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
+    (large : constant C u c δ ^ 2 < n) (P : ℂ → ℂ) (hP : Differentiable ℂ P) :
+    AnalyticOnNhd ℂ (IB (B A) P n (Complex.exp ∘ Z)) (window a C ε n) ∧
+    AnalyticOnNhd ℂ (LB (B A) (F A) Z n) (window a C ε n) ∧
+    AnalyticOnNhd ℂ (fun α => IB (B A) P n (Complex.exp ∘ Z) α /
+      IB (B A) (B A) n (Complex.exp ∘ Z) α) (window a C ε n) :=
+  saddle_log (opened a C ε n) (entire A) hP (M.bounds.1.mono (inside S))
+    (fun _ h => (branch S M h).1) (fun _ h => (branch S M h).2)
+    n (fun _ h => (relative S M large h).1)
+theorem real_product (M : Model a u c δ n l g A x Z) (t : ℝ) :
+    B A t = (((Real.exp t-1)^l * LogSwitch.coverProduct (Real.exp t-1) g : ℝ):ℂ) := by
+  rw [M.product]
+  suffices ∀ L : List ℝ, B L t =
+      (((L.map fun j => Real.exp t-1+1+j).prod:ℝ):ℂ) from this A
+  intro L
+  induction L with
+  | nil => simp [B]
+  | cons a L ih =>
+    simp only [List.map_cons,List.prod_cons,Complex.ofReal_mul]
+    change (Complex.exp t+(a:ℂ))*B L t = _
+    rw [ih,sub_add_cancel,Complex.ofReal_add,Complex.ofReal_exp]
+structure Conclusion (a C ε c V K : ℝ) (n l : ℕ) (g : List ℕ)
+    (A : List ℝ) (Z : ℂ → ℂ) : Prop where
+  product : ∀ t : ℝ, B A t =
+    (((Real.exp t-1)^l * LogSwitch.coverProduct (Real.exp t-1) g : ℝ):ℂ)
+  entire : Differentiable ℂ (B A)
+  saddle : AnalyticOnNhd ℂ Z (window a C ε n)
+  branch : ∀ α ∈ window a C ε n,
+    AnalyticAt ℂ (F A) (Z α) ∧ Complex.exp (F A (Z α)) = B A (Complex.exp (Z α))
+  bounds : ∀ α ∈ window a C ε n,
+    1/2 ≤ 1+α.re ∧ deriv (F A) (Z α) = (n:ℂ)*α ∧
+    c*n*(1+α.re) ≤ (deriv (deriv (F A)) (Z α)).re ∧
+    ‖deriv (deriv (F A)) (Z α)‖ ≤ V*n*(1+α.re)
+  gaussian_error : ∀ α ∈ window a C ε n,
+    let val := ‖IB (B A) (B A) n (Complex.exp ∘ Z) α * gaussian (F A) Z α - 1‖
+    val < 1 ∧ val ≤ K / Real.sqrt (n*(1+α.re))
+  integrals : ∀ P : ℂ → ℂ, Differentiable ℂ P →
+    AnalyticOnNhd ℂ (IB (B A) P n (Complex.exp ∘ Z)) (window a C ε n) ∧
+    AnalyticOnNhd ℂ (LB (B A) (F A) Z n) (window a C ε n) ∧
+    AnalyticOnNhd ℂ (fun α => IB (B A) P n (Complex.exp ∘ Z) α /
+      IB (B A) (B A) n (Complex.exp ∘ Z) α) (window a C ε n)
+  real_axis : ∀ t : ℝ, (t:ℂ) ∈ window a C ε n →
+    (∃ z : ℝ, Z t = (z:ℂ)) ∧
+    0 < (IB (B A) (B A) n (Complex.exp ∘ Z) t).re ∧
+    (IB (B A) (B A) n (Complex.exp ∘ Z) t).im = 0 ∧
+    LB (B A) (F A) Z n t = (ExactInterpolation.LB (B A) n t (Z t).re : ℂ)
+  grid : ∀ P : ℂ → ℂ, Differentiable ℂ P → ∀ d : ℕ,
+    (((d:ℝ)/n:ℝ):ℂ) ∈ window a C ε n →
+    let t := (((d:ℝ)/n:ℝ):ℂ)
+    0 < (ExactInterpolation.coeff (B A) d).re ∧
+    (ExactInterpolation.coeff (B A) d).im = 0 ∧
+    LB (B A) (F A) Z n t = (Real.log (ExactInterpolation.coeff (B A) d).re : ℂ) ∧
+    IB (B A) P n (Complex.exp ∘ Z) t / IB (B A) (B A) n (Complex.exp ∘ Z) t =
+      ExactInterpolation.coeff P d / ExactInterpolation.coeff (B A) d
+theorem conclude (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
+    (large : constant C u c δ ^ 2 < n) :
+    Conclusion a C ε (c/4) (2*coef u 2) (2*constant C u c δ) n l g A Z :=
+  ⟨real_product M, entire A, M.bounds.1.mono (inside S),
+    fun _ h => branch S M h, fun _ h => curvature S M h,
+    fun _ h => relative S M large h, holomorphic S M large,
+    fun _ h => ⟨axis S M h,integral_positive S M large h⟩, grid S M large⟩
+theorem uniform_contour (ha : 1/2 < a) (hC : 0 < C) :
+    ∃ (ε c V K : ℝ) (n₀ : ℕ) (L : Set.Ioi (0:ℝ) → ℝ),
+      0 < ε ∧ 0 < c ∧ 0 < V ∧ 0 ≤ K ∧ 0 < n₀ ∧
+      ∀ n : ℕ, n₀ ≤ n →
+        IsOpen (window a C ε n) ∧
+        (∀ t ∈ Set.Icc a (C * Real.log n), ball (t:ℂ) ε ⊆ window a C ε n) ∧
+        ∀ (l : ℕ) (g : List ℕ), SaddleFamily.even g → 2*l+g.sum = n →
+        ∃ A Z, Conclusion a C ε c V K n l g A Z ∧
+        ∀ η : Set.Ioi (0:ℝ), ∀ α ∈ window a C ε n, L η ≤ α.re →
+          ‖Complex.exp (Z α) - (n:ℂ)*α/((n-l:ℕ):ℂ)‖ < η.val := by
+  obtain ⟨u,c,δ,ε,S,family⟩ := choose_settings ha hC
+  obtain ⟨m,hm⟩ := exists_nat_gt (constant C u c δ ^ 2)
+  choose L lim using fun η : Set.Ioi (0:ℝ) => radius_limit (a := a) S η.property
+  have hc := S.cpos
+  have hv := coef_pos S.upos 2
+  have hk : 0 ≤ constant C u c δ := by unfold constant; positivity
+  refine ⟨ε,c/4,2*coef u 2,2*constant C u c δ,m+1,L,
+    S.epos,by positivity,by positivity,by positivity,by omega,?_⟩
+  intro n hn
+  refine ⟨opened a C ε n,fun _ ht => thickening ht,?_⟩
+  intro l g hg he
+  obtain ⟨A,x,Z,M⟩ := family l g hg n (by omega) he
+  have big : constant C u c δ ^ 2 < n :=
+    hm.trans_le (by exact_mod_cast (show m ≤ n by omega))
+  exact ⟨A,Z,conclude S M big,fun η => lim η M⟩
+end
+end Coupon.TubeInterpolation
 namespace Coupon.GraphField
 open Real Set Metric SaddleFamily UniformSaddle LogConjugate DiskEstimates
 noncomputable section
@@ -3827,136 +5987,1048 @@ theorem pad_second {w v : List ℕ} (hw : even w) (hv : even v) (m : ℕ) :
     (regular hv t).2.1.hasDerivAt).deriv
 end
 end Coupon.GraphField
-namespace Coupon.RootParam
-open Real Set Filter Coupon.LogSwitch
-open scoped Topology ContDiff
-noncomputable def param (t : ℝ) : ℝ := X (exp t - 1)
-noncomputable def back (x : ℝ) : ℝ := (1 - √x)^2 / √x
-theorem sqrt_bounds {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : 0 < √x ∧ √x < 1 := by
-  exact ⟨Real.sqrt_pos.mpr hx.1, by simpa using Real.sqrt_lt_sqrt hx.1.le hx.2⟩
-theorem back_pos {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : 0 < back x := by
-  obtain ⟨hp, hl⟩ := sqrt_bounds hx
-  exact div_pos (pow_pos (sub_pos.mpr hl) 2) hp
-theorem back_strict : StrictAntiOn back (Ioo (0 : ℝ) 1) := by
-  intro x hx z hz h
-  obtain ⟨hp, hl⟩ := sqrt_bounds hx
-  have ha := Real.sqrt_lt_sqrt hx.1.le h
-  have hb := (sqrt_bounds hz).2
-  exact div_lt_div₀ ((sq_lt_sq₀ (sub_nonneg.mpr hb.le) (sub_nonneg.mpr hl.le)).mpr
-    (sub_lt_sub_left ha 1)) ha.le (sq_nonneg _) hp
-theorem X_mem {y : ℝ} (hy : 0 < y) : X y ∈ Ioo (0 : ℝ) 1 :=
-  (root_bounds hy).2.2
-theorem back_X {y : ℝ} (hy : 0 < y) : back (X y) = y :=
-  (root_relations hy).2.2.symm
-theorem X_back {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : X (back x) = x :=
-  back_strict.injOn (X_mem (back_pos hx)) hx (back_X (back_pos hx))
-theorem X_strict : StrictAntiOn X (Ioi (0 : ℝ)) := by
-  intro y hy z hz h
-  apply (back_strict.lt_iff_gt (X_mem hy) (X_mem hz)).mp
-  rwa [back_X hy, back_X hz]
-theorem X_image : X '' Ioi (0 : ℝ) = Ioo 0 1 := by
-  apply Set.Subset.antisymm
-  · rintro _ ⟨y, hy, rfl⟩
-    exact X_mem hy
-  · intro x hx
-    exact ⟨back x, back_pos hx, X_back hx⟩
-theorem exp_sub_pos {t : ℝ} (ht : 0 < t) : 0 < exp t - 1 :=
-  sub_pos.mpr (Real.one_lt_exp_iff.mpr ht)
-theorem param_mem {t : ℝ} (ht : 0 < t) : param t ∈ Ioo (0 : ℝ) 1 :=
-  X_mem (exp_sub_pos ht)
-theorem param_strict : StrictAntiOn param (Ioi (0 : ℝ)) := by
-  intro t ht s hs h
-  exact X_strict (exp_sub_pos ht) (exp_sub_pos hs) (sub_lt_sub_right (Real.exp_lt_exp.mpr h) 1)
-theorem param_preimage {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) :
-    0 < log (back x + 1) ∧ param (log (back x + 1)) = x := by
-  have hp := back_pos hx
-  refine ⟨Real.log_pos (by linarith), ?_⟩
-  rw [param, Real.exp_log (by linarith), add_sub_cancel_right, X_back hx]
-theorem param_image : param '' Ioi (0 : ℝ) = Ioo 0 1 := by
-  apply Set.Subset.antisymm
-  · rintro _ ⟨t, ht, rfl⟩
-    exact param_mem ht
-  · intro x hx
-    exact ⟨log (back x + 1), param_preimage hx⟩
-theorem sqrt_smooth {z : ℝ} (hz : 0 < z) : ContDiffAt ℝ ∞ Real.sqrt z := by
-  have h : ContDiffAt ℝ ∞ (fun a : ℝ => exp (log a / 2)) z :=
-    Real.contDiff_exp.contDiffAt.comp z
-      ((Real.contDiffAt_log.mpr hz.ne').div_const 2)
-  apply h.congr_of_eventuallyEq
-  filter_upwards [eventually_gt_nhds hz] with a ha
-  rw [Real.exp_half, Real.exp_log ha]
-theorem X_smooth {y : ℝ} (hy : 0 < y) : ContDiffAt ℝ ∞ X y := by
-  have hd : ContDiffAt ℝ ∞ (fun a : ℝ => a^2 + 4*a) y :=
-    (contDiffAt_id.pow 2).add (contDiffAt_const.mul contDiffAt_id)
-  have hs : ContDiffAt ℝ ∞ (fun a : ℝ => √(a^2 + 4*a)) y :=
-    (sqrt_smooth (by positivity)).comp y hd
-  have hu : ContDiffAt ℝ ∞ U y := (contDiffAt_id.add hs).div_const 2
-  have hv : ContDiffAt ℝ ∞ V y := (contDiffAt_id.sub hs).div_const 2
-  exact (hv.div hu (root_bounds hy).1.ne').pow 2
-theorem back_smooth {x : ℝ} (hx : 0 < x) : ContDiffAt ℝ ∞ back x := by
-  have hs := sqrt_smooth hx
-  exact ((contDiffAt_const.sub hs).pow 2).div hs (Real.sqrt_pos.mpr hx).ne'
-theorem param_smooth {t : ℝ} (ht : 0 < t) : ContDiffAt ℝ ∞ param t :=
-  (X_smooth (exp_sub_pos ht)).comp t (Real.contDiff_exp.contDiffAt.sub contDiffAt_const)
-theorem param_smoothOn : ContDiffOn ℝ ∞ param (Ioi (0 : ℝ)) :=
-  fun _ ht => (param_smooth ht).contDiffWithinAt
-theorem param_continuous : ContinuousOn param (Ioi (0 : ℝ)) :=
-  param_smoothOn.continuousOn
-theorem X_continuous : ContinuousOn X (Ioi (0 : ℝ)) :=
-  fun _ hy => (X_smooth hy).continuousAt.continuousWithinAt
-theorem inverse_derivative {y : ℝ} (hy : 0 < y) :
-    deriv back (X y) * deriv X y = 1 := by
-  have hb := (back_smooth (X_mem hy).1).differentiableAt (by simp)
-  have hx := (X_smooth hy).differentiableAt (by simp)
-  have h : (back ∘ X) =ᶠ[𝓝 y] id := by
-    filter_upwards [eventually_gt_nhds hy] with z hz
-    exact back_X hz
-  rw [← deriv_comp y hb hx, h.deriv_eq, deriv_id]
-theorem X_deriv_neg {y : ℝ} (hy : 0 < y) : deriv X y < 0 := by
-  have hd := X_strict.antitoneOn.derivWithin_nonpos (x := y)
-  rw [derivWithin_of_mem_nhds (Ioi_mem_nhds hy)] at hd
-  apply lt_of_le_of_ne hd
-  intro he
-  have hh := inverse_derivative hy
-  rw [he, mul_zero] at hh
-  exact zero_ne_one hh
-theorem param_deriv {t : ℝ} (ht : 0 < t) :
-    HasDerivAt param (deriv X (exp t - 1) * exp t) t := by
-  have hx := (X_smooth (exp_sub_pos ht)).differentiableAt (by simp)
-  exact hx.hasDerivAt.comp t ((Real.hasDerivAt_exp t).sub_const 1)
-theorem param_deriv_neg {t : ℝ} (ht : 0 < t) : deriv param t < 0 := by
-  rw [(param_deriv ht).deriv]
-  exact mul_neg_of_neg_of_pos (X_deriv_neg (exp_sub_pos ht)) (Real.exp_pos t)
-theorem param_deriv_ne {t : ℝ} (ht : 0 < t) : deriv param t ≠ 0 :=
-  (param_deriv_neg ht).ne
-theorem param_at_zero : Tendsto param (𝓝[>] (0 : ℝ)) (𝓝 1) := by
-  apply tendsto_order.mpr
-  constructor
-  · intro b hb
-    obtain ⟨u, hu, hu'⟩ := exists_between (max_lt (show (0 : ℝ) < 1 by norm_num) hb)
-    obtain ⟨t, ht, htu⟩ := (show Ioo (0 : ℝ) 1 ⊆ param '' Ioi 0 from param_image.ge)
-      (show u ∈ Ioo (0 : ℝ) 1 from ⟨(max_lt_iff.mp hu).1, hu'⟩)
-    have ht' : 0 < t := ht
-    filter_upwards [eventually_mem_nhdsWithin,
-      (eventually_lt_nhds ht').filter_mono nhdsWithin_le_nhds] with z hz hzt
-    exact lt_trans (max_lt_iff.mp hu).2 (htu ▸ param_strict hz ht hzt)
-  · intro b hb
-    filter_upwards [eventually_mem_nhdsWithin] with z hz
-    exact lt_trans (param_mem hz).2 hb
-theorem param_at_top : Tendsto param atTop (𝓝 0) := by
-  apply tendsto_order.mpr
-  constructor
-  · intro b hb
-    filter_upwards [eventually_gt_atTop (0 : ℝ)] with z hz
-    exact lt_trans hb (param_mem hz).1
-  · intro b hb
-    obtain ⟨u, hu, hu'⟩ := exists_between (lt_min hb (show (0 : ℝ) < 1 by norm_num))
-    obtain ⟨t, ht, htu⟩ := (show Ioo (0 : ℝ) 1 ⊆ param '' Ioi 0 from param_image.ge)
-      (show u ∈ Ioo (0 : ℝ) 1 from ⟨hu, (lt_min_iff.mp hu').2⟩)
-    filter_upwards [eventually_gt_atTop t] with z hz
-    have hp : 0 < z := lt_trans ht hz
-    exact lt_trans (htu ▸ param_strict ht hp hz) (lt_min_iff.mp hu').1
-end Coupon.RootParam
+namespace Coupon.PaddingError
+open Real Set
+noncomputable section
+def value (f g : ℝ → ℝ) (M d x : ℝ) := M*f x - d*x + g x
+def score (f g : ℝ → ℝ) (M d x : ℝ) := M*deriv f x + deriv g x - d
+def baseVar (f : ℝ → ℝ) (M x : ℝ) := M*deriv (deriv f) x
+def variance (f g : ℝ → ℝ) (M x : ℝ) := baseVar f M x + deriv (deriv g) x
+def twice (f : ℝ → ℝ) (x y : ℝ) : Prop :=
+  ∀ t ∈ uIcc x y, DifferentiableAt ℝ f t ∧ DifferentiableAt ℝ (deriv f) t
+theorem mvt {F D : ℝ → ℝ} {x y : ℝ}
+    (hd : ∀ t ∈ uIcc x y, HasDerivAt F (D t) t) :
+    ∃ t ∈ uIcc x y, F y - F x = D t * (y-x) := by
+  obtain ⟨t, ht, he⟩ := domain_mvt
+    (fun s hs => (hd s hs).hasFDerivAt.hasFDerivWithinAt)
+    (convex_uIcc x y) left_mem_uIcc right_mem_uIcc
+  rw [segment_eq_uIcc] at ht
+  exact ⟨t, ht, by simpa [mul_comm] using he⟩
+theorem value_deriv {f g : ℝ → ℝ} {M d x y : ℝ}
+    (hf : twice f x y) (hg : twice g x y) (t : ℝ) (ht : t ∈ uIcc x y) :
+    HasDerivAt (value f g M d) (score f g M d t) t := by
+  have hm := ((hf t ht).1.hasDerivAt.const_mul M)
+  have hl := (hasDerivAt_id' t).const_mul d
+  rw [mul_one] at hl
+  rw [score, add_sub_right_comm]
+  exact (hm.sub hl).add (hg t ht).1.hasDerivAt
+theorem score_deriv {f g : ℝ → ℝ} {M d x y : ℝ}
+    (hf : twice f x y) (hg : twice g x y) (t : ℝ) (ht : t ∈ uIcc x y) :
+    HasDerivAt (score f g M d) (variance f g M t) t :=
+  ((((hf t ht).2.hasDerivAt.const_mul M).add (hg t ht).2.hasDerivAt).sub_const d)
+theorem residual {f g : ℝ → ℝ} {M b α d x w K₁ K₂ : ℝ}
+    (hx : deriv f x = b*α) (hd : |d-M*b*α| ≤ K₁*w) (hg : |deriv g x| ≤ K₂*w) :
+    |score f g M d x| ≤ (K₁+K₂)*w := by
+  rw [score, hx, show M * (b*α) + deriv g x - d = -(d-M*b*α) + deriv g x by ring,
+      add_mul]
+  exact (abs_add_le _ _).trans (add_le_add (by rwa [abs_neg]) hg)
+theorem base_variation {f : ℝ → ℝ} {x y M C R : ℝ}
+    (hs : ∀ t ∈ uIcc x y, DifferentiableAt ℝ (deriv (deriv f)) t)
+    (hb : ∀ t ∈ uIcc x y, |M*deriv (deriv (deriv f)) t| ≤ C*R) :
+    |baseVar f M y - baseVar f M x| ≤ C*R*|y-x| := by
+  obtain ⟨t, ht, he⟩ := mvt (F := baseVar f M)
+    (D := fun t => M*deriv (deriv (deriv f)) t) (x := x) (y := y)
+    (fun t ht => (hs t ht).hasDerivAt.const_mul M)
+  rw [he, abs_mul]
+  exact mul_le_mul_of_nonneg_right (hb t ht) (abs_nonneg _)
+theorem displacement {D V : ℝ → ℝ} {x y c R K w : ℝ}
+    (hc : 0 < c) (hR : 0 < R)
+    (hd : ∀ t ∈ uIcc x y, HasDerivAt D (V t) t)
+    (hv : ∀ t ∈ uIcc x y, c*R ≤ V t)
+    (hx : |D x| ≤ K*w) (hy : D y = 0) :
+    |y-x| ≤ (K/c)*w/R := by
+  obtain ⟨t, ht, he⟩ := mvt hd
+  have hp : 0 < V t := (mul_pos hc hR).trans_le (hv t ht)
+  have h := congrArg abs he
+  rw [hy, zero_sub, abs_neg, abs_mul, abs_of_pos hp] at h
+  have hb := mul_le_mul_of_nonneg_right (hv t ht) (abs_nonneg (y-x))
+  have hle : c*R*|y-x| ≤ K*w := hb.trans (h.symm.le.trans hx)
+  rw [show K/c*w/R = K*w/(c*R) by ring, le_div_iff₀ (mul_pos hc hR), mul_comm]
+  exact hle
+theorem stationary_change {F D V : ℝ → ℝ} {x y c R K w : ℝ}
+    (hc : 0 < c) (hR : 0 < R)
+    (hf : ∀ t ∈ uIcc x y, HasDerivAt F (D t) t)
+    (hd : ∀ t ∈ uIcc x y, HasDerivAt D (V t) t)
+    (hv : ∀ t ∈ uIcc x y, c*R ≤ V t)
+    (hx : |D x| ≤ K*w) (hy : D y = 0) :
+    |F y - F x| ≤ (K^2/c)*w^2/R := by
+  have hm : MonotoneOn D (uIcc x y) := monotoneOn_of_hasDerivWithinAt_nonneg
+    (convex_uIcc x y) (fun t ht => (hd t ht).continuousAt.continuousWithinAt)
+    (fun t ht => (hd t (interior_subset ht)).hasDerivWithinAt)
+    (fun t ht => (mul_pos hc hR).le.trans (hv t (interior_subset ht)))
+  obtain ⟨t, ht, he⟩ := mvt hf
+  have hdt := hm.mapsTo_uIcc ht
+  rw [hy, mem_uIcc] at hdt
+  have hk := (abs_nonneg _).trans hx
+  have hbound : |D t| ≤ K*w := by
+    rw [abs_le] at hx ⊢
+    rcases hdt with h|h <;> constructor <;> linarith
+  rw [he, abs_mul]
+  exact (mul_le_mul hbound (displacement hc hR hd hv hx hy)
+    (abs_nonneg _) hk).trans_eq (by ring)
+theorem log_distance {L u v : ℝ} (hL : 0 < L) (hu : L ≤ u) (hv : L ≤ v) :
+    |Real.log v - Real.log u| ≤ |v-u|/L := by
+  have hlo (t : ℝ) (ht : t ∈ uIcc u v) : L ≤ t := by
+    rcases mem_uIcc.mp ht with h | h
+    · exact hu.trans h.1
+    · exact hv.trans h.1
+  obtain ⟨t, ht, he⟩ := mvt (F := Real.log) (D := fun t => t⁻¹)
+    (x := u) (y := v) (fun t ht => Real.hasDerivAt_log (hL.trans_le (hlo t ht)).ne')
+  have hpos := hL.trans_le (hlo t ht)
+  rw [he, abs_mul, abs_of_pos (inv_pos.mpr hpos), inv_mul_eq_div]
+  exact div_le_div_of_nonneg_left (abs_nonneg _) hL (hlo t ht)
+theorem log_relative {T ε : ℝ} (h : |T-1| ≤ ε) (he : ε ≤ 1/2) :
+    0 < T ∧ |Real.log T| ≤ 2*ε := by
+  have hlo : 1/2 ≤ T := by linarith [(abs_le.mp h).1]
+  have hd := log_distance (by norm_num : (0 : ℝ) < 1/2)
+    (by norm_num : (1:ℝ)/2 ≤ 1) hlo
+  rw [Real.log_one, sub_zero] at hd
+  exact ⟨by linarith, by linarith⟩
+theorem log_normalization {V J ε : ℝ} (hv : 0 < V)
+    (h : |J * √(2*π*V) - 1| ≤ ε) (he : ε ≤ 1/2) :
+    0 < J ∧ |Real.log J + (1/2)*Real.log (2*π*V)| ≤ 2*ε := by
+  have hp : 0 < 2*π*V := by positivity
+  have hs := Real.sqrt_pos.mpr hp
+  obtain ⟨hj, hl⟩ := log_relative h he
+  have hj' : 0 < J := pos_of_mul_pos_left hj hs.le
+  rw [Real.log_mul hj'.ne' hs.ne', Real.log_sqrt hp.le] at hl
+  exact ⟨hj', by rwa [one_div, inv_mul_eq_div]⟩
+theorem base_lower {f g : ℝ → ℝ} {M x c C R w : ℝ}
+    (hv : c*R ≤ variance f g M x) (hg : |deriv (deriv g) x| ≤ C*w)
+    (hsmall : C*w ≤ c*R/2) : c*R/2 ≤ baseVar f M x := by
+  unfold variance at hv
+  linarith [(abs_le.mp hg).2]
+theorem variance_change {f g : ℝ → ℝ} {M x y c C R w K : ℝ}
+    (hR : 0 < R) (hC : 0 ≤ C) (hxy : |y-x| ≤ (K/c)*w/R)
+    (hb : |baseVar f M y - baseVar f M x| ≤ C*R*|y-x|)
+    (hg : |deriv (deriv g) y| ≤ C*w) :
+    |variance f g M y - baseVar f M x| ≤ C*(1+K/c)*w := by
+  have h := hb.trans (mul_le_mul_of_nonneg_left hxy (mul_nonneg hC hR.le))
+  rw [variance, add_sub_right_comm]
+  exact ((abs_add_le _ _).trans (add_le_add h hg)).trans_eq (by field_simp; ring)
+theorem log_variance {u v c C K R w : ℝ}
+    (hc : 0 < c) (hR : 0 < R) (hu : c*R/2 ≤ u) (hv : c*R ≤ v)
+    (h : |v-u| ≤ C*(1+K/c)*w) :
+    |(1/2)*Real.log (2*π*v) - (1/2)*Real.log (2*π*u)| ≤
+      (C*(1+K/c)/c)*w/R := by
+  have hp := mul_pos hc hR
+  have hp' : 0 < c*R/2 := half_pos hp
+  have hu' := hp'.trans_le hu
+  have hv' := hp.trans_le hv
+  have hpi : 0 < 2*π := by positivity
+  have hh := log_distance hp' hu (show c*R/2 ≤ v by linarith)
+  rw [← mul_sub, Real.log_mul hpi.ne' hv'.ne', Real.log_mul hpi.ne' hu'.ne',
+      add_sub_add_left_eq_sub, abs_mul, abs_of_pos (by norm_num : (0:ℝ) < 1/2)]
+  have h₁ := hh.trans (div_le_div_of_nonneg_right h hp'.le)
+  exact (mul_le_mul_of_nonneg_left h₁ (by norm_num : (0:ℝ) ≤ 1/2)).trans_eq (by ring)
+def mainTerm (f g : ℝ → ℝ) (M d x : ℝ) :=
+  value f g M d x - (1/2)*Real.log (2*π*baseVar f M x)
+def budget (c C K : ℝ) : ℝ := K^2/c + C*(1+K/c)/c
+theorem budget_nonneg {c C K : ℝ} (hc : 0 < c) (hC : 0 ≤ C) (hK : 0 ≤ K) :
+    0 ≤ budget c C K := by unfold budget; positivity
+theorem combine {A B U V J Q c C K R w ε : ℝ}
+    (hc : 0 < c) (hC : 0 ≤ C) (hK : 0 ≤ K) (hR : 0 < R) (hw : 1 ≤ w)
+    (hstationary : |B-A| ≤ (K^2/c)*w^2/R)
+    (hvariance : |V-U| ≤ C*(1+K/c)*w) (hu : c*R/2 ≤ U) (hv : c*R ≤ V)
+    (hrel : |J*√(2*π*V) - 1| ≤ ε) (herr : ε ≤ 1/2)
+    (heq : Q = Real.exp B * J) :
+    0 < J ∧ 0 < Q ∧
+    |Real.log Q - (A - (1/2)*Real.log (2*π*U))| ≤ budget c C K * w^2/R + 2*ε := by
+  obtain ⟨hj, hlog⟩ := log_normalization ((mul_pos hc hR).trans_le hv) hrel herr
+  have hl := log_variance hc hR hu hv hvariance
+  have hle : w ≤ w^2 := by nlinarith
+  have hl' := hl.trans (div_le_div_of_nonneg_right
+    (mul_le_mul_of_nonneg_left hle (by positivity : 0 ≤ C*(1+K/c)/c)) hR.le)
+  refine ⟨hj, heq.symm ▸ mul_pos (Real.exp_pos _) hj, ?_⟩
+  rw [heq, Real.log_mul (Real.exp_pos _).ne' hj.ne', Real.log_exp]
+  unfold budget
+  rw [add_mul, add_div]
+  rw [abs_le] at hstationary hlog hl' ⊢
+  constructor <;> linarith
+theorem padding_of_residual {f g : ℝ → ℝ} {M d x y c C K R w ε J Q : ℝ}
+    (hc : 0 < c) (hC : 0 ≤ C) (hK : 0 ≤ K) (hR : 0 < R) (hw : 1 ≤ w)
+    (hf : twice f x y) (hg : twice g x y)
+    (hx : |score f g M d x| ≤ K*w) (hy : score f g M d y = 0)
+    (hv : ∀ t ∈ uIcc x y, c*R ≤ variance f g M t)
+    (hb : |baseVar f M y - baseVar f M x| ≤ C*R*|y-x|)
+    (hg₂ : ∀ t ∈ uIcc x y, |deriv (deriv g) t| ≤ C*w)
+    (hsmall : C*w ≤ c*R/2)
+    (hrel : |J*√(2*π*variance f g M y) - 1| ≤ ε) (herr : ε ≤ 1/2)
+    (heq : Q = Real.exp (value f g M d y) * J) :
+    |y-x| ≤ (K/c)*w/R ∧ 0 < J ∧ 0 < Q ∧
+    |Real.log Q - mainTerm f g M d x| ≤ budget c C K * w^2/R + 2*ε := by
+  have hD := score_deriv (M := M) (d := d) hf hg
+  have hxy := displacement hc hR hD hv hx hy
+  have hA := stationary_change hc hR (value_deriv hf hg) hD hv hx hy
+  have hV := variance_change hR hC hxy hb (hg₂ y right_mem_uIcc)
+  have hU := base_lower (hv x left_mem_uIcc) (hg₂ x left_mem_uIcc) hsmall
+  exact ⟨hxy, combine hc hC hK hR hw hA hV hU (hv y right_mem_uIcc) hrel herr heq⟩
+theorem rescale {M R D L w : ℝ} (hm : 0 < M) (hmr : M ≤ R)
+    (hD : 0 ≤ D) (hL : 0 ≤ L) :
+    D*w^2/R + 2*(L/√R) ≤ D*w^2/M + 2*L/√M := by
+  rw [mul_div_assoc 2 L]
+  exact add_le_add
+    (div_le_div_of_nonneg_left (mul_nonneg hD (sq_nonneg w)) hm hmr)
+    (mul_le_mul_of_nonneg_left
+      (div_le_div_of_nonneg_left hL (Real.sqrt_pos.mpr hm) (Real.sqrt_le_sqrt hmr))
+      (by norm_num))
+theorem padding_real {f g : ℝ → ℝ} {M b α d x y c C K₁ K₂ L w J Q : ℝ}
+    (hM : 0 < M) (hb : 1 ≤ b) (hw : 1 ≤ w)
+    (hc : 0 < c) (hC : 0 ≤ C) (hK₁ : 0 ≤ K₁) (hK₂ : 0 ≤ K₂) (hL : 0 ≤ L)
+    (hf : twice f x y) (hg : twice g x y)
+    (hx : deriv f x = b*α) (hd : |d-M*b*α| ≤ K₁*w) (hg₁ : |deriv g x| ≤ K₂*w)
+    (hy : M*deriv f y + deriv g y = d)
+    (hv : ∀ t ∈ uIcc x y, c*(M*b) ≤ variance f g M t)
+    (hf₃ : ∀ t ∈ uIcc x y, DifferentiableAt ℝ (deriv (deriv f)) t)
+    (h₃ : ∀ t ∈ uIcc x y, |M*deriv (deriv (deriv f)) t| ≤ C*(M*b))
+    (hg₂ : ∀ t ∈ uIcc x y, |deriv (deriv g) t| ≤ C*w)
+    (hsmall : C*w ≤ c*(M*b)/2)
+    (hrel : |J*√(2*π*variance f g M y) - 1| ≤ L/√(M*b))
+    (herr : L/√(M*b) ≤ 1/2)
+    (heq : Q = Real.exp (value f g M d y) * J) :
+    |y-x| ≤ ((K₁+K₂)/c)*w/(M*b) ∧ 0 < J ∧ 0 < Q ∧
+    |Real.log Q - mainTerm f g M d x| ≤
+      budget c C (K₁+K₂) * w^2/M + 2*L/√M := by
+  have hr := le_mul_of_one_le_right hM.le hb
+  have hk := add_nonneg hK₁ hK₂
+  obtain ⟨hxy, hj, hq, h⟩ := padding_of_residual hc hC hk (hM.trans_le hr) hw hf hg
+    (residual hx hd hg₁) (sub_eq_zero.mpr hy) hv (base_variation hf₃ h₃)
+    hg₂ hsmall hrel herr heq
+  exact ⟨hxy, hj, hq, h.trans (rescale hM hr (budget_nonneg hc hC hk) hL)⟩
+open scoped ComplexConjugate
+open ExactInterpolation
+theorem axis_reflection {B : ℂ → ℂ} (hB : Differentiable ℂ B)
+    (hr : ∀ t : ℝ, 0 < t → conj (B t) = B t) (z : ℂ) :
+    B (conj z) = conj (B z) := by
+  have hD : Differentiable ℂ (conj ∘ B ∘ conj) := by
+    intro t
+    simpa only [starRingEnd_self_apply] using (hB (conj t)).conj_conj
+  have hEq : EqOn B (conj ∘ B ∘ conj) univ := by
+    apply (hB.differentiableOn.analyticOnNhd isOpen_univ).eqOn_of_preconnected_of_mem_closure
+      (hD.differentiableOn.analyticOnNhd isOpen_univ) isPreconnected_univ (mem_univ (0 : ℂ))
+    rw [Metric.mem_closure_iff]
+    intro ε hε
+    have hhalf := half_pos hε
+    refine ⟨((ε/2 : ℝ) : ℂ), ⟨?_, ?_⟩, ?_⟩
+    · simp only [mem_ofPred_eq, Function.comp_apply, Complex.conj_ofReal, hr _ hhalf]
+    · exact Complex.ofReal_ne_zero.mpr hhalf.ne'
+    · rw [dist_zero_left, Complex.norm_real, Real.norm_eq_abs, abs_of_pos hhalf]
+      linarith
+  simpa only [Function.comp_apply, starRingEnd_self_apply] using hEq (mem_univ (conj z))
+def padded (B U : ℂ → ℂ) (M : ℕ) (t : ℂ) := B t ^ M * U t
+def axisLog (B : ℂ → ℂ) (f : ℝ → ℝ) : Prop :=
+  ∀ t : ℝ, B (Real.exp t) = ((Real.exp (f t) : ℝ) : ℂ)
+def normalized (P : ℂ → ℂ) (N d : ℕ) (y : ℝ) :=
+  IB P P N ((d : ℝ)/N) (Real.exp y)
+theorem padded_axis {B U : ℂ → ℂ} {f g : ℝ → ℝ} (hf : axisLog B f) (hg : axisLog U g)
+    (M : ℕ) (y : ℝ) :
+    padded B U M (Real.exp y) = ((Real.exp (M*f y + g y) : ℝ) : ℂ) := by
+  rw [padded, hf y, hg y, Real.exp_add, Real.exp_natCast_mul, Complex.ofReal_mul,
+    Complex.ofReal_pow]
+theorem iterated_conj {P : ℂ → ℂ} (hp : ∀ z, P (conj z) = conj (P z)) (d : ℕ) :
+    conj ∘ iteratedDeriv d P ∘ conj = iteratedDeriv d P := by
+  induction d with
+  | zero => funext z; simp [hp]
+  | succ d ih => rw [iteratedDeriv_succ, ← deriv_conj_conj, ih]
+theorem padded_coeff_real {B U : ℂ → ℂ}
+    (hb : ∀ z, B (conj z) = conj (B z)) (hu : ∀ z, U (conj z) = conj (U z)) (M d : ℕ) :
+    (coeff (padded B U M) d).im = 0 := by
+  have hp : ∀ z, padded B U M (conj z) = conj (padded B U M z) := by
+    intro z
+    rw [padded, padded, hb, hu, map_mul, map_pow]
+  have h := congrFun (iterated_conj hp d) 0
+  simp only [Function.comp_apply, map_zero] at h
+  apply Complex.conj_eq_iff_im.mp
+  rw [coeff, map_div₀, h, map_natCast]
+theorem extract_padded {B U : ℂ → ℂ} {f g : ℝ → ℝ}
+    (hB : Differentiable ℂ B) (hU : Differentiable ℂ U)
+    (hf : axisLog B f) (hg : axisLog U g)
+    {N : ℕ} (hn : 0 < N) (M d : ℕ) (y : ℝ) :
+    coeff (padded B U M) d =
+      (Real.exp (value f g M d y) : ℂ) * normalized (padded B U M) N d y := by
+  have hn' : (N : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
+  have hd : (N : ℝ) * ((d : ℝ)/N) = d := mul_div_cancel₀ _ hn'
+  have hp : Differentiable ℂ (padded B U M) := (hB.fun_pow M).mul hU
+  have hnz : padded B U M (Real.exp y) ≠ 0 := by
+    rw [padded_axis hf hg]; exact Complex.ofReal_ne_zero.mpr (Real.exp_pos _).ne'
+  have he : value f g M d y = (M:ℝ)*f y + g y - d*y := by unfold value; ring
+  rw [normalized, extract _ _ hp N d hd (Real.exp_pos y) hnz,
+      padded_axis hf hg, he, Real.exp_sub, Real.exp_natCast_mul,
+      Complex.ofReal_div, Complex.ofReal_pow]
+  have h₁ := Complex.ofReal_ne_zero.mpr (Real.exp_pos y).ne'
+  have h₂ := Complex.ofReal_ne_zero.mpr (Real.exp_pos ((M:ℝ)*f y + g y)).ne'
+  field_simp
+theorem reflection_of_axis {B : ℂ → ℂ} {f : ℝ → ℝ} (hB : Differentiable ℂ B)
+    (hf : axisLog B f) (z : ℂ) : B (conj z) = conj (B z) := by
+  apply axis_reflection hB _ z
+  intro t ht
+  have he := hf (Real.log t)
+  rw [Real.exp_log ht] at he
+  rw [he, Complex.conj_ofReal]
+theorem real_relative {J : ℂ} {V ε : ℝ}
+    (h : ‖J * (√(2*π*V) : ℂ) - 1‖ ≤ ε) :
+    |J.re * √(2*π*V) - 1| ≤ ε := by
+  have he := (Complex.abs_re_le_norm _).trans h
+  rwa [Complex.sub_re, Complex.re_mul_ofReal, Complex.one_re] at he
+end
+end Coupon.PaddingError
+namespace Coupon.CoefficientValue
+open Real Set Metric LogConjugate UniformSaddle SaddleArcs ContourAnalytic
+open SaddleRelative TubeInterpolation GraphField
+noncomputable section
+variable {a C u c δ ε : ℝ} {n : ℕ} {g : List ℕ} {A : List ℝ}
+    {x : Ici a → ℝ} {Z : ℂ → ℂ}
+theorem root_real {q : ℝ} (hq : 0 < q) :
+    principalRoot (2*(π:ℂ)*(q:ℂ)) = (√(2*π*q):ℂ) := by
+  rw [Real.sqrt_eq_rpow,Complex.ofReal_cpow (by positivity)]
+  unfold principalRoot
+  push_cast
+  rfl
+theorem coeff_axis (M : Model a u c δ n 0 g A x Z)
+    {d : ℕ} {y : ℝ} (hy : Z (((d:ℝ)/n:ℝ):ℂ) = (y:ℂ)) :
+    (ExactInterpolation.coeff (B A) d).re =
+      Real.exp (f g y - (d:ℝ)*y) *
+      (IB (B A) (B A) n (Complex.exp ∘ Z) (((d:ℝ)/n:ℝ):ℂ)).re := by
+  have hd : (n:ℝ)*((d:ℝ)/n) = d := mul_div_cancel₀ _ (by exact_mod_cast M.positive.ne')
+  have h : B A (Real.exp y) = (Real.exp (f g y):ℂ) := by
+    rw [Complex.ofReal_exp,exponential A M.range y (by simp),M.field,f,Complex.ofReal_exp]
+  have nz := Complex.ofReal_ne_zero.mpr (Real.exp_pos (f g y)).ne'
+  have ht : (Complex.exp ∘ Z) (((d:ℝ)/n:ℝ):ℂ) = (Real.exp y:ℂ) := by
+    rw [Function.comp_apply,hy,Complex.ofReal_exp]
+  have e : ExactInterpolation.coeff (B A) d =
+      (Real.exp (f g y - (d:ℝ)*y):ℂ) *
+        IB (B A) (B A) n (Complex.exp ∘ Z) (((d:ℝ)/n:ℝ):ℂ) := by
+    rw [IB_extract (B A) (entire A) n d hd (Real.exp_pos _) ht (by rwa [h]),
+      h,Real.exp_sub,Real.exp_natCast_mul,Complex.ofReal_div,Complex.ofReal_pow]
+    have hp := Complex.ofReal_ne_zero.mpr (Real.exp_pos y).ne'
+    field_simp
+  rw [e,Complex.re_ofReal_mul]
+theorem evaluation (S : Settings C u c δ ε) (M : Model a u c δ n 0 g A x Z)
+    (large : constant C u c δ ^ 2 < n) (d : ℕ)
+    (hlo : a ≤ (d:ℝ)/n) (hhi : (d:ℝ)/n ≤ C*Real.log n) :
+    ∃ y J : ℝ, deriv (f g) y = d ∧ u ≤ Real.exp y ∧ Real.exp y ≤ 2*(1+(d:ℝ)/n) ∧
+      |J*√(2*π*deriv (deriv (f g)) y) - 1| ≤ constant C u c δ / √n ∧
+      (ExactInterpolation.coeff (B A) d).re = Real.exp (f g y - (d:ℝ)*y)*J := by
+  let i : Ici a := ⟨(d:ℝ)/n,hlo⟩
+  let t := (centers a i:ℂ)
+  let y := x i
+  have hp := M.positive
+  have he : deriv (f g) y = d := by
+    rw [show deriv (f g) y = (n:ℝ)*((d:ℝ)/n) from (M.centers_eq i).1]
+    exact mul_div_cancel₀ _ (by exact_mod_cast hp.ne')
+  obtain ⟨hH,hl,hh,hz,q⟩ := M.bounds.2 i
+  have hα : t ∈ ball (centers a i:ℂ) ε := mem_ball_self S.epos
+  have b := (localized S M large i hhi hα).1
+  have k := (q t (ball_subset_ball S.inverse hα)).2.2.2.2.2.2.1
+  have hpos := S.cpos
+  have p : 0 < size a i := lt_of_lt_of_le zero_lt_one hH
+  have pos : 0 < (deriv (deriv (F A)) (Z t)).re := lt_of_lt_of_le (by positivity) k
+  have ee : deriv (deriv (F A)) (Z t) = ((deriv (deriv (f g)) y:ℝ):ℂ) := by
+    rw [show Z t = (y:ℂ) from hz,DiskEstimates.restrict_second (hol A M.range) M.field]
+    rfl
+  rw [ee,Complex.ofReal_re] at pos
+  have e : gaussian (F A) Z t = (√(2*π*deriv (deriv (f g)) y):ℂ) := by
+    rw [gaussian,ee,root_real pos]
+  rw [e] at b
+  have kn : 0 ≤ constant C u c δ := by unfold constant; positivity
+  have hs : (n:ℝ) ≤ n*size a i := le_mul_of_one_le_right (by positivity) hH
+  have hs' := div_le_div_of_nonneg_left kn (Real.sqrt_pos.mpr
+    (show 0 < (n:ℝ) by positivity)) (Real.sqrt_le_sqrt hs)
+  exact ⟨y,_,he,hl,hh,(PaddingError.real_relative b).trans hs',coeff_axis M hz⟩
+end
+end Coupon.CoefficientValue
+namespace Coupon.DensityWindow
+open Real Filter Asymptotics
+open scoped Topology
+theorem density_error {M b m N d α D K : ℝ} (hm : 0 ≤ m) (hn : 0 < N)
+    (hN : N = M*b+m) (ha : 0 ≤ α) (hD : α ≤ D)
+    (hd : |d-M*b*α| ≤ K*(m+1)) :
+    |d/N-α| ≤ (K+D)*(m+1)/N := by
+  have h : d/N-α = ((d-M*b*α) - m*α)/N := by
+    rw [eq_div_iff hn.ne', sub_mul, div_mul_cancel₀ _ hn.ne', hN]
+    ring
+  have hma : |m*α| ≤ D*(m+1) := by
+    rw [abs_of_nonneg (mul_nonneg hm ha)]
+    linarith [mul_le_mul_of_nonneg_left hD hm]
+  rw [h, abs_div, abs_of_pos hn, add_mul]
+  exact div_le_div_of_nonneg_right ((abs_sub _ _).trans (add_le_add hd hma)) hn.le
+theorem density {a₀ a α D m M b N K d : ℝ}
+    (ha₀ : 1/2 < a₀) (ha : a₀ < a) (hα : a ≤ α) (hD : α ≤ D)
+    (hm : 0 ≤ m) (hM : 1 ≤ M) (hb : 1 ≤ b) (hN : N = M*b+m)
+    (hK : 0 ≤ K) (hd : |d-M*b*α| ≤ K*(m+1))
+    (hsmall : (K+D)*(m+1) ≤ min 1 (a-a₀)*M) :
+    a₀ ≤ d/N ∧ d/N ≤ D+1 := by
+  have hM' : 0 < M := by linarith
+  have hMN : M ≤ N := by linarith [le_mul_of_one_le_right hM'.le hb]
+  have hn := hM'.trans_le hMN
+  have hlo : 0 < α := by linarith
+  have he := density_error hm hn hN hlo.le hD hd
+  have hu : 0 ≤ (K+D)*(m+1) :=
+    mul_nonneg (add_nonneg hK (hlo.trans_le hD).le) (by linarith)
+  have hc := he.trans ((div_le_div_of_nonneg_left hu hM' hMN).trans
+    ((div_le_iff₀ hM').mpr hsmall))
+  have he₁ := abs_le.mp (hc.trans (min_le_left _ _))
+  have he₂ := abs_le.mp (hc.trans (min_le_right _ _))
+  constructor <;> linarith
+theorem relative_small {M b L : ℝ} (hM : 0 < M) (hb : 1 ≤ b) (hL : 0 ≤ L)
+    (hs : (2*L)^2 ≤ M) : L / √(M*b) ≤ 1/2 := by
+  have hm := le_mul_of_one_le_right hM.le hb
+  have hp := hM.trans_le hm
+  have h := (Real.le_sqrt (by positivity : 0 ≤ 2*L) hp.le).mpr (hs.trans hm)
+  rw [div_le_iff₀ (Real.sqrt_pos.mpr hp)]
+  linarith
+variable {ι : Type*} {l : Filter ι} {M m : ι → ℝ}
+theorem relative_scale (hM : Tendsto M l atTop)
+    (hm : m =o[l] (fun i => √(M i))) :
+    Tendsto (fun i => (m i+1)/√(M i)) l (𝓝 0) := by
+  have hu := hm.tendsto_div_nhds_zero
+  have hv : Tendsto (fun i => 1 / √(M i)) l (𝓝 0) :=
+    tendsto_const_nhds.div_atTop (Real.tendsto_sqrt_atTop.comp hM)
+  simpa only [add_div, zero_add] using hu.add hv
+theorem linear_scale (hM : Tendsto M l atTop)
+    (hm : m =o[l] (fun i => √(M i))) :
+    Tendsto (fun i => (m i+1)/M i) l (𝓝 0) := by
+  have h := (relative_scale hM hm).div_atTop (Real.tendsto_sqrt_atTop.comp hM)
+  apply h.congr'
+  filter_upwards [hM.eventually (eventually_ge_atTop 0)] with i hi
+  simp only [Function.comp_apply, div_div, Real.mul_self_sqrt hi]
+theorem quadratic_scale (hM : Tendsto M l atTop)
+    (hm : m =o[l] (fun i => √(M i))) :
+    Tendsto (fun i => (m i+1)^2/M i) l (𝓝 0) := by
+  have h := (relative_scale hM hm).pow 2
+  rw [show (0:ℝ)^2 = 0 by norm_num] at h
+  apply h.congr'
+  filter_upwards [hM.eventually (eventually_ge_atTop 0)] with i hi
+  rw [div_pow, Real.sq_sqrt hi]
+theorem padding_error_tends_to_zero (hM : Tendsto M l atTop)
+    (hm : m =o[l] (fun i => √(M i))) (A L : ℝ) :
+    Tendsto (fun i => A*(m i+1)^2/M i + 2*L/√(M i)) l (𝓝 0) := by
+  have h₁ := (quadratic_scale hM hm).const_mul A
+  have h₂ : Tendsto (fun i => 2*L/√(M i)) l (𝓝 0) :=
+    tendsto_const_nhds.div_atTop (Real.tendsto_sqrt_atTop.comp hM)
+  simpa only [mul_div_assoc, mul_zero, zero_add] using h₁.add h₂
+theorem eventually_linear (hM : Tendsto M l atTop)
+    (hm : m =o[l] (fun i => √(M i))) (A : ℝ) {η : ℝ} (hη : 0 < η) :
+    ∀ᶠ i in l, A*(m i+1) ≤ η*M i := by
+  have h := (linear_scale hM hm).const_mul A
+  rw [mul_zero] at h
+  filter_upwards [h.eventually_le_const hη, hM.eventually (eventually_gt_atTop 0)] with i hi hp
+  rw [← mul_div_assoc] at hi
+  exact (div_le_iff₀ hp).mp hi
+theorem thresholds (hM : Tendsto M l atTop) (hm : m =o[l] (fun i => √(M i)))
+    {a₀ a c b L : ℝ} (ha : a₀ < a) (hc : 0 < c) (hb : 1 ≤ b) (hL : 0 ≤ L)
+    (K D C : ℝ) :
+    ∀ᶠ i in l, 1 ≤ M i ∧
+      (K+D)*(m i+1) ≤ min 1 (a-a₀)*M i ∧
+      C*(m i+1) ≤ c*(M i*b)/2 ∧ L/√(M i*b) ≤ 1/2 := by
+  have hs := eventually_linear hM hm (K+D) (lt_min one_pos (sub_pos.mpr ha))
+  have hc' := eventually_linear hM hm C (half_pos hc)
+  filter_upwards [hs, hc', hM.eventually (eventually_ge_atTop 1),
+    hM.eventually (eventually_ge_atTop ((2*L)^2))] with i hi hk hiM hiL
+  have hp : 0 < M i := by linarith
+  refine ⟨hiM, hi, ?_, relative_small hp hb hL hiL⟩
+  linarith [mul_le_mul_of_nonneg_left (le_mul_of_one_le_right hp.le hb) hc.le]
+theorem eventual_window (hM : Tendsto M l atTop) (hm : m =o[l] (fun i => √(M i)))
+    (hm₀ : ∀ᶠ i in l, 0 ≤ m i)
+    {a₀ a c b L K : ℝ} (ha₀ : 1/2 < a₀) (ha : a₀ < a) (hc : 0 < c)
+    (hb : 1 ≤ b) (hL : 0 ≤ L) (hK : 0 ≤ K) (D C : ℝ) :
+    ∀ᶠ i in l, 1 ≤ M i ∧ C*(m i+1) ≤ c*(M i*b)/2 ∧ L/√(M i*b) ≤ 1/2 ∧
+      ∀ α d : ℝ, a ≤ α → α ≤ D → |d-M i*b*α| ≤ K*(m i+1) →
+        a₀ ≤ d/(M i*b+m i) ∧ d/(M i*b+m i) ≤ D+1 := by
+  filter_upwards [thresholds hM hm ha hc hb hL K D C, hm₀] with i hi hi₀
+  obtain ⟨hiM, hs, hC, hrel⟩ := hi
+  refine ⟨hiM, hC, hrel, ?_⟩
+  intro α d hα hD hd
+  exact density ha₀ ha hα hD hi₀ hiM hb rfl hK hd hs
+end Coupon.DensityWindow
+namespace Coupon.CompactPadding
+open Real Set SaddleFamily UniformSaddle GraphField PaddingError
+open SaddleArcs SaddleRelative CoefficientValue
+noncomputable section
+def upper (u T : ℝ) := (coef u 1 + coef u 2 + coef u 3)*T
+theorem upper_pos {u T : ℝ} (hu : 0 < u) (hT : 0 < T) : 0 < upper u T := by
+  have h₁ := coef_pos hu 1
+  have h₂ := coef_pos hu 2
+  have h₃ := coef_pos hu 3
+  unfold upper
+  positivity
+theorem bounds {u T t : ℝ} (hu : 0 < u) (ht : u ≤ exp t) (ht' : exp t ≤ 2*T)
+    {g : List ℕ} (hg : even g) :
+    |deriv (f g) t| ≤ upper u T*g.sum ∧
+    |deriv (deriv (f g)) t| ≤ upper u T*g.sum ∧
+    |deriv (deriv (deriv (f g))) t| ≤ upper u T*g.sum := by
+  obtain ⟨a,b,c⟩ := derivatives hu ht ht' hg
+  have hT : 0 < T := by linarith
+  have h₁ := coef_pos hu 1
+  have h₂ := coef_pos hu 2
+  have h₃ := coef_pos hu 3
+  have up (v : ℝ) (h : v ≤ coef u 1 + coef u 2 + coef u 3) :
+      v*g.sum*T ≤ upper u T*g.sum := by
+    rw [upper,mul_right_comm v]
+    exact mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_right h hT.le) (by positivity)
+  exact ⟨a.trans (up _ (by linarith)),b.trans (up _ (by linarith)),c.trans (up _ (by linarith))⟩
+theorem radius_segment {u T x y t : ℝ} (hx : u ≤ exp x) (hx' : exp x ≤ 2*T)
+    (hy : u ≤ exp y) (hy' : exp y ≤ 2*T) (ht : t ∈ uIcc x y) :
+    u ≤ exp t ∧ exp t ≤ 2*T := by
+  rcases le_total x y with h | h
+  · rw [uIcc_of_le h] at ht
+    exact ⟨hx.trans (exp_le_exp.mpr ht.1),(exp_le_exp.mpr ht.2).trans hy'⟩
+  · rw [uIcc_comm,uIcc_of_le h] at ht
+    exact ⟨hy.trans (exp_le_exp.mpr ht.1),(exp_le_exp.mpr ht.2).trans hx'⟩
+variable {w v : List ℕ} {m d : ℕ} {u T α x y K L J Q : ℝ}
+theorem estimate (hw : even w) (hv : even v) (hb : 0 < w.sum) (hm : 0 < m)
+    (hu : 0 < u) (hT : 0 < T) (hK : 0 ≤ K) (hL : 0 ≤ L)
+    (hx : deriv (f w) x = w.sum*α) (hx₀ : u ≤ exp x) (hx₁ : exp x ≤ 2*T)
+    (hy : deriv (f (pad w v m)) y = d) (hy₀ : u ≤ exp y) (hy₁ : exp y ≤ 2*T)
+    (hd : |(d:ℝ)-m*w.sum*α| ≤ K*(v.sum+1:ℝ))
+    (hs : upper u T*(v.sum+1:ℝ) ≤ GraphField.floor u*((m:ℝ)*w.sum)/2)
+    (hrel : |J*√(2*π*deriv (deriv (f (pad w v m))) y) - 1| ≤ L/√((pad w v m).sum:ℝ))
+    (herr : L/√((m:ℝ)*w.sum) ≤ 1/2)
+    (he : Q = exp (f (pad w v m) y - (d:ℝ)*y)*J) :
+    |y-x| ≤ ((K+upper u T)/GraphField.floor u)*(v.sum+1:ℝ)/((m:ℝ)*w.sum) ∧
+    0 < J ∧ 0 < Q ∧
+    |Real.log Q - mainTerm (f w) (f v) m d x| ≤
+      budget (GraphField.floor u) (upper u T) (K+upper u T) * (v.sum+1:ℝ)^2/m + 2*L/√m := by
+  have np : 0 < (pad w v m).sum := by
+    rw [size_pad]
+    positivity
+  have nm : (m:ℝ)*w.sum ≤ (pad w v m).sum := by
+    rw [size_pad,Nat.cast_add,Nat.cast_mul]
+    exact le_add_of_nonneg_right (Nat.cast_nonneg v.sum)
+  have hc := GraphField.floor_pos hu
+  have hp := upper_pos hu hT
+  have mv : upper u T*v.sum ≤ upper u T*(v.sum+1:ℝ) := by linarith
+  have ints := fun t ht => radius_segment hx₀ hx₁ hy₀ hy₁ (t := t) ht
+  have all (t : ℝ) : variance (f w) (f v) m t = deriv (deriv (f (pad w v m))) t :=
+    (congrFun (pad_second hw hv m) t).symm
+  rw [pad_deriv hw hv m] at hy
+  have bd := div_le_div_of_nonneg_left hL (Real.sqrt_pos.mpr
+    (show 0 < (m:ℝ)*w.sum by positivity)) (Real.sqrt_le_sqrt nm)
+  refine padding_real (by positivity) (by exact_mod_cast hb)
+    (by exact le_add_of_nonneg_left (by positivity)) hc hp.le hK hp.le hL
+    (fun t _ => ⟨(regular hw t).1,(regular hw t).2.1⟩)
+    (fun t _ => ⟨(regular hv t).1,(regular hv t).2.1⟩)
+    hx hd ((bounds hu hx₀ hx₁ hv).1.trans mv) hy ?_
+    (fun t _ => (regular hw t).2.2) ?_ ?_ hs ?_ herr ?_
+  · intro t ht
+    rw [all]
+    exact (mul_le_mul_of_nonneg_left nm hc.le).trans
+      (lower hu (ints t ht).1 (pad_even hw hv m) np)
+  · intro t ht
+    rw [abs_mul, abs_of_nonneg (Nat.cast_nonneg _)]
+    have h := (bounds hu (ints t ht).1 (ints t ht).2 hw).2.2
+    exact (mul_le_mul_of_nonneg_left h (Nat.cast_nonneg m)).trans_eq (by ring)
+  · intro t ht
+    exact (bounds hu (ints t ht).1 (ints t ht).2 hv).2.1.trans mv
+  · rw [all]
+    exact hrel.trans bd
+  · rw [he,padded_field hw hv m,value]
+    simp only [add_sub_right_comm]
+end
+end Coupon.CompactPadding
+namespace Coupon.SeriesCoefficient
+open ExactInterpolation
+noncomputable section
+variable {P Q : ℂ → ℂ} {W p q : ℕ → ℝ} {f : ℝ → ℝ} {n : ℕ}
+theorem restrict_iterated (hP : Differentiable ℂ P) (hf : ∀ x : ℝ, P x = (f x:ℂ))
+    (d : ℕ) (x : ℝ) :
+    iteratedDeriv d P (x:ℂ) = ((iteratedDeriv d f x:ℝ):ℂ) := by
+  induction d generalizing P f with
+  | zero => simpa only [iteratedDeriv_zero] using hf x
+  | succ d ih =>
+    rw [iteratedDeriv_succ', iteratedDeriv_succ']
+    apply ih hP.deriv
+    intro y
+    have hr : HasDerivAt f (deriv P y).re y := by
+      simpa only [hf, Complex.ofReal_re] using (hP y).hasDerivAt.real_of_complex (z := y)
+    have hc : HasDerivAt (fun t : ℝ => (f t:ℂ)) (deriv P y) y := by
+      simpa only [hf] using (hP y).hasDerivAt.comp_ofReal (z := y)
+    rw [hr.deriv]
+    exact hc.unique hr.ofReal_comp
+theorem taylor {a : ℕ → ℝ} (hs : ∀ x : ℝ, HasSum (fun d => a d * x^d) (f x)) (d : ℕ) :
+    iteratedDeriv d f 0 / d.factorial = a d := by
+  have h : HasFPowerSeriesAt f (FormalMultilinearSeries.ofScalars ℝ a) 0 := by
+    refine ⟨1, ?_, one_pos, ?_⟩
+    · have h₁ := (hs 1).summable.norm
+      have e := (FormalMultilinearSeries.ofScalars ℝ a).le_radius_of_summable (r := 1)
+        (by simpa [FormalMultilinearSeries.ofScalars_norm] using h₁)
+      simpa using e
+    · intro x _
+      simpa only [FormalMultilinearSeries.ofScalars_apply_eq, smul_eq_mul, zero_add] using hs x
+  have an : AnalyticAt ℝ f 0 := ⟨_, h⟩
+  exact congrFun (FormalMultilinearSeries.ofScalars_series_injective ℝ ℝ
+    (an.hasFPowerSeriesAt.eq_formalMultilinearSeries h)) d
+theorem coeff_of_extension (hP : Differentiable ℂ P)
+    (hs : ∀ t : ℝ, HasSum (fun d : ℕ => W d * t^d / d.factorial) (f t))
+    (hf : ∀ t : ℝ, P t = (f t:ℂ)) (d : ℕ) :
+    coeff P d = ((W d / d.factorial : ℝ) : ℂ) := by
+  have ht : iteratedDeriv d f 0 / d.factorial = W d / d.factorial := by
+    apply taylor (a := fun j => W j / j.factorial)
+    intro t
+    refine (hs t).congr_fun ?_
+    intro j
+    ring
+  have h := restrict_iterated hP hf d 0
+  rw [Complex.ofReal_zero] at h
+  rw [coeff, h, ← ht, Complex.ofReal_div, Complex.ofReal_natCast]
+theorem coeff_of_series (hP : Differentiable ℂ P)
+    (hs : ∀ t : ℝ, HasSum (fun d : ℕ => W d * t^d / d.factorial) (P t).re)
+    (hi : ∀ t : ℝ, (P t).im = 0) (d : ℕ) :
+    coeff P d = ((W d / d.factorial : ℝ) : ℂ) :=
+  coeff_of_extension hP hs (fun t => Complex.ext rfl (hi t)) d
+structure Represents (P : ℂ → ℂ) (n : ℕ) (p : ℕ → ℝ) : Prop where
+  entire : Differentiable ℂ P
+  series : ∀ t : ℝ, HasSum (fun d : ℕ => (n:ℝ)^d * p d * t^d / d.factorial) (P t).re
+  real : ∀ t : ℝ, (P t).im = 0
+theorem of_real (hP : Differentiable ℂ P)
+    (hs : ∀ t : ℝ, HasSum (fun d : ℕ => (n:ℝ)^d * p d * t^d / d.factorial) (f t))
+    (hf : ∀ t : ℝ, P t = (f t:ℂ)) :
+    Represents P n p := by
+  refine ⟨hP, fun t => ?_, fun t => ?_⟩
+  · rw [hf, Complex.ofReal_re]
+    exact hs t
+  · rw [hf, Complex.ofReal_im]
+theorem prob_coeff (hp : Represents P n p) (d : ℕ) :
+    coeff P d = (((n:ℝ)^d * p d / d.factorial : ℝ) : ℂ) :=
+  coeff_of_series (W := fun j => (n:ℝ)^j * p j) hp.entire hp.series hp.real d
+def scale (n d : ℕ) : ℝ := (n:ℝ)^d / d.factorial
+theorem scale_pos (hn : 0 < n) (d : ℕ) : 0 < scale n d :=
+  div_pos (pow_pos (by exact_mod_cast hn) d) (by exact_mod_cast Nat.factorial_pos d)
+theorem coeff_re (hp : Represents P n p) (d : ℕ) :
+    (coeff P d).re = scale n d * p d := by
+  rw [prob_coeff hp, Complex.ofReal_re, scale]
+  ring
+theorem coeff_real (hp : Represents P n p) (d : ℕ) :
+    coeff P d = ((coeff P d).re:ℂ) := by
+  rw [prob_coeff hp, Complex.ofReal_re]
+theorem recover (hn : 0 < n) (hp : Represents P n p) (d : ℕ) :
+    (coeff P d).re / scale n d = p d := by
+  rw [coeff_re hp, mul_div_cancel_left₀ _ (scale_pos hn d).ne']
+theorem positive_iff (hn : 0 < n) (hp : Represents P n p) (d : ℕ) :
+    0 < (coeff P d).re ↔ 0 < p d := by
+  rw [coeff_re hp, mul_pos_iff_of_pos_left (scale_pos hn d)]
+theorem rank_iff (hn : 0 < n) (hp : Represents P n p) (hq : Represents Q n q) (d : ℕ) :
+    (coeff P d).re < (coeff Q d).re ↔ p d < q d := by
+  rw [coeff_re hp, coeff_re hq, mul_lt_mul_iff_right₀ (scale_pos hn d)]
+theorem tie_iff (hn : 0 < n) (hp : Represents P n p) (hq : Represents Q n q) (d : ℕ) :
+    coeff P d = coeff Q d ↔ p d = q d := by
+  rw [coeff_real hp, coeff_real hq, Complex.ofReal_inj, coeff_re hp, coeff_re hq,
+    mul_right_inj' (scale_pos hn d).ne']
+theorem ratio_real (hn : 0 < n) (hp : Represents P n p) (hq : Represents Q n q) (d : ℕ) :
+    (coeff P d).re / (coeff Q d).re = p d / q d := by
+  rw [coeff_re hp, coeff_re hq, mul_div_mul_left _ _ (scale_pos hn d).ne']
+theorem ratio (hn : 0 < n) (hp : Represents P n p) (hq : Represents Q n q) (d : ℕ) :
+    coeff P d / coeff Q d = ((p d / q d:ℝ):ℂ) := by
+  rw [coeff_real hp, coeff_real hq, ← Complex.ofReal_div, ratio_real hn hp hq]
+theorem exp_ratio (hn : 0 < n) (hp : Represents P n p) (hq : Represents Q n q)
+    (d : ℕ) (ha : 0 < p d) (hb : 0 < q d) :
+    Real.exp (Real.log (coeff P d).re - Real.log (coeff Q d).re) = p d / q d := by
+  rw [Real.exp_sub, Real.exp_log ((positive_iff hn hp d).mpr ha),
+    Real.exp_log ((positive_iff hn hq d).mpr hb), ratio_real hn hp hq]
+theorem axis (hp : Represents P n p) (t : ℝ) : P t = ((P t).re:ℂ) :=
+  Complex.ext rfl (hp.real t)
+theorem integral_value (hn : 0 < n) (hp : Represents P n p) (d : ℕ)
+    {B : ℂ → ℂ} {t b : ℝ} (ht : 0 < t) (hb : 0 < b) (eb : B t = b) :
+    IB B P n ((d:ℝ)/n) t = (((t^d * scale n d / b) * p d : ℝ):ℂ) := by
+  have hd : (n:ℝ) * ((d:ℝ) / n) = d :=
+    mul_div_cancel₀ _ (by exact_mod_cast hn.ne')
+  have hB : B t ≠ 0 := by rw [eb]; exact Complex.ofReal_ne_zero.mpr hb.ne'
+  rw [extract B P hp.entire n d hd ht hB, coeff_real hp, coeff_re hp, eb,
+    ← Complex.ofReal_pow, ← Complex.ofReal_mul, ← Complex.ofReal_div]
+  congr 1
+  ring
+theorem integral_rank_iff (hn : 0 < n) (hp : Represents P n p) (hq : Represents Q n q)
+    (d : ℕ) {B : ℂ → ℂ} {t b : ℝ} (ht : 0 < t) (hb : 0 < b) (eb : B t = b) :
+    (IB B P n ((d:ℝ)/n) t).re < (IB B Q n ((d:ℝ)/n) t).re ↔ p d < q d := by
+  have h := div_pos (mul_pos (pow_pos ht d) (scale_pos hn d)) hb
+  rw [integral_value hn hp d ht hb eb, integral_value hn hq d ht hb eb,
+    Complex.ofReal_re, Complex.ofReal_re, mul_lt_mul_iff_right₀ h]
+theorem integral_ratio (hn : 0 < n) (hp : Represents P n p) (hq : Represents Q n q)
+    (d : ℕ) {B : ℂ → ℂ} {t b : ℝ} (ht : 0 < t) (hb : 0 < b) (eb : B t = b) :
+    IB B P n ((d:ℝ)/n) t / IB B Q n ((d:ℝ)/n) t = ((p d / q d : ℝ):ℂ) := by
+  have h := div_pos (mul_pos (pow_pos ht d) (scale_pos hn d)) hb
+  rw [integral_value hn hp d ht hb eb, integral_value hn hq d ht hb eb,
+    ← Complex.ofReal_div, mul_div_mul_left _ _ h.ne']
+theorem self_positive_iff (hn : 0 < n) (hp : Represents P n p) (d : ℕ)
+    {t : ℝ} (ht : 0 < t) (hb : 0 < (P t).re) :
+    0 < (IB P P n ((d:ℝ)/n) t).re ↔ 0 < p d := by
+  have h := div_pos (mul_pos (pow_pos ht d) (scale_pos hn d)) hb
+  rw [integral_value hn hp d ht hb (axis hp t), Complex.ofReal_re, mul_pos_iff_of_pos_left h]
+theorem log_probability (hn : 0 < n) (hp : Represents P n p) (d : ℕ) (z : ℝ)
+    (hP : 0 < (P (Real.exp z)).re) (ha : 0 < p d) :
+    LB P n ((d:ℝ)/n) z = Real.log (scale n d) + Real.log (p d) := by
+  have hd : (n:ℝ) * ((d:ℝ) / n) = d :=
+    mul_div_cancel₀ _ (by exact_mod_cast hn.ne')
+  rw [log_identity P hp.entire n d hd hP ((positive_iff hn hp d).mpr ha)
+    (axis hp (Real.exp z)) (coeff_real hp d), coeff_re hp,
+    Real.log_mul (scale_pos hn d).ne' ha.ne']
+theorem log_gap (hn : 0 < n) (hp : Represents P n p) (hq : Represents Q n q)
+    (d : ℕ) (x y : ℝ) (hP : 0 < (P (Real.exp x)).re) (hQ : 0 < (Q (Real.exp y)).re)
+    (ha : 0 < p d) (hb : 0 < q d) :
+    LB P n ((d:ℝ)/n) x - LB Q n ((d:ℝ)/n) y = Real.log (p d) - Real.log (q d) := by
+  rw [log_probability hn hp d x hP ha, log_probability hn hq d y hQ hb]
+  ring
+theorem log_rank_iff (hn : 0 < n) (hp : Represents P n p) (hq : Represents Q n q)
+    (d : ℕ) (x y : ℝ) (hP : 0 < (P (Real.exp x)).re) (hQ : 0 < (Q (Real.exp y)).re)
+    (ha : 0 < p d) (hb : 0 < q d) :
+    LB P n ((d:ℝ)/n) x < LB Q n ((d:ℝ)/n) y ↔ p d < q d := by
+  rw [log_probability hn hp d x hP ha, log_probability hn hq d y hQ hb,
+    add_lt_add_iff_left, Real.log_lt_log_iff ha hb]
+theorem log_exp_ratio (hn : 0 < n) (hp : Represents P n p) (hq : Represents Q n q)
+    (d : ℕ) (x y : ℝ) (hP : 0 < (P (Real.exp x)).re) (hQ : 0 < (Q (Real.exp y)).re)
+    (ha : 0 < p d) (hb : 0 < q d) :
+    Real.exp (LB P n ((d:ℝ)/n) x - LB Q n ((d:ℝ)/n) y) = p d / q d := by
+  rw [log_gap hn hp hq d x y hP hQ ha hb, Real.exp_sub, Real.exp_log ha, Real.exp_log hb]
+theorem exp_threshold_iff (hn : 0 < n) (hp : Represents P n p) (hq : Represents Q n q)
+    (d : ℕ) (x y : ℝ) (hP : 0 < (P (Real.exp x)).re) (hQ : 0 < (Q (Real.exp y)).re)
+    (ha : 0 < p d) (hb : 0 < q d) (r : ℝ) :
+    r < LB P n ((d:ℝ)/n) x - LB Q n ((d:ℝ)/n) y ↔ Real.exp r * q d < p d := by
+  rw [← Real.exp_lt_exp, log_exp_ratio hn hp hq d x y hP hQ ha hb, lt_div_iff₀ hb]
+theorem comparison_from_integrals (hn : 0 < n) (hp : Represents P n p) (hq : Represents Q n q)
+    (d : ℕ) (x y : ℝ) (hP : 0 < (P (Real.exp x)).re) (hQ : 0 < (Q (Real.exp y)).re)
+    (hI : 0 < (IB P P n ((d:ℝ)/n) (Real.exp x)).re)
+    (hJ : 0 < (IB Q Q n ((d:ℝ)/n) (Real.exp y)).re) :
+    let α := (d:ℝ)/n
+    0 < p d ∧ 0 < q d ∧
+    (LB P n α x < LB Q n α y ↔ p d < q d) ∧
+    Real.exp (LB P n α x - LB Q n α y) = p d / q d ∧
+    ∀ r : ℝ, r < LB P n α x - LB Q n α y ↔ Real.exp r * q d < p d := by
+  have ha := (self_positive_iff hn hp d (Real.exp_pos x) hP).mp hI
+  have hb := (self_positive_iff hn hq d (Real.exp_pos y) hQ).mp hJ
+  exact ⟨ha, hb, log_rank_iff hn hp hq d x y hP hQ ha hb,
+    log_exp_ratio hn hp hq d x y hP hQ ha hb, exp_threshold_iff hn hp hq d x y hP hQ ha hb⟩
+end
+end Coupon.SeriesCoefficient
+namespace Coupon.EventualPadding
+open Real Set Filter Asymptotics SaddleFamily UniformSaddle GraphField
+open SaddleRelative SaddleArcs TubeInterpolation CompactPadding
+open scoped Topology
+noncomputable section
+def series (g : List ℕ) (t : ℝ) := LogSwitch.coverProduct (Real.exp t - 1) g
+def coeff (g : List ℕ) (d : ℕ) := iteratedDeriv d (series g) 0 / (d.factorial:ℝ)
+variable {a C u c δ ε : ℝ} {n : ℕ} {g : List ℕ} {A : List ℝ}
+    {x : Ici a → ℝ} {Z : ℂ → ℂ}
+theorem real_series (M : Model a u c δ n 0 g A x Z) (t : ℝ) :
+    B A t = (series g t:ℂ) := by simpa [series] using real_product M t
+theorem coefficient (M : Model a u c δ n 0 g A x Z) (d : ℕ) :
+    ExactInterpolation.coeff (B A) d = (coeff g d:ℂ) := by
+  have h := SeriesCoefficient.restrict_iterated (entire A) (real_series M) d 0
+  rw [Complex.ofReal_zero] at h
+  rw [ExactInterpolation.coeff,h,coeff,Complex.ofReal_div,Complex.ofReal_natCast]
+def Models (a u c δ : ℝ) : Prop :=
+  ∀ g : List ℕ, even g → 0 < g.sum →
+    ∃ A x Z, Model a u c δ g.sum 0 g A x Z
+theorem parameters (ha : 1/2 < a) (hC : 0 < C) :
+    ∃ u c δ ε, Settings C u c δ ε ∧ Models a u c δ := by
+  obtain ⟨u,c,δ,ε,S,M⟩ := choose_settings ha hC
+  exact ⟨u,c,δ,ε,S,fun g hg hn => M 0 g hg g.sum hn (by simp)⟩
+theorem base (M : Models a u c δ) {w : List ℕ} (hw : even w)
+    (hb : 0 < w.sum) {α : ℝ} (ha : a ≤ α) :
+    ∃ x : ℝ, deriv (f w) x = w.sum*α ∧ u ≤ exp x ∧ exp x ≤ 2*(1+α) := by
+  obtain ⟨_,x,_,p⟩ := M w hw hb
+  let i : Ici a := ⟨α,ha⟩
+  have q := p.bounds.2 i
+  exact ⟨x i,(p.centers_eq i).1,q.2.1,q.2.2.1⟩
+theorem shifted (S : Settings C u c δ ε) (M : Models a u c δ)
+    {g : List ℕ} (hg : even g) (hn : 0 < g.sum)
+    (hl : constant C u c δ ^ 2 < g.sum) (he : exp 1 ≤ g.sum) {d : ℕ}
+    (h₀ : a ≤ (d:ℝ)/g.sum) (h₁ : (d:ℝ)/g.sum ≤ C) :
+    ∃ y J : ℝ, deriv (f g) y = d ∧ u ≤ Real.exp y ∧ Real.exp y ≤ 2*(1+C) ∧
+      |J*√(2*π*deriv (deriv (f g)) y) - 1| ≤ constant C u c δ / √g.sum ∧
+      coeff g d = Real.exp (f g y - (d:ℝ)*y)*J := by
+  obtain ⟨A,x,Z,p⟩ := M g hg hn
+  have hh := (Real.le_log_iff_exp_le (by positivity : (0:ℝ)<g.sum)).mpr he
+  obtain ⟨y,J,h,hx,hx',b,e⟩ := CoefficientValue.evaluation S p hl d h₀
+    (h₁.trans (le_mul_of_one_le_right S.Cpos.le hh))
+  rw [coefficient p,Complex.ofReal_re] at e
+  exact ⟨y,J,h,hx,hx'.trans (by linarith),b,e⟩
+def D (u C : ℝ) := upper u (1+C)
+def displacement (u C K : ℝ) := (K+D u C)/GraphField.floor u
+def remainder (u C K : ℝ) := PaddingError.budget (GraphField.floor u) (D u C) (K+D u C)
+theorem finite (S : Settings C u c δ ε) (M : Models a u c δ)
+    {w v : List ℕ} {m d : ℕ} {K α : ℝ}
+    (hw : even w) (hv : even v) (hb : 0 < w.sum) (hm : 0 < m)
+    (hK : 0 ≤ K) (ha : a ≤ α) (hC : α ≤ C)
+    (hl : constant C u c δ ^ 2 < m) (he : exp 1 ≤ m)
+    (hs : D u C*(v.sum+1:ℝ) ≤ GraphField.floor u*((m:ℝ)*w.sum)/2)
+    (hr : constant C u c δ/√((m:ℝ)*w.sum) ≤ 1/2)
+    (hd : |(d:ℝ)-m*w.sum*α| ≤ K*(v.sum+1:ℝ))
+    (h₀ : a ≤ (d:ℝ)/(pad w v m).sum) (h₁ : (d:ℝ)/(pad w v m).sum ≤ C) :
+    ∃ x y : ℝ, deriv (f w) x = w.sum*α ∧ deriv (f (pad w v m)) y = d ∧
+      |y-x| ≤ displacement u C K*(v.sum+1:ℝ)/((m:ℝ)*w.sum) ∧
+      0 < coeff (pad w v m) d ∧
+      |Real.log (coeff (pad w v m) d) - PaddingError.mainTerm (f w) (f v) m d x| ≤
+        remainder u C K * (v.sum+1:ℝ)^2/m + 2*constant C u c δ/√m := by
+  have le : m ≤ (pad w v m).sum := by
+    rw [size_pad]
+    exact le_trans (Nat.le_mul_of_pos_right _ hb) (Nat.le_add_right _ _)
+  have le' : (m:ℝ) ≤ (pad w v m).sum := by exact_mod_cast le
+  obtain ⟨x,hx,x₀,x₁⟩ := base M hw hb ha
+  obtain ⟨y,J,hy,y₀,y₁,hj,eq⟩ := shifted S M (pad_even hw hv m) (hm.trans_le le)
+    (hl.trans_le le') (he.trans le') h₀ h₁
+  have np := S.Cpos
+  have hk : 0 ≤ constant C u c δ := by unfold constant; positivity
+  have r := estimate (T := 1+C) hw hv hb hm S.upos (by positivity) hK hk hx x₀
+    (x₁.trans (by linarith)) hy y₀ y₁ hd hs hj hr eq
+  exact ⟨x,y,hx,hy,r.1,r.2.2⟩
+set_option maxHeartbeats 900000 in
+theorem uniform_padding {b K : ℝ} (ha : 1/2 < a) (hb : a ≤ b) (hK : 0 ≤ K)
+    {w : List ℕ} (hw : even w) (hn : 0 < w.sum) :
+    ∃ P Q L : ℝ, 0 ≤ P ∧ 0 ≤ Q ∧ 0 ≤ L ∧
+    ∀ {ι : Type*} {l : Filter ι} {m r : ι → ℕ},
+    Tendsto (fun i => (m i:ℝ)) l atTop →
+    (fun i => (r i:ℝ)) =o[l] (fun i => √(m i:ℝ)) →
+    Tendsto (fun i => Q*(r i+1:ℝ)^2/m i + 2*L/√(m i:ℝ)) l (𝓝 0) ∧
+    ∀ᶠ i in l, ∀ v : List ℕ, even v → v.sum = r i →
+    ∀ α ∈ Icc a b, ∀ d : ℕ, |(d:ℝ)-m i*w.sum*α| ≤ K*(r i+1:ℝ) →
+    ∃ x y : ℝ, deriv (f w) x = w.sum*α ∧ deriv (f (pad w v (m i))) y = d ∧
+      |y-x| ≤ P*(r i+1:ℝ)/((m i:ℝ)*w.sum) ∧
+      0 < coeff (pad w v (m i)) d ∧
+      |Real.log (coeff (pad w v (m i)) d) - PaddingError.mainTerm (f w) (f v) (m i) d x| ≤
+        Q*(r i+1:ℝ)^2/m i + 2*L/√(m i:ℝ) := by
+  let a₀ := (a+1/2)/2
+  have ha₀ : 1/2 < a₀ := by unfold a₀; linarith
+  have haa : a₀ < a := by unfold a₀; linarith
+  have hC : 0 < b+1 := by linarith
+  obtain ⟨u,c,δ,ε,S,M⟩ := parameters ha₀ hC
+  let L := constant (b+1) u c δ
+  have hl : 0 ≤ L := by unfold L constant; positivity
+  have hc := GraphField.floor_pos S.upos
+  have hD : 0 < D u (b+1) := upper_pos S.upos (by positivity)
+  have hp : 0 ≤ displacement u (b+1) K := by unfold displacement; positivity
+  have hq : 0 ≤ remainder u (b+1) K :=
+    PaddingError.budget_nonneg hc hD.le (by positivity)
+  refine ⟨_,_,L,hp,hq,hl,?_⟩
+  intro ι l m r hm hr
+  refine ⟨DensityWindow.padding_error_tends_to_zero hm hr _ _,?_⟩
+  have ew := DensityWindow.eventual_window hm hr
+    (Eventually.of_forall fun i => Nat.cast_nonneg (r i)) ha₀ haa hc
+    (show (1:ℝ) ≤ w.sum by exact_mod_cast hn) hl hK b (D u (b+1))
+  filter_upwards [ew,hm.eventually (eventually_gt_atTop (L^2)),
+    hm.eventually (eventually_ge_atTop (exp 1))] with i hi hi' hi''
+  obtain ⟨pm,hs,hrel,hd⟩ := hi
+  have mp : 0 < m i := by exact_mod_cast pm
+  intro v hv hsum α hα d h
+  obtain ⟨h₀,h₁⟩ := hd α d hα.1 hα.2 h
+  have e : ((pad w v (m i)).sum:ℝ) = (m i:ℝ)*w.sum+r i := by
+    rw [size_pad,Nat.cast_add,Nat.cast_mul,hsum]
+  rw [← e] at h₀ h₁
+  rw [← hsum] at hs h ⊢
+  exact finite S M hw hv hn mp hK (haa.le.trans hα.1)
+    (hα.2.trans (by linarith)) hi' hi'' hs hrel h h₀ h₁
+end
+end Coupon.EventualPadding
+namespace Coupon.WordSeries
+open Finset Real
+noncomputable section
+def diff : ℕ → (ℕ → ℝ) → ℕ → ℝ
+  | 0, f, a => f a
+  | k+1, f, a => diff k f (a+1) - diff k f a
+theorem diff_coord (f : ℕ → ℝ) (k a : ℕ) :
+    diff (k+1) (fun b => (b:ℝ)*f b) a =
+      (a:ℝ) * diff (k+1) f a + (k+1 : ℝ) * diff k f (a+1) := by
+  induction k generalizing a with
+  | zero => simp [diff]; ring
+  | succ k ih =>
+    rw [diff, ih, ih]
+    simp only [diff]
+    push_cast
+    ring
+theorem diff_one (k a : ℕ) : diff k (fun _ => 1) a = if k = 0 then 1 else 0 := by
+  induction k generalizing a with
+  | zero => simp [diff]
+  | succ k ih => simp [diff, ih]
+def stirling : ℕ → ℕ → ℕ
+  | 0, k => if k = 0 then 1 else 0
+  | _+1, 0 => 0
+  | d+1, k+1 => (k+1) * stirling d (k+1) + stirling d k
+theorem diff_pow (d k : ℕ) : diff k (fun b => (b:ℝ)^d) 0 =
+    (k.factorial : ℝ) * (stirling d k : ℝ) := by
+  induction d generalizing k with
+  | zero =>
+    simp only [pow_zero, diff_one, stirling]
+    cases k <;> simp
+  | succ d ih =>
+    cases k with
+    | zero => simp [diff, stirling]
+    | succ k =>
+      simp only [pow_succ']
+      rw [diff_coord (fun b => (b:ℝ)^d) k 0, Nat.cast_zero, zero_mul, zero_add,
+        show diff k (fun b => (b:ℝ)^d) (0+1) =
+          diff (k+1) (fun b => (b:ℝ)^d) 0 + diff k (fun b => (b:ℝ)^d) 0 by
+            rw [diff, sub_add_cancel], ih, ih, stirling, Nat.factorial_succ]
+      push_cast
+      ring
+theorem diff_hasSum (k a : ℕ) (t : ℝ) :
+    HasSum (fun d : ℕ => diff k (fun b => (b:ℝ)^d) a * t^d / d.factorial)
+      (exp ((a:ℝ)*t) * (exp t - 1)^k) := by
+  induction k generalizing a with
+  | zero =>
+    rw [pow_zero, mul_one, Real.exp_eq_exp_ℝ]
+    refine (NormedSpace.expSeries_div_hasSum_exp ((a:ℝ)*t)).congr_fun ?_
+    intro d
+    rw [diff, mul_pow]
+  | succ k ih =>
+    have e : exp (((a+1:ℕ):ℝ)*t) * (exp t - 1)^k - exp ((a:ℝ)*t) * (exp t - 1)^k =
+        exp ((a:ℝ)*t) * (exp t - 1)^(k+1) := by
+      rw [Nat.cast_succ, add_mul, one_mul, Real.exp_add, pow_succ]
+      ring
+    rw [← e]
+    refine ((ih (a+1)).sub (ih a)).congr_fun ?_
+    intro d
+    rw [diff, sub_mul, sub_div]
+theorem onto_hasSum (k : ℕ) (t : ℝ) :
+    HasSum (fun d : ℕ => (k.factorial:ℝ) * (stirling d k : ℝ) * t^d / d.factorial)
+      ((exp t - 1)^k) := by
+  simpa only [diff_pow, Nat.cast_zero, zero_mul, Real.exp_zero, one_mul] using diff_hasSum k 0 t
+def CountLaw (n r : ℕ) (m W : ℕ → ℕ) : Prop :=
+  ∀ d, W d = ((List.range (r+1)).map
+    (fun j => m j * (n-j).factorial * stirling d (n-j))).sum
+def Q (n r : ℕ) (m : ℕ → ℕ) (y : ℝ) :=
+  ∑ j ∈ range (r+1), (m j:ℝ) * y^(n-j)
+def probability (n : ℕ) (W : ℕ → ℕ) (d : ℕ) := (W d:ℝ) / (n:ℝ)^d
+variable {n r : ℕ} {m W : ℕ → ℕ}
+theorem law_real (law : CountLaw n r m W) (d : ℕ) :
+    (W d:ℝ) = ∑ j ∈ range (r+1), (m j:ℝ) * (n-j).factorial * stirling d (n-j) := by
+  rw [law d, ← List.sum_toFinset _ List.nodup_range, List.toFinset_range, Nat.cast_sum]
+  simp only [Nat.cast_mul]
+theorem count_hasSum (law : CountLaw n r m W) (t : ℝ) :
+    HasSum (fun d : ℕ => (W d:ℝ) * t^d / d.factorial) (Q n r m (exp t - 1)) := by
+  let f : ℕ → ℕ → ℝ := fun j d =>
+    (m j:ℝ) * (((n-j).factorial:ℝ) * (stirling d (n-j) : ℝ) * t^d / d.factorial)
+  have e : ∀ j ∈ range (r+1), HasSum (f j) ((m j:ℝ) * (exp t - 1)^(n-j)) :=
+    fun j _ => (onto_hasSum (n-j) t).mul_left _
+  refine (hasSum_sum (f := f) e).congr_fun ?_
+  intro d
+  rw [law_real law d, div_eq_mul_inv, sum_mul, sum_mul]
+  apply sum_congr rfl
+  intro j _
+  unfold f
+  ring
+theorem probability_hasSum (hn : 0 < n) (law : CountLaw n r m W) (t : ℝ) :
+    HasSum (fun d : ℕ => (n:ℝ)^d * probability n W d * t^d / d.factorial)
+      (Q n r m (exp t - 1)) := by
+  refine (count_hasSum law t).congr_fun ?_
+  intro d
+  rw [probability, mul_div_cancel₀ _ (pow_ne_zero d (Nat.cast_ne_zero.mpr hn.ne') : (n:ℝ)^d ≠ 0)]
+def atom (p : ℝ) (A M : List ℕ) : ℝ :=
+  (A.map fun i => if i ∈ M then 1-p else p).prod
+theorem atom_formula (p : ℝ) (A M : List ℕ)
+    (hm : A.filter (fun i => decide (i ∈ M)) = M) :
+    atom p A M = p^(A.length-M.length) * (1-p)^M.length := by
+  have h (L : List ℕ) :
+      (L.filter fun i => decide (i ∈ M)).length +
+      (L.filter fun i => decide (i ∉ M)).length = L.length := by
+    induction L with
+    | nil => simp
+    | cons i L ih => by_cases hi : i ∈ M <;> simp [hi] at ih ⊢ <;> omega
+  have c := h A
+  rw [hm] at c
+  have z : (A.filter fun i => decide (i ∉ M)).length = A.length - M.length := by omega
+  have e (L : List ℕ) (w : ℝ) : (L.map fun _ => w).prod = w^L.length := by
+    rw [show (fun _ : ℕ => w) = Function.const ℕ w by rfl, List.map_const, List.prod_replicate]
+  rw [atom, List.prod_map_ite, hm, e, e, z, mul_comm]
+def event (p : ℝ) (A : List ℕ) (L : List (List ℕ)) :=
+  (L.map fun M => atom p A M).sum
+def hist (L : List (List ℕ)) (j : ℕ) :=
+  (L.filter fun M => decide (M.length = j)).length
+theorem hist_cons (L : List (List ℕ)) (M : List ℕ) (j : ℕ) :
+    (hist (M::L) j : ℝ) = (if M.length = j then 1 else 0) + (hist L j : ℝ) := by
+  by_cases h : M.length = j <;> simp [hist, h, add_comm]
+theorem by_size (L : List (List ℕ)) (w : ℕ → ℝ)
+    (bound : ∀ M ∈ L, M.length ≤ r) :
+    (L.map fun M => w M.length).sum = ∑ j ∈ range (r+1), (hist L j:ℝ) * w j := by
+  induction L with
+  | nil => simp [hist]
+  | cons M L ih =>
+    have h : M.length ∈ range (r+1) := mem_range.mpr (Nat.lt_succ_of_le (bound M (by simp)))
+    rw [List.map_cons, List.sum_cons, ih (fun x hx => bound x (by simp [hx]))]
+    simp only [hist_cons, add_mul, sum_add_distrib, ite_mul, one_mul, zero_mul,
+      sum_ite_eq, ite_eq_left h]
+theorem group_atoms (A : List ℕ) (L : List (List ℕ)) (p : ℝ)
+    (hm : ∀ M ∈ L, A.filter (fun i => decide (i ∈ M)) = M)
+    (bound : ∀ M ∈ L, M.length ≤ r) :
+    event p A L = ∑ j ∈ range (r+1),
+      (hist L j:ℝ) * (p^(A.length-j) * (1-p)^j) := by
+  rw [← by_size L (fun j => p^(A.length-j) * (1-p)^j) bound, event]
+  exact congrArg List.sum (List.map_congr_left fun M hM => atom_formula p A M (hm M hM))
+theorem cutoff_length (L : List (List ℕ)) (cut : ∀ j, r < j → hist L j = 0)
+    (M : List ℕ) (hM : M ∈ L) : M.length ≤ r := by
+  by_contra! h
+  have q : 0 < hist L M.length :=
+    List.length_pos_of_mem (List.mem_filter.mpr ⟨hM, by simp⟩)
+  exact q.ne' (cut M.length h)
+theorem exp_atom (t : ℝ) (j : ℕ) (hj : j ≤ n) :
+    (1-exp (-t))^(n-j) * (1-(1-exp (-t)))^j =
+      exp (-(n:ℝ)*t) * (exp t - 1)^(n-j) := by
+  have h : 1-exp (-t) = exp (-t) * (exp t - 1) := by
+    rw [mul_sub, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one]
+  rw [sub_sub_cancel, h, mul_pow, neg_mul, ← mul_neg, Real.exp_natCast_mul n (-t)]
+  have z : exp (-t)^n = exp (-t)^(n-j) * exp (-t)^j := by
+    rw [← pow_add, Nat.sub_add_cancel hj]
+  rw [z]
+  ring
+theorem keep_range {t : ℝ} (ht : 0 ≤ t) :
+    0 ≤ 1-exp (-t) ∧ 1-exp (-t) ≤ 1 := by
+  exact ⟨sub_nonneg.mpr (Real.exp_le_one_iff.mpr (neg_nonpos.mpr ht)),
+    sub_le_self _ (Real.exp_pos _).le⟩
+theorem event_formula (A : List ℕ) (L : List (List ℕ))
+    (hm : ∀ M ∈ L, A.filter (fun i => decide (i ∈ M)) = M)
+    (counts : ∀ j, hist L j = m j) (cut : ∀ j, r < j → m j = 0)
+    (hr : r ≤ A.length) (t : ℝ) :
+    event (1-exp (-t)) A L = exp (-(A.length:ℝ)*t) * Q A.length r m (exp t - 1) := by
+  have bound := cutoff_length L (r := r) (fun j hj => (counts j).trans (cut j hj))
+  rw [group_atoms A L _ hm bound, Q, mul_sum]
+  apply sum_congr rfl
+  intro j hj
+  have h := mem_range.mp hj
+  rw [counts j, exp_atom t j (show j ≤ A.length by omega)]
+  ring
+theorem Q_by_support (n : ℕ) (L : List (List ℕ)) (counts : ∀ j, hist L j = m j)
+    (cut : ∀ j, r < j → m j = 0) (y : ℝ) :
+    Q n r m y = (L.map fun M => y^(n-M.length)).sum := by
+  have bound := cutoff_length L (r := r) (fun j hj => (counts j).trans (cut j hj))
+  rw [by_size L (fun j => y^(n-j)) bound, Q]
+  simp only [counts]
+theorem atom_nonneg {p : ℝ} (hp : 0 ≤ p) (hq : p ≤ 1) (A M : List ℕ) :
+    0 ≤ atom p A M := by
+  induction A with
+  | nil => simp [atom]
+  | cons x A ih =>
+    change 0 ≤ (if x ∈ M then 1-p else p) * atom p A M
+    exact mul_nonneg (by split; exact sub_nonneg.mpr hq; exact hp) ih
+theorem event_total (sets : List ℕ → List (List ℕ))
+    (base : sets [] = [[]])
+    (step : ∀ x A, sets (x::A) = sets A ++ (sets A).map (x :: ·))
+    (sub : ∀ A M, M ∈ sets A → M.Sublist A)
+    (A : List ℕ) (ha : A.Nodup) (p : ℝ) :
+    event p A (sets A) = 1 := by
+  unfold event
+  induction A with
+  | nil => simp [base, atom]
+  | cons x A ih =>
+    obtain ⟨hx,ha⟩ := List.nodup_cons.mp ha
+    have h₀ : ((sets A).map fun M => atom p (x::A) M) =
+        (sets A).map fun M => p * atom p A M := by
+      apply List.map_congr_left
+      intro M hM
+      have h : x ∉ M := fun e => hx ((sub _ _ hM).subset e)
+      simp [atom,h]
+    have h₁ : (fun M => atom p (x::A) M) ∘ (x :: ·) = fun M => (1-p) * atom p A M := by
+      funext M
+      have t : atom p A (x::M) = atom p A M := by
+        apply congrArg List.prod
+        apply List.map_congr_left
+        intro i hi
+        have ne : i ≠ x := by intro e; exact hx (e ▸ hi)
+        simp [ne]
+      change (if x ∈ x::M then 1-p else p) * atom p A (x::M) = _
+      simp [t]
+    rw [step, List.map_append, List.sum_append, List.map_map, h₀, h₁,
+      List.sum_map_mul_left, List.sum_map_mul_left, ih ha]
+    ring
+end
+end Coupon.WordSeries
 namespace Coupon.Scores
 open Finset Real Filter LogSwitch
 variable {σ : Type} [Fintype σ] [Nonempty σ]
@@ -4323,3 +7395,699 @@ theorem block (a b : ι → ℝ) (ha : ∀ i, 1/2 < a i) (hab : ∀ i, a i ≤ b
       (by rw [size l];exact hp) eq (win i p (loc i s α hα p ep) s l hlt)
 end
 end Coupon.RankBlock
+namespace Coupon.RankEstimate
+open Real Set Filter Asymptotics SaddleFamily GraphField RankWindow EventualPadding
+open scoped Topology
+noncomputable section
+variable {w v : List ℕ} {a b α x K : ℝ} {M d : ℕ}
+def draws (n : ℕ) (α : ℝ) := ⌊(n:ℝ)*α⌋₊
+theorem rounding {N e : ℕ} (hα : 0 ≤ α) (hb : α ≤ b) :
+    |(draws (M*N+e) α:ℝ) - M*(N:ℝ)*α| ≤ (b+1)*(e+1:ℝ) := by
+  have h := Nat.floor_le (show 0 ≤ ((M*N+e:ℕ):ℝ)*α by positivity)
+  have h' := Nat.lt_floor_add_one (((M*N+e:ℕ):ℝ)*α)
+  change (draws (M*N+e) α:ℝ) ≤ _ at h
+  change _ < (draws (M*N+e) α:ℝ)+1 at h'
+  rw [Nat.cast_add,Nat.cast_mul] at h h'
+  have ep : (0:ℝ) ≤ e := Nat.cast_nonneg _
+  have eb := mul_le_mul_of_nonneg_left hb ep
+  have ea := mul_nonneg ep hα
+  exact abs_le.mpr ⟨by linarith,by linarith⟩
+def correction (w v : List ℕ) (x : ℝ) :=
+  f v x - (1/2)*log (2*π*deriv (deriv (f w)) x)
+theorem remainder_bound (hw : even w) (hv : even v) (hn : 0 < w.sum)
+    (hK : 0 ≤ K) (l u : ℝ) :
+    ∃ C : ℝ, ∀ x ∈ Icc l u, K*|x| + |correction w v x| ≤ C := by
+  have pos (t) : 0 < deriv (deriv (f w)) t := (real_axis 0 w hw hn (by simp)).2.1 t
+  have hc : Continuous (correction w v) := by
+    apply continuous_iff_continuousAt.mpr
+    intro t
+    have p : (2*π*deriv (deriv (f w)) t) ≠ 0 :=
+      (mul_pos (by positivity) (pos t)).ne'
+    have u : ContinuousAt (fun x => 2*π*deriv (deriv (f w)) x) t :=
+      continuousAt_const.mul (regular hw t).2.2.continuousAt
+    have hlog := (Real.continuousAt_log p).comp (x := t) u
+    exact (regular hv t).1.continuousAt.sub (continuousAt_const.mul hlog)
+  obtain ⟨C,hC⟩ := isCompact_Icc (a := l) (b := u) |>.exists_bound_of_continuousOn
+    ((continuous_const (y := K) |>.mul continuous_id.abs).add hc.abs).continuousOn
+  refine ⟨C,fun t ht => ?_⟩
+  have e := hC t ht
+  change ‖K*|t| + |correction w v t|‖ ≤ C at e
+  rwa [Real.norm_eq_abs,abs_of_nonneg (by positivity : 0 ≤ K*|t| + |correction w v t|)] at e
+theorem main (hw : even w) (hn : 0 < w.sum) (hm : 0 < M) :
+    PaddingError.mainTerm (f w) (f v) M d x - ((M:ℝ)*cost w α x - (1/2)*log M) =
+      -((d:ℝ)-M*w.sum*α)*x + correction w v x := by
+  have p : 0 < deriv (deriv (f w)) x := (real_axis 0 w hw hn (by simp)).2.1 x
+  unfold PaddingError.mainTerm PaddingError.value PaddingError.baseVar correction cost
+  rw [show 2*π*((M:ℝ)*deriv (deriv (f w)) x) =
+        M*(2*π*deriv (deriv (f w)) x) by ring,
+    Real.log_mul (by positivity) (by positivity)]
+  ring
+theorem bounded (ha : 1/2 < a) (hab : a ≤ b)
+    (hw : even w) (hv : even v) (hn : 0 < w.sum) :
+    ∃ C : ℝ, ∀ᶠ m : ℕ in atTop, ∀ α ∈ Icc a b,
+      let d := draws (pad w v m).sum α
+      0 < coeff (pad w v m) d ∧ ∃ x : ℝ, deriv (f w) x = w.sum*α ∧
+      |log (coeff (pad w v m) d) - ((m:ℝ)*cost w α x - (1/2)*log m)| ≤ C := by
+  have hb : 0 < b+1 := by linarith
+  let K := (b+1)*(v.sum+1:ℝ)
+  obtain ⟨l,hl⟩ := (saddle hw hn ha).exists
+  obtain ⟨u,hu⟩ := (saddle hw hn (ha.trans_le hab)).exists
+  obtain ⟨C,hC⟩ := remainder_bound hw hv hn (show 0 ≤ K by unfold K; positivity) l u
+  obtain ⟨P,Q,L,_,_,_,pad_est⟩ := uniform_padding ha hab hb.le hw hn
+  have small : (fun _ : ℕ => (v.sum:ℝ)) =o[atTop] (fun m : ℕ => √(m:ℝ)) := by
+    apply isLittleO_const_left.mpr
+    right
+    simpa only [Function.comp_def, Real.norm_eq_abs, abs_of_nonneg (Real.sqrt_nonneg _)]
+      using Real.tendsto_sqrt_atTop.comp (tendsto_natCast_atTop_atTop (R := ℝ))
+  obtain ⟨lim,he⟩ := pad_est (m := fun m : ℕ => m) (r := fun _ => v.sum)
+    tendsto_natCast_atTop_atTop small
+  refine ⟨1+C,?_⟩
+  filter_upwards [he,lim.eventually (gt_mem_nhds (by norm_num : (0:ℝ) < 1)),
+    eventually_gt_atTop 0] with m h e hm
+  intro α hα
+  let d := draws (pad w v m).sum α
+  have hd : |(d:ℝ)-m*w.sum*α| ≤ K := by
+    rw [show d = draws (m*w.sum + v.sum) α by rw [← size_pad]]
+    exact rounding (by linarith [hα.1]) hα.2
+  obtain ⟨x,_,hx,_,_,hp,er⟩ := h v hv rfl α hα d hd
+  have hx' : x ∈ Icc l u := by
+    have sm := strict hw hn
+    constructor
+    · rw [← sm.le_iff_le,hl,hx]
+      exact mul_le_mul_of_nonneg_left hα.1 (by positivity)
+    · rw [← sm.le_iff_le,hx,hu]
+      exact mul_le_mul_of_nonneg_left hα.2 (by positivity)
+  refine ⟨hp,x,hx,?_⟩
+  apply (abs_sub_le _ (PaddingError.mainTerm (f w) (f v) m d x) _).trans
+  apply add_le_add (er.trans (le_of_lt e))
+  rw [main hw hn hm]
+  apply (abs_add_le _ _).trans
+  rw [abs_mul,abs_neg]
+  exact (add_le_add (mul_le_mul_of_nonneg_right hd (abs_nonneg x)) le_rfl).trans (hC x hx')
+end
+end Coupon.RankEstimate
+namespace Coupon.RankCompare
+open Real Set Filter SaddleFamily GraphField RankWindow RankEstimate EventualPadding
+noncomputable section
+theorem comparison {a b δ η : ℝ} {w u v : List ℕ} (ha : 1/2 < a) (hab : a ≤ b)
+    (hw : even w) (hu : even u) (hv : even v) (hn : 0 < w.sum) (he : u.sum = w.sum)
+    (hη : η * w.sum < δ)
+    (hg : ∀ α ∈ Icc a b, ∀ x y : ℝ, deriv (f w) x = w.sum*α →
+      deriv (f u) y = w.sum*α → δ ≤ cost w α x - cost u α y) :
+    ∀ᶠ m : ℕ in atTop, ∀ α ∈ Icc a b,
+      let n := m*w.sum+v.sum
+      let d := draws n α
+      0 < coeff (pad w v m) d ∧ 0 < coeff (pad u v m) d ∧
+      η*n ≤ log (coeff (pad w v m) d) - log (coeff (pad u v m) d) := by
+  obtain ⟨A,hA⟩ := bounded ha hab hw hv hn
+  obtain ⟨B,hB⟩ := bounded ha hab hu hv (show 0 < u.sum by omega)
+  filter_upwards [hA,hB,biased (r := η*v.sum+A+B) (s := 0) hη] with m hm hm' hsize
+  intro α hα
+  have p := hm α hα
+  have q := hm' α hα
+  rw [size_pad] at p
+  rw [size_pad,he] at q
+  obtain ⟨p₀,x,hx,px⟩ := p
+  obtain ⟨q₀,y,hy,qy⟩ := q
+  refine ⟨p₀,q₀,?_⟩
+  have gap := mul_le_mul_of_nonneg_left (hg α hα x y hx hy) (Nat.cast_nonneg (α := ℝ) m)
+  rw [Nat.cast_add,Nat.cast_mul]
+  linarith [(abs_le.mp px).1,(abs_le.mp qy).2]
+theorem division (h b n M : ℕ) (hb : 0 < b) (he : b % 2 = 0)
+    (hn : n % 2 = 0) (hm : 2*h+M*b ≤ n) :
+    ∃ m e : ℕ, M ≤ m ∧ 2*h ≤ e ∧ e < 2*h+b ∧ e % 2 = 0 ∧ m*b+e = n := by
+  let m := (n-2*h)/b
+  let e := 2*h+(n-2*h)%b
+  have l : M ≤ m := (Nat.le_div_iff_mul_le hb).mpr (by omega)
+  have u : e < 2*h+b := Nat.add_lt_add_left (Nat.mod_lt _ hb) _
+  have eq : m*b+e = n := by
+    have d := Nat.mod_add_div (n-2*h) b
+    rw [Nat.mul_comm b] at d
+    unfold m e
+    omega
+  have even : (m*b)%2 = 0 := by rw [Nat.mul_mod,he];simp
+  exact ⟨m,e,l,by unfold e; omega,u,by omega,eq⟩
+theorem length_cap {j : ℕ} {w : List ℕ} (hj : j ∈ w) : j ≤ w.sum := by
+  induction w with
+  | nil => simp at hj
+  | cons x xs ih =>
+    rw [List.sum_cons]
+    rcases List.mem_cons.mp hj with rfl | hj
+    · omega
+    · exact (ih hj).trans (Nat.le_add_left _ _)
+theorem copies_mem {j : ℕ} {w : List ℕ} {m : ℕ} (hj : j ∈ LogSwitch.copies w m) :
+    j ∈ w := by
+  induction m with
+  | zero => simp [LogSwitch.copies] at hj
+  | succ m ih => exact (List.mem_append.mp hj).elim ih id
+end
+end Coupon.RankCompare
+namespace Coupon.RankFinish
+open Real Set Filter SaddleFamily GraphField RankWindow RankEstimate EventualPadding RankBlock RankCompare
+open LogSwitch (Legal legal_append legal_copies sizes_copies)
+noncomputable section
+variable {ι σ : Type} [Fintype ι] [Fintype σ]
+theorem eventual (a b : ι → ℝ) (ha : ∀ i, 1/2 < a i) (hab : ∀ i, a i ≤ b i)
+    (h : ℕ) (hh : 2 ≤ h) (z : ι → σ → ℤ)
+    {W : σ → List ℕ} {n L : ℕ} {δ η : ℝ} (hn : 0 < n) (hη : η*n < δ)
+    (hW : ∀ s, Legal h (W s) ∧ (W s).sum = n ∧ (W s).length = L)
+    (gap : ∀ i, ∀ α ∈ Icc (a i) (b i), ∀ s l, z i l < z i s →
+      ∀ x y : ℝ, deriv (f (W s)) x = n*α → deriv (f (W l)) y = n*α →
+      δ ≤ cost (W s) α x - cost (W l) α y) :
+    ∀ᶠ m : ℕ in atTop, ∀ e : Fin (2*h+n), 2*h ≤ e.val → e.val % 2 = 0 →
+    ∀ i s l, z i l < z i s → ∀ α ∈ Icc (a i) (b i),
+      let N := m*n+e.val
+      let d := draws N α
+      let c := fun j => coeff (pad (W j) [e.val] m) d
+      0 < c s ∧ 0 < c l ∧ η*N ≤ log (c s) - log (c l) := by
+  have ew (s) := legal_even hh (hW s).1
+  apply eventually_all.mpr
+  intro e
+  by_cases he : 2*h ≤ e.val ∧ e.val % 2 = 0
+  · suffices E : ∀ᶠ m : ℕ in atTop, ∀ i s l, z i l < z i s → ∀ α ∈ Icc (a i) (b i),
+        let N := m*n+e.val
+        let d := draws N α
+        let c := fun j => coeff (pad (W j) [e.val] m) d
+        0 < c s ∧ 0 < c l ∧ η*N ≤ log (c s) - log (c l) from
+      E.mono fun _ h _ _ => h
+    have ev : even [e.val] := by
+      intro j hj
+      simp only [List.mem_singleton] at hj
+      omega
+    apply eventually_all.mpr
+    intro i
+    apply eventually_all.mpr
+    intro s
+    apply eventually_all.mpr
+    intro l
+    by_cases win : z i l < z i s
+    · have es := (hW s).2.1
+      have el := (hW l).2.1
+      have H := comparison (ha i) (hab i) (ew s) (ew l) ev (by omega)
+        (el.trans es.symm) (show η*(W s).sum < δ by rw [es]; exact hη)
+        (by rw [es]; exact fun α hα => gap i α hα s l win)
+      rw [es,show [e.val].sum = e.val by simp] at H
+      exact H.mono fun _ q _ => q
+    · exact Eventually.of_forall fun _ q => (win q).elim
+  · exact Eventually.of_forall fun _ p q => (he ⟨p,q⟩).elim
+set_option maxHeartbeats 800000 in
+theorem ranking [Nonempty σ] (a b : ι → ℝ) (ha : ∀ i, 1/2 < a i) (hab : ∀ i, a i ≤ b i)
+    (hs : ∀ i j, i ≠ j → Disjoint (Icc (a i) (b i)) (Icc (a j) (b j)))
+    (h : ℕ) (hh : 2 ≤ h) (z : ι → σ → ℤ) :
+    ∃ (η : ℝ) (B : ℕ), 0 < η ∧ ∀ᶠ N : ℕ in atTop, N % 2 = 0 →
+      ∃ (G : σ → List ℕ) (L : ℕ), 0 < N ∧
+      (∀ s, Legal h (G s) ∧ (∀ j ∈ G s, j ≤ B) ∧ (G s).sum = N ∧ (G s).length = L) ∧
+      ∀ i, ∀ α ∈ Icc (a i) (b i), ∀ s l, z i l < z i s →
+        let c := fun j => coeff (G j) (draws N α)
+        0 < c s ∧ 0 < c l ∧ η*N ≤ log (c s) - log (c l) := by
+  obtain ⟨W,n,L,δ,hn,hδ,hW,gap⟩ := block a b ha hab hs h hh z
+  let η := δ/2/n
+  have hp : 0 < η := by unfold η; positivity
+  have hs' : η*n < δ := by
+    unfold η
+    rw [div_mul_cancel₀ _ (by positivity)]
+    linarith
+  obtain ⟨M,hM⟩ := eventually_atTop.1 (eventual a b ha hab h hh z hn hs' hW gap)
+  obtain ⟨k⟩ := (inferInstance : Nonempty σ)
+  have en := (factors_shape _ (legal_even hh (hW k).1)).1
+  rw [(hW k).2.1] at en
+  refine ⟨η,2*h+n,hp,?_⟩
+  filter_upwards [eventually_ge_atTop (2*h+M*n)] with N hN
+  intro eN
+  obtain ⟨m,e,hm,he,hu,ee,eq⟩ := division h n N M hn en eN hN
+  have hv : Legal h [e] := by simpa [Legal] using And.intro he ee
+  refine ⟨fun s => pad (W s) [e] m,L*m+1,by omega,?_,?_⟩
+  · intro s
+    obtain ⟨p,q,r⟩ := hW s
+    refine ⟨legal_append (legal_copies p m) hv,?_,?_,?_⟩
+    · intro j hj
+      rcases List.mem_append.mp hj with x|x
+      · have := length_cap (copies_mem x)
+        omega
+      · simp only [List.mem_singleton] at x
+        omega
+    · change (pad (W s) [e] m).sum = N
+      simpa only [size_pad,q,List.sum_singleton] using eq
+    · change (pad (W s) [e] m).length = _
+      rw [pad,List.length_append,(sizes_copies _ _).2,r,List.length_singleton]
+  · intro i α hα s l win
+    have E := hM m hm ⟨e,hu⟩ he ee i s l win α hα
+    change 0 < coeff (pad (W s) [e] m) (draws (m*n+e) α) ∧
+      0 < coeff (pad (W l) [e] m) (draws (m*n+e) α) ∧
+      η*((m*n+e:ℕ):ℝ) ≤ log (coeff (pad (W s) [e] m) (draws (m*n+e) α)) -
+        log (coeff (pad (W l) [e] m) (draws (m*n+e) α)) at E
+    rw [eq] at E
+    exact E
+end
+end Coupon.RankFinish
+namespace Coupon.WordBridgeTest
+open WordSeries Unions Real
+noncomputable section
+theorem factorial_eq (k : ℕ) : GraphVariation.factorial k = k.factorial := by
+  induction k with
+  | zero => rfl
+  | succ k ih => rw [GraphVariation.factorial, Nat.factorial_succ, ih]
+theorem stirling_eq (d k : ℕ) :
+    GraphVariation.stirling d k = WordSeries.stirling d k := by
+  induction d generalizing k with
+  | zero => rfl
+  | succ d ih =>
+    cases k with
+    | zero => rfl
+    | succ k => rw [GraphVariation.stirling, WordSeries.stirling, ih, ih]
+theorem count_law (g : List ℕ) (hg : admissible g) :
+    CountLaw g.sum (g.sum/2) (GraphVariation.m g) (successes g) := by
+  intro d
+  rw [GraphVariation.count_formula g hg d]
+  simp only [factorial_eq, stirling_eq]
+theorem graph_series (g : List ℕ) (hg : admissible g) (hn : 0 < g.sum) (t : ℝ) :
+    HasSum (fun d : ℕ => (g.sum:ℝ)^d *
+      ((successes g d:ℝ) / GraphVariation.denominator g d) * t^d / d.factorial)
+      (Q g.sum (g.sum/2) (GraphVariation.m g) (exp t - 1)) := by
+  refine (probability_hasSum hn (count_law g hg) t).congr_fun ?_
+  intro d
+  rw [(GraphVariation.space g d).2, Nat.cast_pow, probability]
+def good (g : List ℕ) : List (List ℕ) := by
+  classical
+  let A := List.range g.sum
+  exact (Words.subsets A).filter (fun M =>
+    decide (Words.covered (left g) (right g) (Words.seen (Words.complement A M))))
+theorem good_mem (g M : List ℕ) : M ∈ good g ↔
+    M.Sublist (List.range g.sum) ∧ Words.matching (left g) (right g) M := by
+  simp only [good, List.mem_filter, Words.mem_subsets, decide_eq_true_eq,
+    Words.covered_complement (left_mem g) (right_mem g)]
+theorem good_nodup (g : List ℕ) : (good g).Nodup :=
+  (Words.nodup_subsets List.nodup_range).filter _
+theorem hist_good (g : List ℕ) (j : ℕ) : hist (good g) j = GraphVariation.m g j := by
+  classical
+  unfold hist good GraphVariation.m Words.matchings Words.count
+  rw [List.filter_filter]
+  apply congrArg List.length
+  apply List.filter_congr
+  intro M _
+  apply Bool.eq_iff_iff.mpr
+  simp only [Bool.and_eq_true, decide_eq_true_eq,
+    Words.covered_complement (left_mem g) (right_mem g)]
+theorem full_event (g : List ℕ) (p : ℝ) :
+    event p (List.range g.sum) (Words.subsets (List.range g.sum)) = 1 :=
+  event_total Words.subsets rfl (fun _ _ => rfl)
+    (fun A M => (Words.mem_subsets A M).mp) _ List.nodup_range p
+theorem graph_retention (g : List ℕ) (hg : admissible g) (t : ℝ) (ht : 0 ≤ t) :
+    let p := 1-exp (-t)
+    0 ≤ p ∧ p ≤ 1 ∧
+    event p (List.range g.sum) (good g) =
+      exp (-(g.sum:ℝ)*t) * Q g.sum (g.sum/2) (GraphVariation.m g) (exp t - 1) := by
+  refine ⟨(keep_range ht).1, (keep_range ht).2, ?_⟩
+  have e := event_formula (List.range g.sum) (good g)
+    (fun M hM => Words.picked_sublist List.nodup_range ((good_mem g M).mp hM).1)
+    (hist_good g) (GraphVariation.cutoff g hg) (by rw [List.length_range]; omega) t
+  rw [List.length_range] at e
+  exact e
+def wt (g : List ℕ) (y : ℝ) (w : List Bool) : ℝ := by
+  classical
+  exact if ok g w then y^(w.count false) else 0
+theorem count_bits (w : List Bool) : w.count false + w.count true = w.length := by
+  induction w with
+  | nil => rfl
+  | cons b w ih => cases b <;> simp <;> omega
+open scoped Classical in
+theorem wt_mask (g : List ℕ) (y : ℝ) (M : List ℕ)
+    (hm : M ∈ Words.subsets (List.range g.sum)) :
+    wt g y (Words.mask (List.range g.sum) M) =
+      (if Words.covered (left g) (right g)
+        (Words.seen (Words.complement (List.range g.sum) M)) then y^(g.sum-M.length) else 0) := by
+  classical
+  have z : (Words.mask (List.range g.sum) M).count true = M.length :=
+    Words.mask_size _ M List.nodup_range ((Words.mem_subsets _ _).mp hm)
+  have e := count_bits (Words.mask (List.range g.sum) M)
+  rw [z, Words.mask_length, List.length_range] at e
+  simp only [wt, mask_ok, Words.covered_complement (left_mem g) (right_mem g),
+    ← Nat.sub_eq_of_eq_add e.symm]
+theorem Q_masks (g : List ℕ) (hg : admissible g) (y : ℝ) :
+    Q g.sum (g.sum/2) (GraphVariation.m g) y =
+      ((CycleCount.words g.sum).map (wt g y)).sum := by
+  classical
+  have e := Words.masks_enum (List.range g.sum) List.nodup_range
+  rw [List.length_range] at e
+  rw [Q_by_support _ (good g) (hist_good g) (GraphVariation.cutoff g hg),
+    ← e, List.map_map]
+  have z := List.map_congr_left (l := Words.subsets (List.range g.sum)) (wt_mask g y)
+  change _ = ((Words.subsets (List.range g.sum)).map
+      (fun M => wt g y (Words.mask (List.range g.sum) M))).sum
+  rw [z, List.sum_map_ite, List.sum_map_zero, add_zero]
+  rfl
+theorem same_valid (a b : Bool) (w : List Bool) :
+    CycleCount.valid a b w = LogSwitch.valid a b w := by
+  induction w generalizing a with
+  | nil => rfl
+  | cons c w ih => rw [CycleCount.valid, LogSwitch.valid, ih]
+theorem same_cyclic (w : List Bool) :
+    CycleCount.cyclic w = LogSwitch.cyclic w := by
+  cases w with
+  | nil => rfl
+  | cons b w => exact same_valid b b w
+theorem same_words (n : ℕ) :
+    CycleCount.words n = LogSwitch.words n := by
+  induction n with
+  | zero => rfl
+  | succ n ih => rw [CycleCount.words, LogSwitch.words, ih]
+theorem wt_append (g : List ℕ) (y : ℝ) (u v : List Bool) :
+    wt (u.length::g) y (u++v) =
+      LogSwitch.cyclicWeight y u * wt g y v := by
+  classical
+  simp only [wt, ok, List.length_append, Nat.le_add_right, true_and, List.take_left,
+    List.drop_left, List.count_append, pow_add, same_cyclic, LogSwitch.cyclicWeight]
+  by_cases e : ok g v <;> cases h : LogSwitch.cyclic u <;> simp [e]
+theorem map_block (b : Bool) (P R : List (List Bool)) :
+    block (P.map (b :: ·)) R = (block P R).map (b :: ·) := by
+  simp [block, List.flatMap_map, List.map_flatMap, Function.comp_def]
+theorem words_block (n m : ℕ) :
+    CycleCount.words (n+m) = block (CycleCount.words n) (CycleCount.words m) := by
+  induction n with
+  | zero => simp [CycleCount.words, block]
+  | succ n ih =>
+    rw [Nat.succ_add, CycleCount.words, ih, CycleCount.words]
+    have app (P R S : List (List Bool)) : block (P++R) S = block P S ++ block R S := by
+      simp [block]
+    rw [app, map_block, map_block]
+theorem block_sum (g : List ℕ) (y : ℝ) (n : ℕ) (P R : List (List Bool))
+    (size : ∀ u ∈ P, u.length = n) :
+    ((block P R).map (wt (n::g) y)).sum =
+      (P.map (LogSwitch.cyclicWeight y)).sum * (R.map (wt g y)).sum := by
+  induction P with
+  | nil => simp [block]
+  | cons u P ih =>
+    have e : block (u::P) R = R.map (u ++ ·) ++ block P R := by rfl
+    have z : wt (n::g) y ∘ (u ++ ·) =
+        fun v => LogSwitch.cyclicWeight y u * wt g y v := by
+      rw [← size u (by simp)]
+      funext v
+      exact wt_append g y u v
+    rw [e, List.map_append, List.sum_append, List.map_map, z,
+      List.sum_map_mul_left, ih (fun w hw => size w (by simp [hw])),
+      List.map_cons, List.sum_cons, add_mul]
+theorem masks_product (g : List ℕ) (hg : admissible g) (y : ℝ) :
+    ((CycleCount.words g.sum).map (wt g y)).sum = LogSwitch.coverProduct y g := by
+  induction g with
+  | nil => simp [CycleCount.words, wt, ok, LogSwitch.coverProduct]
+  | cons n g ih =>
+    have hn := (hg n (by simp)).2
+    have htail : admissible g := fun i hi => hg i (by simp [hi])
+    rw [List.sum_cons, words_block, block_sum _ _ _ _ _
+      (fun u hu => (CycleCount.mem_words _ _).mp hu), same_words n, ih htail]
+    cases n with
+    | zero => omega
+    | succ n =>
+      rw [← LogSwitch.cycle_sum]
+      simp [LogSwitch.coverProduct]
+theorem Q_product (g : List ℕ) (hg : admissible g) (y : ℝ) :
+    Q g.sum (g.sum/2) (GraphVariation.m g) y = LogSwitch.coverProduct y g :=
+  (Q_masks g hg y).trans (masks_product g hg y)
+theorem union_product (g h : List ℕ) (hg : admissible g) (hh : admissible h) (y : ℝ) :
+    Q (g++h).sum ((g++h).sum/2) (GraphVariation.m (g++h)) y =
+      Q g.sum (g.sum/2) (GraphVariation.m g) y * Q h.sum (h.sum/2) (GraphVariation.m h) y := by
+  have both : admissible (g++h) := by
+    intro i hi
+    rcases List.mem_append.mp hi with h | h
+    · exact hg i h
+    · exact hh i h
+  rw [Q_product _ both, Q_product _ hg, Q_product _ hh]
+  simp [LogSwitch.coverProduct]
+theorem graph_series_product (g : List ℕ) (hg : admissible g) (hn : 0 < g.sum) (t : ℝ) :
+    HasSum (fun d : ℕ => (g.sum:ℝ)^d *
+      ((successes g d:ℝ) / GraphVariation.denominator g d) * t^d / d.factorial)
+      (LogSwitch.coverProduct (exp t - 1) g) := by
+  rw [← Q_product g hg]
+  exact graph_series g hg hn t
+theorem graph_retention_product (g : List ℕ) (hg : admissible g) (t : ℝ) (ht : 0 ≤ t) :
+    event (1-exp (-t)) (List.range g.sum) (good g) =
+      exp (-(g.sum:ℝ)*t) * LogSwitch.coverProduct (exp t - 1) g := by
+  rw [← Q_product g hg]
+  exact (graph_retention g hg t ht).2.2
+end
+end Coupon.WordBridgeTest
+namespace Coupon.SmallProbability
+open Real LogSwitch Unions
+noncomputable section
+theorem log_step (x : ℝ) (hx : 0 < x) :
+    1 ≤ (x + 1/2) * (log (x+1) - log x) := by
+  have lo : 0 ≤ 1/(2*x+1) := by positivity
+  have hi : 1/(2*x+1) < 1 := (div_lt_one (by positivity)).mpr (by linarith)
+  have b := Real.sum_range_le_log_div lo hi 1
+  rw [show (1+1/(2*x+1))/(1-1/(2*x+1)) = (x+1)/x by
+    rw [div_eq_iff (by linarith)]
+    field_simp
+    ring, Real.log_div (by positivity) hx.ne'] at b
+  simp at b
+  have h : 2/(2*x+1) ≤ log (x+1) - log x := by
+    rw [div_eq_mul_inv]
+    norm_num at b
+    linarith
+  have := (div_le_iff₀ (by positivity : 0 < 2*x+1)).mp h
+  linarith
+theorem factorial_bound (n : ℕ) (hn : 0 < n) :
+    log (n.factorial : ℝ) ≤ 1 + ((n:ℝ)+1/2) * log n - n := by
+  induction n, hn using Nat.le_induction with
+  | base => norm_num
+  | succ n hn ih =>
+    rw [Nat.factorial_succ, Nat.cast_mul, Nat.cast_succ, Real.log_mul
+      (by positivity) (by positivity)]
+    linarith [log_step n (by exact_mod_cast hn)]
+theorem poisson_mass (n : ℕ) (hn : 0 < n) :
+    exp (-1) / √(n:ℝ) ≤ exp (-(n:ℝ)) * (n:ℝ)^n / n.factorial := by
+  have h : (0:ℝ) < n := by exact_mod_cast hn
+  apply (Real.log_le_log_iff (by positivity) (by positivity)).mp
+  rw [Real.log_div (by positivity) (by positivity),
+      Real.log_div (by positivity) (by positivity), Real.log_mul (by positivity) (by positivity),
+      Real.log_exp, Real.log_exp, Real.log_sqrt h.le, Real.log_pow]
+  linarith [factorial_bound n hn]
+theorem power_sum (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) (j : ℕ) (hj : 1 ≤ j) :
+    a^j+b^j ≤ (a+b)^j := by
+  induction j, hj using Nat.le_induction with
+  | base => simp
+  | succ j hj ih =>
+    rw [pow_succ, pow_succ, pow_succ]
+    nlinarith [mul_le_mul_of_nonneg_right ih (add_nonneg ha hb),
+      show 0 ≤ a^j*b by positivity, show 0 ≤ b^j*a by positivity]
+theorem pair_cap (g : List ℕ) (hg : admissible g) (a b : ℝ) :
+    0 ≤ F a b g ∧ F a b g ≤ (a^2+b^2)^(g.sum/2) := by
+  induction g with
+  | nil => simp [F]
+  | cons n g ih =>
+    obtain ⟨h₀,h₁⟩ := hg n List.mem_cons_self
+    have ht : admissible g := fun k hk => hg k (List.mem_cons_of_mem n hk)
+    obtain ⟨lo,hi⟩ := ih ht
+    have he : n = 2*(n/2) := by omega
+    have hn : 0 ≤ a^n + b^n := by rw [he, pow_mul, pow_mul]; positivity
+    have hb : a^n + b^n ≤ (a^2+b^2)^(n/2) := by
+      have t := power_sum _ _ (sq_nonneg a) (sq_nonneg b) (n/2) (by omega)
+      rw [← pow_mul, ← pow_mul, ← he] at t
+      exact t
+    rw [List.sum_cons, show (n+g.sum)/2=n/2+g.sum/2 by omega, pow_add]
+    exact ⟨mul_nonneg hn lo, mul_le_mul hb hi lo (by positivity)⟩
+theorem signed_counts :
+    DrawExample.diff 83 = -4096 * (Nat.factorial 83 : ℤ) ∧
+    DrawExample.diff 84 = 58060800 * (Nat.factorial 83 : ℤ) := by
+  rw [DrawExample.real_output, DrawExample.real_output]
+  set_option maxRecDepth 8000 in
+  set_option maxHeartbeats 1500000 in
+    decide +kernel
+def prob (g : List ℕ) (d : ℕ) : ℝ := (successes g d:ℝ) / GraphVariation.denominator g d
+theorem cap (g : List ℕ) (hg : admissible g) (t : ℝ) (ht : 0 < t) :
+    exp (-(g.sum:ℝ)*t) * coverProduct (exp t-1) g ≤ (1-exp (-2*t))^(g.sum/2) := by
+  have hy : 0 < exp t - 1 := sub_pos.mpr (one_lt_exp_iff.mpr ht)
+  rw [cover_eq_F hy]
+  have h := (pair_cap g hg (U (exp t-1)) (V (exp t-1))).2
+  apply (mul_le_mul_of_nonneg_left h (exp_pos _).le).trans
+  have hsum : U (exp t-1)^2 + V (exp t-1)^2 = exp (2*t) - 1 := by
+    obtain ⟨s,p,_⟩ := root_relations hy
+    rw [two_mul, Real.exp_add]
+    nlinarith [congrArg (fun z : ℝ => z^2) s]
+  have he := even_sum g hg
+  have e : exp (-(g.sum:ℝ)*t) = exp (-2*t) ^ (g.sum/2) := by
+    rw [← Real.exp_natCast_mul]
+    congr 1
+    have hh : (g.sum:ℝ) = 2*((g.sum/2:ℕ):ℝ) := by exact_mod_cast (show g.sum=2*(g.sum/2) by omega)
+    rw [hh]
+    ring
+  rw [hsum,e,← mul_pow,mul_sub,← Real.exp_add,show -2*t+2*t=0 by ring,Real.exp_zero,mul_one]
+theorem single (g : List ℕ) (hg : admissible g) (hn : 0 < g.sum)
+    (d : ℕ) (t : ℝ) (ht : 0 < t) (hh : (g.sum:ℝ)*t=d) :
+    exp (-(d:ℝ)) * (d:ℝ)^d / d.factorial * prob g d ≤ (1-exp (-2*t))^(g.sum/2) := by
+  have S := WordBridgeTest.graph_series_product g hg hn t
+  apply le_trans _ (cap g hg t ht)
+  rw [neg_mul,hh]
+  have single :
+      (g.sum:ℝ)^d * prob g d * t^d / d.factorial ≤ coverProduct (exp t-1) g := by
+    rw [← S.tsum_eq]
+    apply S.summable.le_tsum d
+    intro k _
+    positivity
+  have a := mul_le_mul_of_nonneg_left single (exp_pos (-(d:ℝ))).le
+  convert a using 1
+  rw [show (d:ℝ)^d = (g.sum:ℝ)^d*t^d by rw [← mul_pow,hh]]
+  ring
+theorem compact_cap (g : List ℕ) (hg : admissible g) (hn : 0 < g.sum)
+    (d : ℕ) (hd : 0 < d) (b : ℝ) (hdn : (d:ℝ) ≤ b * g.sum) :
+    exp (-1) / √(d:ℝ) * prob g d ≤ exp (-(exp (-2*b)/2) * g.sum) := by
+  have hp : 0 ≤ prob g d := by unfold prob; positivity
+  have h : (0:ℝ) < g.sum := by exact_mod_cast hn
+  let t := (d:ℝ)/g.sum
+  have ht : 0 < t := by unfold t; positivity
+  have hb' : t ≤ b := (div_le_iff₀ h).mpr hdn
+  have hh : (g.sum:ℝ)*t=d := mul_div_cancel₀ _ h.ne'
+  apply (mul_le_mul_of_nonneg_right (poisson_mass d hd) hp).trans
+  apply (single g hg hn d t ht hh).trans
+  have he := even_sum g hg
+  have he' : (g.sum:ℝ) = 2*((g.sum/2:ℕ):ℝ) := by
+    exact_mod_cast (show g.sum=2*(g.sum/2) by omega)
+  rw [show -(exp (-2*b)/2) * g.sum = ((g.sum/2:ℕ):ℝ) * -exp (-2*b) by rw [he']; ring,
+      Real.exp_natCast_mul]
+  apply pow_le_pow_left₀ (sub_nonneg.mpr (exp_le_one_iff.mpr (by linarith)))
+  linarith [exp_le_exp.mpr (show -2*b ≤ -2*t by linarith), Real.add_one_le_exp (-exp (-2*b))]
+theorem exponential (b : ℝ) (hb : 0 < b) :
+    ∃ C c : ℝ, 0 < C ∧ 0 < c ∧ ∀ g : List ℕ, admissible g → 0 < g.sum →
+      ∀ d : ℕ, 0 < d → (d:ℝ) ≤ b * g.sum → prob g d ≤ C * exp (-c * g.sum) := by
+  let c := exp (-2*b)/4
+  have hc : 0 < c := by unfold c; positivity
+  refine ⟨b / (c * exp (-1)), c, by positivity, hc, ?_⟩
+  intro g hg hn d hd hd'
+  have h := compact_cap g hg hn d hd b hd'
+  have he : exp (-(exp (-2*b)/2) * g.sum) * exp (c*g.sum) = exp (-c*g.sum) := by
+    rw [← Real.exp_add]; congr 1; unfold c; ring
+  have hs : √(d:ℝ) ≤ (d:ℝ) := by
+    have h1 : (1:ℝ) ≤ d := by exact_mod_cast hd
+    nlinarith [Real.sq_sqrt (show (0:ℝ) ≤ d by positivity)]
+  have hp : 0 < (d:ℝ) := by exact_mod_cast hd
+  calc
+    prob g d ≤ (√(d:ℝ) / exp (-1)) * exp (-(exp (-2*b)/2) * g.sum) := by
+      have h' := mul_le_mul_of_nonneg_left h (show 0 ≤ √(d:ℝ) / exp (-1) by positivity)
+      convert h' using 1
+      field_simp
+    _ ≤ (b / (c * exp (-1)) * exp (c*g.sum)) * exp (-(exp (-2*b)/2) * g.sum) := by
+      apply mul_le_mul_of_nonneg_right _ (exp_pos _).le
+      have hh : c * √(d:ℝ) ≤ b * exp (c*g.sum) := by
+        calc
+          _ ≤ c * (b*g.sum) := mul_le_mul_of_nonneg_left (hs.trans hd') hc.le
+          _ = b * (c*g.sum) := by ring
+          _ ≤ _ := mul_le_mul_of_nonneg_left (by linarith [Real.add_one_le_exp (c*g.sum)]) hb.le
+      field_simp
+      linarith
+    _ = _ := by rw [← he]; ring
+end
+end Coupon.SmallProbability
+namespace Coupon.ProbabilityBridge
+open Real Unions SeriesCoefficient
+noncomputable section
+def probability (g : List ℕ) (d : ℕ) :=
+  (successes g d:ℝ) / GraphVariation.denominator g d
+def coefficient (g : List ℕ) (d : ℕ) :=
+  iteratedDeriv d (fun t : ℝ => LogSwitch.coverProduct (exp t-1) g) 0 / (d.factorial:ℝ)
+theorem counting (g : List ℕ) (hg : admissible g) (hn : 0 < g.sum) (d : ℕ) :
+    coefficient g d = scale g.sum d * probability g d := by
+  refine taylor (a := fun i => scale g.sum i * probability g i) (f := fun t => LogSwitch.coverProduct (exp t-1) g) ?_ d
+  intro t
+  have h := WordBridgeTest.graph_series_product g hg hn t
+  apply h.congr
+  intro s
+  apply Finset.sum_congr rfl
+  intro j _
+  unfold scale probability
+  ring
+theorem bridge (g : List ℕ) (hg : admissible g) (hn : 0 < g.sum)
+    {P : ℂ → ℂ} (hP : Differentiable ℂ P)
+    (he : ∀ t : ℝ, P t = (LogSwitch.coverProduct (exp t-1) g:ℂ)) :
+    Represents P g.sum (probability g) :=
+  of_real hP (WordBridgeTest.graph_series_product g hg hn) he
+theorem exponential_comparison {g h : List ℕ} (hg : admissible g) (hh : admissible h)
+    (hn : 0 < g.sum) (eq : h.sum = g.sum) (d : ℕ) (r : ℝ) :
+    exp r * coefficient h d < coefficient g d ↔
+      exp r * probability h d < probability g d := by
+  rw [counting g hg hn,counting h hh (by omega),eq,mul_left_comm (exp r)]
+  exact mul_lt_mul_iff_right₀ (scale_pos hn d)
+theorem coefficient_pos {g : List ℕ} (hg : admissible g) (hn : 0 < g.sum) (d : ℕ) :
+    0 < coefficient g d ↔ 0 < probability g d := by
+  rw [counting g hg hn]
+  exact mul_pos_iff_of_pos_left (scale_pos hn d)
+theorem log_ratio {g h : List ℕ} (hg : admissible g) (hh : admissible h)
+    (hn : 0 < g.sum) (eq : h.sum = g.sum) (d : ℕ)
+    (hp : 0 < coefficient g d) (hq : 0 < coefficient h d) :
+    exp (log (coefficient g d) - log (coefficient h d)) =
+      probability g d / probability h d := by
+  rw [exp_sub,exp_log hp,exp_log hq,counting g hg hn,counting h hh (by omega),eq,
+    mul_div_mul_left _ _ (scale_pos hn d).ne']
+theorem gap {g h : List ℕ} (hg : admissible g) (hh : admissible h)
+    (hn : 0 < g.sum) (eq : h.sum = g.sum) (d : ℕ)
+    (hp : 0 < coefficient g d) (hq : 0 < coefficient h d) (r : ℝ) :
+    r ≤ log (coefficient g d) - log (coefficient h d) ↔
+      exp r * probability h d ≤ probability g d := by
+  have hv := (coefficient_pos hh (by omega) d).mp hq
+  rw [← exp_le_exp, log_ratio hg hh hn eq d hp hq, le_div_iff₀ hv]
+end
+end Coupon.ProbabilityBridge
+namespace Coupon.RankProbability
+open Filter Set Real ProbabilityBridge RankEstimate
+open LogSwitch (Legal)
+noncomputable section
+variable {ι : Type} [Fintype ι]
+theorem admissible {g : List ℕ} {h : ℕ} (hh : 2 ≤ h) (p : Legal h g) :
+    Unions.admissible g := by
+  intro j hj
+  obtain ⟨u,v⟩ := p j hj
+  exact ⟨v,by omega⟩
+theorem scores {σ : Type} [Fintype σ] [Nonempty σ]
+    (a b : ι → ℝ) (ha : ∀ i, 1/2 < a i) (hab : ∀ i, a i ≤ b i)
+    (hs : ∀ i j, i ≠ j → Disjoint (Icc (a i) (b i)) (Icc (a j) (b j)))
+    (h : ℕ) (hh : 2 ≤ h) (z : ι → σ → ℤ) :
+    ∃ (η : ℝ) (B : ℕ), 0 < η ∧ ∀ᶠ n : ℕ in atTop, n % 2 = 0 →
+      ∃ (G : σ → List ℕ) (L : ℕ), 0 < n ∧
+      (∀ s, Legal h (G s) ∧ (∀ j ∈ G s, j ≤ B) ∧ (G s).sum = n ∧ (G s).length = L) ∧
+      ∀ i, ∀ α ∈ Icc (a i) (b i), ∀ s l, z i l < z i s →
+        0 < exp (η*n)*probability (G l) (draws n α) ∧
+        exp (η*n)*probability (G l) (draws n α) ≤ probability (G s) (draws n α) := by
+  obtain ⟨η,B,hη,hG⟩ := RankFinish.ranking a b ha hab hs h hh z
+  refine ⟨η,B,hη,?_⟩
+  filter_upwards [hG] with n h₀
+  intro hn
+  obtain ⟨G,L,hp,G₀,H⟩ := h₀ hn
+  refine ⟨G,L,hp,G₀,?_⟩
+  intro i α hα s l hlt
+  obtain ⟨p,q,r⟩ := H i α hα s l hlt
+  have ad (k) := admissible hh (G₀ k).1
+  have pos (k) : 0 < (G k).sum := by rw [(G₀ k).2.2.1]; exact hp
+  have eq := (G₀ l).2.2.1.trans (G₀ s).2.2.1.symm
+  exact ⟨mul_pos (exp_pos _) ((coefficient_pos (ad l) (pos l) _).mp q),
+    (gap (ad s) (ad l) (pos s) eq _ p q _).mp r⟩
+theorem prescribed (h q : ℕ) (hh : 2 ≤ h) (hq : 2 ≤ q)
+    (a b : ι → ℝ) (ha : ∀ i, 1/2 < a i) (hab : ∀ i, a i ≤ b i)
+    (hs : ∀ i j, i ≠ j → Disjoint (Icc (a i) (b i)) (Icc (a j) (b j)))
+    (perm : ι → Equiv.Perm (Fin q)) :
+    ∃ (η : ℝ) (S : Finset ℕ), 0 < η ∧ (∀ j ∈ S, 2*h ≤ j ∧ j % 2 = 0) ∧
+      ∀ᶠ n : ℕ in atTop, n % 2 = 0 →
+      ∃ (G : Fin q → List ℕ) (L : ℕ), 0 < n ∧
+      (∀ s, Unions.admissible (G s) ∧ (∀ j ∈ G s, j ∈ S) ∧
+        (G s).sum = n ∧ (G s).length = L) ∧
+      ∀ i, ∀ α ∈ Icc (a i) (b i), ∀ j k : Fin q, j < k →
+        0 < exp (η*n)*probability (G (perm i k)) ⌊(n:ℝ)*α⌋₊ ∧
+        exp (η*n)*probability (G (perm i k)) ⌊(n:ℝ)*α⌋₊ ≤
+          probability (G (perm i j)) ⌊(n:ℝ)*α⌋₊ := by
+  let : Nonempty (Fin q) := ⟨⟨0,by omega⟩⟩
+  let z := fun i s => -(((perm i).symm s).val : ℤ)
+  obtain ⟨η,B,hη,H⟩ := scores a b ha hab hs h hh z
+  let S := (Finset.range (B+1)).filter fun j => 2*h ≤ j ∧ j % 2 = 0
+  refine ⟨η,S,hη,fun _ hj => (Finset.mem_filter.mp hj).2,?_⟩
+  filter_upwards [H] with n hn
+  intro en
+  obtain ⟨G,L,hp,hg,win⟩ := hn en
+  refine ⟨G,L,hp,?_,?_⟩
+  · intro s
+    obtain ⟨p,r,eq,len⟩ := hg s
+    refine ⟨admissible hh p,?_,eq,len⟩
+    exact fun j hj => Finset.mem_filter.mpr
+      ⟨Finset.mem_range.mpr (Nat.lt_succ_of_le (r j hj)),p j hj⟩
+  · intro i α hα j k hjk
+    apply win i α hα (perm i j) (perm i k)
+    simp only [z,Equiv.symm_apply_apply,neg_lt_neg_iff]
+    exact_mod_cast (show j.val < k.val from hjk)
+end
+end Coupon.RankProbability
