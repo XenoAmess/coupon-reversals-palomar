@@ -2,12 +2,12 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Uniform complex saddles for the even-cycle products, moving
-contour integrals, conditional logarithmic interpolation, and the
-Gaussian approximation with an explicit central-arc error.
+Large-density approximation, control of complex
+denominators, shifted outer arcs and an absolute error estimate
+for the entire contour under explicit inequalities.
 
-Interpolation still assumes a relative error bound for the
-whole integral. The central-arc proof alone does not provide it.
+The uniform relative asymptotic estimate and its use
+in the three main theorems remain outside this set of targets.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

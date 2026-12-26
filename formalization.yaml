@@ -2,9 +2,9 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Uniform complex saddles for the even-cycle products, moving
-    contour integrals, conditional logarithmic interpolation, and the
-    Gaussian approximation with an explicit central-arc error.
+    Large-density approximation, control of complex
+    denominators, shifted outer arcs and an absolute error estimate
+    for the entire contour under explicit inequalities.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -23,7 +23,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 48 declarations listed in theorems.json. The independent
+    All 17 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -43,5 +43,5 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    Interpolation still assumes a relative error bound for the
-    whole integral. The central-arc proof alone does not provide it.
+    The uniform relative asymptotic estimate and its use
+    in the three main theorems remain outside this set of targets.
