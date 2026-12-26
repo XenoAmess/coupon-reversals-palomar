@@ -2,9 +2,9 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Small-parameter root estimates, analytic continuation and
-    asymptotics in the far right half-plane, finite convex mixtures
-    and exact identification of the repeated graph series.
+    Prescribed order on disjoint density intervals. Construct
+    equal-sized blocks with matching cycle counts and a common strictly
+    positive gap between the minima of the logarithmic objectives.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -23,7 +23,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 70 declarations listed in theorems.json. The independent
+    All 15 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -43,5 +43,5 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    These targets address Section 4 and its auxiliary formulas.
-    They do not assert the ranking or reversal theorems.
+    These targets give the block construction in Section 5.
+    The passage to exact integer budgets is a separate step.
