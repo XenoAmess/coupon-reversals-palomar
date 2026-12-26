@@ -2,12 +2,12 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Identify the real Taylor coefficients with scaled
-probabilities of the actual word-count model and transfer a
-logarithmic gap to the winning probability ratio.
+Small-parameter root estimates, analytic continuation and
+asymptotics in the far right half-plane, finite convex mixtures
+and exact identification of the repeated graph series.
 
-The identities transfer an existing gap. They do not
-construct the graphs that achieve prescribed rankings.
+These targets address Section 4 and its auxiliary formulas.
+They do not assert the ranking or reversal theorems.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
