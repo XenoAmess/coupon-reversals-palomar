@@ -6,15 +6,21 @@ public import Mathlib.Analysis.Calculus.Deriv.MeanValue
 public import Mathlib.Analysis.Calculus.Deriv.Star
 public import Mathlib.Analysis.Calculus.InverseFunctionTheorem.Deriv
 public import Mathlib.Analysis.Calculus.MeanValue
+public import Mathlib.Analysis.Calculus.ParametricIntervalIntegral
 public import Mathlib.Analysis.Complex.CauchyIntegral
 public import Mathlib.Analysis.Complex.Liouville
 public import Mathlib.Analysis.Complex.RealDeriv
 public import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
 public import Mathlib.Analysis.SpecialFunctions.ExpDeriv
+public import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
+public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
+public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
+public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
+public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
 public import Mathlib.Tactic.FieldSimp
 public import Mathlib.Tactic.Linarith
 public import Mathlib.Tactic.Positivity
@@ -131,206 +137,29 @@ namespace Coupon.CycleFactors
 open Polynomial Real SaddleFamily
 noncomputable def E (j : ℕ) : Polynomial ℝ :=
   (pair j).1.map (Nat.castRingHom ℝ)
-theorem E_eval (j : ℕ) (y : ℝ) : (E j).eval y = ev (pair j).1 y := by sorry
-theorem monic_pair (j : ℕ) : (pair j).2.Monic ∧ (pair (j+1)).1.Monic := by sorry
-theorem E_monic (j : ℕ) (hj : 0 < j) : (E j).Monic := by sorry
-theorem E_degree (j : ℕ) : (E j).natDegree = j := by sorry
-theorem E_step (j : ℕ) (y : ℝ) :
-    (E (j+2)).eval y = (y+2) * (E (j+1)).eval y - (E j).eval y := by sorry
-theorem E_cos (j : ℕ) (θ : ℝ) :
-    (E j).eval (2 * cos θ - 2) = 2 * cos ((j:ℝ) * θ) := by sorry
 noncomputable def angle (j k : ℕ) : ℝ := ((k:ℝ) * π + π/2) / (j:ℝ)
 noncomputable def node (j k : ℕ) : ℝ := 2 * cos (angle j k) - 2
-theorem angle_mem {j k : ℕ} (hk : k < j) : angle j k ∈ Set.Icc 0 π := by sorry
-theorem node_root (j : ℕ) (hj : 0 < j) (k : ℕ) : (E j).IsRoot (node j k) := by sorry
-theorem node_injective (j : ℕ) (hj : 0 < j) :
-    Set.InjOn (node j) (↑(Finset.range j) : Set ℕ) := by sorry
 noncomputable def nodes (j : ℕ) := (Finset.range j).image (node j)
-theorem nodes_card (j : ℕ) (hj : 0 < j) : (nodes j).card = j := by sorry
-theorem roots_exact (j : ℕ) (hj : 0 < j) : (E j).roots = (nodes j).val := by sorry
-theorem E_splits (j : ℕ) (hj : 0 < j) : (E j).Splits := by sorry
-theorem E_prod (j : ℕ) (hj : 0 < j) (y : ℝ) :
-    (E j).eval y = ((nodes j).toList.map (fun z => y - z)).prod := by sorry
-theorem factor (j : ℕ) (hj : 0 < j) :
-    ∃ a : List ℝ, a.length = j ∧ (∀ x ∈ a, -1 ≤ x ∧ x ≤ 3) ∧
-      ∀ y : ℝ, LogSwitch.cycle y (2*j) = y^j * (a.map (fun x => y+1+x)).prod := by sorry
 end Coupon.CycleFactors
 namespace Coupon.FamilyFactors
 open Real
-theorem product (l : ℕ) (g : List ℕ) (hg : SaddleFamily.even g) :
-    ∃ A : List ℝ, A.length = l + g.sum ∧ (∀ a ∈ A, -1 ≤ a ∧ a ≤ 3) ∧
-      ∀ y : ℝ, y^l * LogSwitch.coverProduct y g = (A.map (fun a => y+1+a)).prod := by sorry
-theorem log_factors (A : List ℝ) (hr : ∀ a ∈ A, -1 ≤ a ∧ a ≤ 3) (x : ℝ) :
-    0 < (A.map (fun a => exp (exp x) + a)).prod ∧
-    log (A.map (fun a => exp (exp x) + a)).prod =
-      (A.map (fun a => log (exp (exp x) + a))).sum := by sorry
-theorem expand (l : ℕ) (g : List ℕ) (hg : SaddleFamily.even g) :
-    ∃ A : List ℝ, A.length = l + g.sum ∧ (∀ a ∈ A, -1 ≤ a ∧ a ≤ 3) ∧
-      ∀ x : ℝ, SaddleFamily.field l g x =
-        (A.map (fun a => Real.log (Real.exp (Real.exp x) + a))).sum := by sorry
 end Coupon.FamilyFactors
 namespace Coupon.AtomStrip
 noncomputable section
 def atom (a : ℝ) (z : ℂ) : ℂ :=
   Complex.exp z + Complex.log (1 + (a : ℂ) * Complex.exp (-Complex.exp z))
-theorem exp_atom_of_ne (a : ℝ) (z : ℂ)
-    (hd : 1 + (a : ℂ) * Complex.exp (-Complex.exp z) ≠ 0) :
-    Complex.exp (atom a z) = Complex.exp (Complex.exp z) + a := by sorry
-theorem exp_atom (a : ℝ) (z : ℂ)
-    (hd : 0 < (1 + (a : ℂ) * Complex.exp (-Complex.exp z)).re) :
-    Complex.exp (atom a z) = Complex.exp (Complex.exp z) + a := by sorry
-theorem differentiable (a : ℝ) (z : ℂ)
-    (hd : 0 < (1 + (a : ℂ) * Complex.exp (-Complex.exp z)).re) :
-    DifferentiableAt ℂ (atom a) z := by sorry
-theorem atom_real (a x : ℝ) (ha : -1 ≤ a) :
-    atom a x = (Real.log (Real.exp (Real.exp x) + a) : ℂ) := by sorry
-theorem exp_close (x : ℝ) (z : ℂ) (h : ‖z - (x : ℂ)‖ < 1/16) :
-    ‖Complex.exp z - (Real.exp x : ℂ)‖ ≤ Real.exp x / 8 := by sorry
-theorem exp_parts (x : ℝ) (z : ℂ) (h : ‖z - (x : ℂ)‖ < 1/16) :
-    7 * Real.exp x / 8 ≤ (Complex.exp z).re ∧ |(Complex.exp z).im| ≤ Real.exp x / 8 := by sorry
-theorem denom_re (a : ℝ) (z : ℂ) :
-    (1 + (a : ℂ) * Complex.exp (-Complex.exp z)).re =
-      1 + a * (Complex.exp (-Complex.exp z)).re := by sorry
-theorem negative_bound (u a : ℝ) (z : ℂ) (ha : -1 ≤ a) (ha' : a ≤ 0)
-    (hr : u/4 ≤ (Complex.exp z).re) :
-    1 - Real.exp (-(u/4)) ≤ (1 + (a : ℂ) * Complex.exp (-Complex.exp z)).re := by sorry
-theorem large_bound (a : ℝ) (z : ℂ) (ha : 0 ≤ a) (ha' : a ≤ 3)
-    (hr : 7 ≤ (Complex.exp z).re) :
-    1/2 ≤ (1 + (a : ℂ) * Complex.exp (-Complex.exp z)).re := by sorry
-theorem small_bound (a : ℝ) (z : ℂ) (ha : 0 ≤ a)
-    (hi : |(Complex.exp z).im| ≤ 1) :
-    1 ≤ (1 + (a : ℂ) * Complex.exp (-Complex.exp z)).re := by sorry
-theorem nonnegative_bound (a x : ℝ) (z : ℂ) (ha : 0 ≤ a) (ha' : a ≤ 3)
-    (h : ‖z - (x : ℂ)‖ < 1/16) :
-    1/2 ≤ (1 + (a : ℂ) * Complex.exp (-Complex.exp z)).re := by sorry
-theorem strip_bounds (u a x : ℝ) (z : ℂ) (ha : -1 ≤ a) (ha' : a ≤ 3)
-    (hx : u ≤ Real.exp x) (h : ‖z - (x : ℂ)‖ < 1/16) :
-    min (1 - Real.exp (-(u/4))) (1/2) ≤
-      (1 + (a : ℂ) * Complex.exp (-Complex.exp z)).re ∧
-    Real.exp x / 4 ≤ (Complex.exp z).re := by sorry
-theorem lower_pos (u : ℝ) (hu : 0 < u) :
-    0 < min (1 - Real.exp (-(u/4))) (1/2) := by sorry
-theorem strip (u : ℝ) (hu : 0 < u) :
-    ∃ δ d : ℝ, 0 < δ ∧ δ ≤ 1 ∧ 0 < d ∧ ∀ (a x : ℝ) (z : ℂ),
-      -1 ≤ a → a ≤ 3 → u ≤ Real.exp x → ‖z-(x : ℂ)‖ < δ →
-      d ≤ (1 + (a : ℂ)*Complex.exp (-Complex.exp z)).re ∧
-      Real.exp x / 4 ≤ (Complex.exp z).re := by sorry
-theorem strip_positive (a x : ℝ) (z : ℂ) (ha : -1 ≤ a) (ha' : a ≤ 3)
-    (h : ‖z - (x : ℂ)‖ < 1/16) :
-    0 < (1 + (a : ℂ) * Complex.exp (-Complex.exp z)).re := by sorry
-theorem strip_exp (a x : ℝ) (z : ℂ) (ha : -1 ≤ a) (ha' : a ≤ 3)
-    (h : ‖z - (x : ℂ)‖ < 1/16) :
-    Complex.exp (atom a z) = Complex.exp (Complex.exp z) + a := by sorry
-theorem strip_differentiable (a x : ℝ) (z : ℂ) (ha : -1 ≤ a) (ha' : a ≤ 3)
-    (h : ‖z - (x : ℂ)‖ < 1/16) :
-    DifferentiableAt ℂ (atom a) z := by sorry
-theorem differentiableOn_ball (a x : ℝ) (ha : -1 ≤ a) (ha' : a ≤ 3) :
-    DifferentiableOn ℂ (atom a) (Metric.ball (x : ℂ) (1/16)) := by sorry
 end
 end Coupon.AtomStrip
 namespace Coupon.DiskEstimates
 open Complex Set Metric
 open scoped ContDiff
 noncomputable section
-theorem log_bound {w : ℂ} {d : ℝ} (hd : 0 < d) (h1 : d ≤ 1) (hw : d ≤ (1+w).re) :
-    ‖log (1+w)‖ ≤ d⁻¹ * ‖w‖ := by sorry
-theorem nested {x z : ℂ} {δ r : ℝ}
-    (hz : ‖z-x‖ < δ/2) (hr : r ≤ δ/2) :
-    closedBall z r ⊆ ball x δ := by sorry
-theorem cauchy {x z : ℂ} {δ C : ℝ} {f : ℂ → ℂ} (hδ : 0 < δ)
-    (hf : DifferentiableOn ℂ f (ball x δ)) (hz : ‖z-x‖ < δ/2)
-    (bound : ∀ w ∈ ball x δ, ‖f w‖ ≤ C) (j : ℕ) :
-    ‖iteratedDeriv j f z‖ ≤ j.factorial * C / (δ/2)^j := by sorry
-theorem iter_exp (j : ℕ) :
-    iteratedDeriv j Complex.exp = Complex.exp := by sorry
-theorem long_disk {x : ℝ} {δ : ℝ} (hd : δ ≤ 1) {z : ℂ}
-    (hz : ‖z - x‖ < δ) : ‖Complex.exp z‖ ≤ Real.exp 1 * Real.exp x := by sorry
-theorem exp_diff {x : ℝ} {δ : ℝ} (hd : δ ≤ 1) {z w : ℂ}
-    (hz : ‖z-x‖ < δ) (hw : ‖w-x‖ < δ) :
-    ‖Complex.exp w - Complex.exp z‖ ≤ Real.exp 1 * Real.exp x * ‖w-z‖ := by sorry
-theorem subtract_exp {f : ℂ → ℂ} {z : ℂ}
-    (hf : AnalyticAt ℂ f z) (N : ℕ) (j : ℕ) :
-    iteratedDeriv j (f - fun w => (N:ℂ) * Complex.exp w) z =
-      iteratedDeriv j f z - (N:ℂ) * Complex.exp z := by sorry
-theorem tight {x : ℝ} {δ c C : ℝ} {z : ℂ} {f : ℂ → ℂ} {N : ℕ}
-    (hd : δ ≤ 1) (hc : 0 < c) (hr : c/Real.exp x ≤ δ/2)
-    (hsmall : Real.exp 1 * c ≤ 1) (hC : 0 ≤ C)
-    (hz : ‖z-x‖ < δ/2)
-    (hf : DifferentiableOn ℂ f (ball (x:ℂ) δ))
-    (bound : ∀ w ∈ ball (x:ℂ) δ, ‖f w - (N:ℂ)*Complex.exp w‖ ≤
-      C * Real.exp (-(Complex.exp w).re)) (j : ℕ) :
-    ‖iteratedDeriv j f z - (N:ℂ)*Complex.exp z‖ ≤
-      j.factorial * (C * Real.exp (1-(Complex.exp z).re)) / (c/Real.exp x)^j := by sorry
-theorem restrict_deriv {f : ℂ → ℂ} {F : ℝ → ℝ} {x : ℝ}
-    (hf : DifferentiableAt ℂ f (x:ℂ)) (agree : ∀ y : ℝ, f y = (F y : ℂ)) :
-    deriv f (x:ℂ) = ((deriv F x:ℝ):ℂ) := by sorry
-theorem restrict_second {f : ℂ → ℂ} {F : ℝ → ℝ}
-    (hf : ∀ x : ℝ, DifferentiableOn ℂ f (ball (x:ℂ) (1/16)))
-    (agree : ∀ y : ℝ, f y = (F y : ℂ)) (x : ℝ) :
-    deriv (deriv f) (x:ℂ) = ((deriv (deriv F) x:ℝ):ℂ) := by sorry
 end
 end Coupon.DiskEstimates
 namespace Coupon.CubicTaylor
 open Complex Metric Set LocalGaussian
-theorem segment_estimate {g g' : ℂ → ℂ} {z h : ℂ} {M : ℝ}
-    (hd : ∀ w ∈ segment ℝ z (z+h), HasDerivAt g (g' w) w)
-    (hb : ∀ w ∈ segment ℝ z (z+h), ‖g' w‖ ≤ M)
-    {y : ℂ} (hy : y ∈ segment ℝ z (z+h)) :
-    ‖g y - g z‖ ≤ M * ‖h‖ := by sorry
-theorem second_uniform {f : ℂ → ℂ} {z h : ℂ} {M : ℝ} {s : Set ℂ}
-    (hs : IsOpen s) (hf : DifferentiableOn ℂ f s) (hseg : segment ℝ z (z+h) ⊆ s)
-    (hb : ∀ w ∈ segment ℝ z (z+h), ‖deriv (deriv f) w‖ ≤ M)
-    {y : ℂ} (hy : y ∈ segment ℝ z (z+h)) :
-    ‖f y - f z - deriv f z * (y-z)‖ ≤ M * ‖h‖^2 := by sorry
-theorem second {f : ℂ → ℂ} {z h : ℂ} {M : ℝ} {s : Set ℂ}
-    (hs : IsOpen s) (hf : DifferentiableOn ℂ f s) (hseg : segment ℝ z (z+h) ⊆ s)
-    (hb : ∀ w ∈ segment ℝ z (z+h), ‖deriv (deriv f) w‖ ≤ M) :
-    ‖f (z+h) - f z - deriv f z*h‖ ≤ M*‖h‖^2 := by sorry
-theorem quadratic_derivative (b z w : ℂ) :
-    HasDerivAt (fun v : ℂ => b * (v-z)^2 / 2) (b * (w-z)) w := by sorry
-theorem third {f : ℂ → ℂ} {z h : ℂ} {M : ℝ} {s : Set ℂ}
-    (hs : IsOpen s) (hf : DifferentiableOn ℂ f s) (hseg : segment ℝ z (z+h) ⊆ s)
-    (hb : ∀ w ∈ segment ℝ z (z+h), ‖deriv (deriv (deriv f)) w‖ ≤ M) :
-    ‖f (z+h) - f z - deriv f z*h - deriv (deriv f) z*h^2/2‖ ≤ M*‖h‖^3 := by sorry
-theorem segment_ball {z h : ℂ} {r : ℝ} (hr : ‖h‖ < r) :
-    segment ℝ z (z+h) ⊆ ball z r := by sorry
-theorem second_ball {f : ℂ → ℂ} {z h : ℂ} {M r : ℝ}
-    (hf : DifferentiableOn ℂ f (ball z r)) (hr : ‖h‖ < r)
-    (hb : ∀ w ∈ segment ℝ z (z+h), ‖deriv (deriv f) w‖ ≤ M) :
-    ‖f (z+h) - f z - deriv f z*h‖ ≤ M*‖h‖^2 := by sorry
-theorem third_ball {f : ℂ → ℂ} {z h : ℂ} {M r : ℝ}
-    (hf : DifferentiableOn ℂ f (ball z r)) (hr : ‖h‖ < r)
-    (hb : ∀ w ∈ segment ℝ z (z+h), ‖deriv (deriv (deriv f)) w‖ ≤ M) :
-    ‖f (z+h) - f z - deriv f z*h - deriv (deriv f) z*h^2/2‖ ≤ M*‖h‖^3 := by sorry
 noncomputable def phase (f : ℂ → ℂ) (z : ℂ) (θ : ℝ) : ℂ :=
   f (z + I*θ) - f z - deriv f z*(I*θ)
-theorem norm_shift (θ : ℝ) : ‖I*(θ : ℂ)‖ = |θ| := by sorry
-theorem arc_remainder {f : ℂ → ℂ} {z : ℂ} {M r θ : ℝ}
-    (hf : DifferentiableOn ℂ f (ball z r)) (hr : |θ| < r)
-    (hb : ∀ w ∈ segment ℝ z (z+I*θ), ‖deriv (deriv (deriv f)) w‖ ≤ M) :
-    ‖phase f z θ - quad (deriv (deriv f) z) θ‖ ≤ M*|θ|^3 := by sorry
-theorem arc_second {f : ℂ → ℂ} {z : ℂ} {M r θ : ℝ}
-    (hf : DifferentiableOn ℂ f (ball z r)) (hr : |θ| < r)
-    (hb : ∀ w ∈ segment ℝ z (z+I*θ), ‖deriv (deriv f) w‖ ≤ M) :
-    ‖phase f z θ‖ ≤ M*|θ|^2 := by sorry
-theorem phase_continuous {f : ℂ → ℂ} {z : ℂ} {r δ : ℝ}
-    (hf : DifferentiableOn ℂ f (ball z r)) (hr : δ < r) :
-    ContinuousOn (phase f z) (Icc (-δ) δ) := by sorry
-theorem integrated_error {f : ℂ → ℂ} {z : ℂ} {c C R δ r : ℝ}
-    (hf : DifferentiableOn ℂ f (ball z r))
-    (hc : 0 < c) (hC : 0 ≤ C) (hR : 0 < R) (hd : 0 ≤ δ) (hr : δ < r)
-    (hb : c*R ≤ (deriv (deriv f) z).re) (hs : C*δ ≤ c/4)
-    (h₃ : ∀ w ∈ closedBall z δ, ‖deriv (deriv (deriv f)) w‖ ≤ C*R) :
-    ‖∫ θ : ℝ in -δ..δ, Complex.exp (phase f z θ) -
-       Complex.exp (quad (deriv (deriv f) z) θ)‖ ≤ 16*C/(c^2*R) := by sorry
-theorem normalized_error {f : ℂ → ℂ} {z : ℂ} {c C R δ r : ℝ}
-    (hf : DifferentiableOn ℂ f (ball z r))
-    (hc : 0 < c) (hC : 0 ≤ C) (hR : 0 < R) (hd : 0 ≤ δ) (hr : δ < r)
-    (hb : c*R ≤ (deriv (deriv f) z).re) (hs : C*δ ≤ c/4)
-    (h₃ : ∀ w ∈ closedBall z δ, ‖deriv (deriv (deriv f)) w‖ ≤ C*R) :
-    ‖(∫ θ : ℝ in -δ..δ, Complex.exp (phase f z θ)) / (2 * (Real.pi : ℂ)) -
-     (∫ θ : ℝ in -δ..δ, Complex.exp (quad (deriv (deriv f) z) θ)) /
-       (2 * (Real.pi : ℂ))‖ ≤ (16*C/(c^2*R)) / (2*Real.pi) := by sorry
 end Coupon.CubicTaylor
 namespace Coupon.QuantInverse
 open Metric Filter Set
@@ -348,148 +177,288 @@ def rightInverse (ha : a ≠ 0) : (linear a).NonlinearRightInverse where
     change a * (a⁻¹ * w) = w
     rw [← mul_assoc, mul_inv_cancel₀ ha, one_mul]
 def halfNorm (a : ℂ) : ℝ≥0 := ⟨‖a‖ / 2, by positivity⟩
-theorem approximation (h : Controlled f z₀ a r) :
-    ApproximatesLinearOn f (linear a) (ball z₀ r) (halfNorm a) := by sorry
-theorem derivative_lower (h : Controlled f z₀ a r) {z : ℂ} (hz : z ∈ ball z₀ r) :
-    ‖a‖/2 ≤ ‖deriv f z‖ := by sorry
-theorem separation (h : Controlled f z₀ a r) {x y : ℂ}
-    (hx : x ∈ ball z₀ r) (hy : y ∈ ball z₀ r) :
-    ‖a‖/2 * ‖x-y‖ ≤ ‖f x - f y‖ := by sorry
-theorem inverse_bound (ha : a ≠ 0) (h : Controlled f z₀ a r) {x y : ℂ}
-    (hx : x ∈ ball z₀ r) (hy : y ∈ ball z₀ r) :
-    ‖x-y‖ ≤ 2 * ‖f x - f y‖ / ‖a‖ := by sorry
-theorem injective (ha : a ≠ 0) (h : Controlled f z₀ a r) :
-    InjOn f (ball z₀ r) := by sorry
-theorem onto (ha : a ≠ 0) (h : Controlled f z₀ a r) :
-    SurjOn f (ball z₀ r) (ball (f z₀) (r * ‖a‖ / 2)) := by sorry
-theorem exists_unique (ha : a ≠ 0) (h : Controlled f z₀ a r) (w : ℂ)
-    (hw : ‖w - f z₀‖ < r * ‖a‖ / 2) :
-    ∃! z, z ∈ ball z₀ r ∧ f z = w := by sorry
-theorem inverse_disk (hr : 0 < r) (ha : a ≠ 0) (h : Controlled f z₀ a r) :
-    ∃ g : ℂ → ℂ,
-      AnalyticOnNhd ℂ g (ball (f z₀) (r * ‖a‖ / 2)) ∧
-      g (f z₀) = z₀ ∧
-      (∀ w ∈ ball (f z₀) (r * ‖a‖ / 2),
-        g w ∈ ball z₀ r ∧ f (g w) = w ∧
-        (∀ z ∈ ball z₀ r, f z = w → z = g w) ∧
-        ‖g w - z₀‖ ≤ 2 * ‖w - f z₀‖ / ‖a‖ ∧
-        HasDerivAt g (deriv f (g w))⁻¹ w ∧ ‖deriv g w‖ ≤ 2 / ‖a‖) ∧
-      (∀ w ∈ ball (f z₀) (r * ‖a‖ / 2), ∀ v ∈ ball (f z₀) (r * ‖a‖ / 2),
-        ‖g w - g v‖ ≤ 2 * ‖w-v‖ / ‖a‖) := by sorry
-theorem controlled_of_second {L : ℝ} (hr : 0 < r)
-    (hf : DifferentiableOn ℂ f (ball z₀ r))
-    (hd : DifferentiableOn ℂ (deriv f) (ball z₀ r))
-    (hL : ∀ z ∈ ball z₀ r, ‖deriv (deriv f) z‖ ≤ L)
-    (nonneg : 0 ≤ L) (small : L*r ≤ ‖deriv f z₀‖/2) :
-    Controlled f z₀ (deriv f z₀) r := by sorry
-theorem scaled_inverse {n A δ c C : ℝ} {α₀ : ℂ}
-    (hn : 0 < n) (hA : 1 ≤ A) (hδ : 0 < δ) (hc : 0 < c) (hC : 0 ≤ C)
-    (small : 2*C*δ ≤ c) (center : f z₀ = (n:ℂ)*α₀)
-    (hf : DifferentiableOn ℂ f (ball z₀ (δ/A)))
-    (slope : c*n*A ≤ ‖deriv f z₀‖)
-    (upper : ∀ z ∈ ball z₀ (δ/A), ‖deriv (deriv f) z‖ ≤ C*n*A) :
-    ∃ g : ℂ → ℂ, AnalyticOnNhd ℂ g (ball α₀ (δ*c/2)) ∧ g α₀ = z₀ ∧
-      ∀ α ∈ ball α₀ (δ*c/2),
-        g α ∈ ball z₀ (δ/A) ∧ f (g α) = (n:ℂ)*α ∧
-        (∀ z ∈ ball z₀ (δ/A), f z = (n:ℂ)*α → z = g α) ∧
-        ‖g α - z₀‖ ≤ 2 * ‖α-α₀‖ / (c*A) ∧
-        HasDerivAt g ((n:ℂ) / deriv f (g α)) α := by sorry
 open scoped ComplexConjugate
-theorem real_disk {b ρ : ℝ} {w : ℂ} (hw : w ∈ ball (b:ℂ) ρ) :
-    conj w ∈ ball (b:ℂ) ρ ∧ (w.re:ℂ) ∈ ball (b:ℂ) ρ := by sorry
 def Branch (f g : ℂ → ℂ) (n x b R ρ : ℝ) : Prop :=
   AnalyticOnNhd ℂ g (ball (b:ℂ) ρ) ∧
   (∀ z ∈ ball (x:ℂ) R, f (conj z) = conj (f z)) ∧
   ∀ α ∈ ball (b:ℂ) ρ, g α ∈ ball (x:ℂ) R ∧ f (g α) = (n:ℂ)*α ∧
     ∀ z ∈ ball (x:ℂ) R, f z = (n:ℂ)*α → z = g α
-theorem branch_real {g : ℂ → ℂ} {n x b R ρ t : ℝ}
-    (h : Branch f g n x b R ρ) (ht : (t:ℂ) ∈ ball (b:ℂ) ρ) :
-    (g t).im = 0 := by sorry
-theorem overlap {g h : ℂ → ℂ} {n x y b d R S ρ σ : ℝ}
-    (g₁ : Branch f g n x b R ρ) (g₂ : Branch f h n y d S σ)
-    (real_unique : InjOn f {z | z.im = 0}) :
-    EqOn g h (ball (b:ℂ) ρ ∩ ball (d:ℂ) σ) := by sorry
-theorem glue {ι : Type*} (D : ι → Set ℂ) (g : ι → ℂ → ℂ)
-    (hopen : ∀ i, IsOpen (D i)) (han : ∀ i, AnalyticOnNhd ℂ (g i) (D i))
-    (compat : ∀ i j, EqOn (g i) (g j) (D i ∩ D j)) :
-    ∃ G : ℂ → ℂ, AnalyticOnNhd ℂ G (⋃ i, D i) ∧ ∀ i, EqOn G (g i) (D i) := by sorry
-theorem slope_real {n A δ c C : ℝ}
-    (hn : 0 < n) (hA : 1 ≤ A) (hδ : 0 < δ) (hc : 0 < c) (hC : 0 ≤ C)
-    (small : 2*C*δ ≤ c) (hf : DifferentiableOn ℂ f (ball z₀ (δ/A)))
-    (slope : c*n*A ≤ (deriv f z₀).re)
-    (upper : ∀ z ∈ ball z₀ (δ/A), ‖deriv (deriv f) z‖ ≤ C*n*A)
-    (z : ℂ) (hz : z ∈ ball z₀ (δ/A)) :
-    c*n*A/2 ≤ (deriv f z).re ∧ ‖deriv f z‖ ≤ ‖deriv f z₀‖ + c*n*A/2 := by sorry
 def tube {ι : Type*} (b : ι → ℝ) (ε : ℝ) : Set ℂ := ⋃ i, ball (b i:ℂ) ε
-theorem tube_open {ι : Type*} (b : ι → ℝ) (ε : ℝ) : IsOpen (tube b ε) := by sorry
-theorem saddle_tube {ι : Type*} (ψ : ℂ → ℂ) (b x A : ι → ℝ) {n δ c C : ℝ}
-    (hn : 0 < n) (hA : ∀ i, 1 ≤ A i) (hδ : 0 < δ) (hc : 0 < c) (hC : 0 ≤ C)
-    (small : 2*C*δ ≤ c)
-    (center : ∀ i, deriv ψ (x i) = (n:ℂ)*(b i:ℂ))
-    (hol : ∀ i, DifferentiableOn ℂ ψ (ball (x i:ℂ) (δ/A i)))
-    (slope : ∀ i, c*n*A i ≤ (deriv (deriv ψ) (x i)).re)
-    (upper : ∀ i, ∀ z ∈ ball (x i:ℂ) (δ/A i),
-      ‖deriv (deriv (deriv ψ)) z‖ ≤ C*n*A i)
-    (symm : ∀ i, ∀ z ∈ ball (x i:ℂ) (δ/A i), deriv ψ (conj z) = conj (deriv ψ z))
-    (real_unique : InjOn (deriv ψ) {z | z.im = 0}) :
-    ∃ Z : ℂ → ℂ, AnalyticOnNhd ℂ Z (tube b (δ*c/2)) ∧
-      ∀ i, Z (b i) = (x i:ℂ) ∧ ∀ α ∈ ball (b i:ℂ) (δ*c/2),
-        Z α ∈ ball (x i:ℂ) (δ/A i) ∧ deriv ψ (Z α) = (n:ℂ)*α ∧
-        (∀ z ∈ ball (x i:ℂ) (δ/A i), deriv ψ z = (n:ℂ)*α → z = Z α) ∧
-        ‖Z α - (x i:ℂ)‖ ≤ 2*‖α-(b i:ℂ)‖ / (c*A i) ∧
-        |(Z α).im| ≤ 2*‖α-(b i:ℂ)‖ / (c*A i) ∧
-        HasDerivAt Z ((n:ℂ) / deriv (deriv ψ) (Z α)) α ∧
-        c*n*A i/2 ≤ (deriv (deriv ψ) (Z α)).re ∧
-        ‖deriv (deriv ψ) (Z α)‖ ≤ ‖deriv (deriv ψ) (x i)‖ + c*n*A i/2 := by sorry
 end
 end Coupon.QuantInverse
 namespace Coupon.LogConjugate
 open scoped ComplexConjugate
 noncomputable def F (A : List ℝ) (z : ℂ) : ℂ :=
   (A.map (fun a => AtomStrip.atom a z)).sum
-theorem hol (A : List ℝ) (hA : ∀ a ∈ A, -1 ≤ a ∧ a ≤ 3) (x : ℝ) :
-    DifferentiableOn ℂ (F A) (Metric.ball (x : ℂ) (1/16)) := by sorry
-theorem real_val (A : List ℝ) (hA : ∀ a ∈ A, -1 ≤ a ∧ a ≤ 3) (x : ℝ) :
-    F A x = (((A.map (fun a => Real.log (Real.exp (Real.exp x) + a))).sum : ℝ) : ℂ) := by sorry
-theorem exp_F (A : List ℝ) (hA : ∀ a ∈ A, -1 ≤ a ∧ a ≤ 3) (x : ℝ) (z : ℂ)
-    (hz : ‖z - (x : ℂ)‖ < 1/16) :
-    Complex.exp (F A z) =
-      (A.map (fun a : ℝ => Complex.exp (Complex.exp z) + (a : ℂ))).prod := by sorry
-theorem atom_conj (a x : ℝ) (z : ℂ) (ha : -1 ≤ a) (ha' : a ≤ 3)
-    (hz : ‖z - (x : ℂ)‖ < 1/16) : AtomStrip.atom a (conj z) = conj (AtomStrip.atom a z) := by sorry
-theorem conj_val (A : List ℝ) (hA : ∀ a ∈ A, -1 ≤ a ∧ a ≤ 3) (x : ℝ) (z : ℂ)
-    (hz : ‖z - (x : ℂ)‖ < 1/16) : F A (conj z) = conj (F A z) := by sorry
-theorem deriv_conj (A : List ℝ) (hA : ∀ a ∈ A, -1 ≤ a ∧ a ≤ 3) (x : ℝ) (z : ℂ)
-    (hz : ‖z - (x : ℂ)‖ < 1/16) : deriv (F A) (conj z) = conj (deriv (F A) z) := by sorry
 end Coupon.LogConjugate
 namespace Coupon.FamilyLog
 open Metric DiskEstimates LogConjugate
 noncomputable section
 def floorD (u : ℝ) := min (1-Real.exp (-(u/4))) (1/2)
-theorem floor_pos {u : ℝ} (hu : 0 < u) : 0 < floorD u := by sorry
-theorem remainder {u x : ℝ} (hu : 0 < u) (hx : u ≤ Real.exp x)
-    (A : List ℝ) (ha : ∀ a ∈ A, -1 ≤ a ∧ a ≤ 3)
-    {z : ℂ} (hz : ‖z-x‖ < 1/16) :
-    ‖F A z - (A.length:ℂ)*Complex.exp z‖ ≤
-      (A.length:ℝ)*(floorD u)⁻¹*3 * Real.exp (-(Complex.exp z).re) := by sorry
 def amplitude (u : ℝ) := Real.exp 1 + (floorD u)⁻¹*3/u
-theorem amp_pos {u : ℝ} (hu : 0 < u) : 0 < amplitude u := by sorry
-theorem growth {u x : ℝ} (hu : 0 < u) (hx : u ≤ Real.exp x)
-    (A : List ℝ) (ha : ∀ a ∈ A, -1 ≤ a ∧ a ≤ 3)
-    {z : ℂ} (hz : ‖z-x‖ < 1/16) :
-    ‖F A z‖ ≤ amplitude u*A.length*Real.exp x := by sorry
-theorem cauchy_bound {u x : ℝ} (hu : 0 < u) (hx : u ≤ Real.exp x)
-    (A : List ℝ) (ha : ∀ a ∈ A, -1 ≤ a ∧ a ≤ 3)
-    {z : ℂ} (hz : ‖z-x‖ < 1/32) (j : ℕ) :
-    ‖iteratedDeriv j (F A) z‖ ≤
-      j.factorial * (amplitude u*A.length*Real.exp x) / (1/32)^j := by sorry
 def radius (u : ℝ) := min (u/32) (Real.exp 1)⁻¹
-theorem radius_pos {u : ℝ} (hu : 0 < u) : 0 < radius u := by sorry
-theorem asymptotic {u x : ℝ} (hu : 0 < u) (hx : u ≤ Real.exp x)
-    (A : List ℝ) (ha : ∀ a ∈ A, -1 ≤ a ∧ a ≤ 3)
-    {z : ℂ} (hz : ‖z-x‖ < 1/32) (j : ℕ) :
-    ‖iteratedDeriv j (F A) z - (A.length:ℂ) * Complex.exp z‖ ≤
-      (j.factorial * ((floorD u)⁻¹ * 3 * Real.exp 1) / radius u ^ j) *
-        A.length * Real.exp x ^ j * Real.exp (-(Complex.exp z).re) := by sorry
 end
 end Coupon.FamilyLog
+namespace Coupon.ExactInterpolation
+open Real Complex
+noncomputable section
+def coeff (P : ℂ → ℂ) (d : ℕ) : ℂ :=
+  iteratedDeriv d P 0 / (d.factorial : ℂ)
+def IB (B P : ℂ → ℂ) (n : ℕ) (α t : ℝ) : ℂ :=
+  1 / (2 * (π : ℂ)) * ∫ θ : ℝ in -π..π,
+    P ((t : ℂ) * Complex.exp ((θ : ℂ) * I)) / B t *
+      Complex.exp (-(((n : ℝ) * α : ℝ) : ℂ) * ((θ : ℂ) * I))
+def kernel (P : ℂ → ℂ) (d : ℕ) (t θ : ℝ) : ℂ :=
+  deriv (circleMap 0 t) θ * (1 / (circleMap 0 t θ)^(d+1) * P (circleMap 0 t θ))
+def psi (B : ℂ → ℂ) (z : ℝ) : ℝ := Real.log (B (Real.exp z)).re
+def LB (B : ℂ → ℂ) (n : ℕ) (α z : ℝ) : ℝ :=
+  psi B z - (n : ℝ) * α * z + Real.log (IB B B n α (Real.exp z)).re
+end
+end Coupon.ExactInterpolation
+namespace Coupon.UniformSaddle
+open Metric Set SaddleFamily DiskEstimates LogConjugate FamilyLog QuantInverse
+open scoped ComplexConjugate
+noncomputable section
+def centers (a : ℝ) (i : Ici a) : ℝ := i.val
+def size (a : ℝ) (i : Ici a) : ℝ := 1+i.val
+def coef (u : ℝ) (j : ℕ) := (j.factorial:ℝ) * amplitude u * 2 / (1/32 : ℝ)^j
+theorem coef_pos {u : ℝ} (hu : 0 < u) (j : ℕ) : 0 < coef u j := by sorry
+theorem majorant {u x H : ℝ} (hu : 0 < u) (hx : u ≤ Real.exp x)
+    (hx' : Real.exp x ≤ 2*H) (A : List ℝ) (ha : ∀ a ∈ A, -1 ≤ a ∧ a ≤ 3)
+    {n : ℕ} (hn : A.length ≤ n) {z : ℂ} (hz : ‖z-x‖ < 1/32) (j : ℕ) :
+    ‖iteratedDeriv j (F A) z‖ ≤ coef u j*n*H := by sorry
+theorem unique_real (l : ℕ) (g : List ℕ) (hg : even g) (n : ℕ)
+    (hn : 0 < n) (he : 2*l+g.sum=n) (A : List ℝ)
+    (ha : ∀ a ∈ A, -1 ≤ a ∧ a ≤ 3)
+    (h : ∀ y : ℝ, F A y = (field l g y:ℂ)) :
+    InjOn (deriv (F A)) {z | z.im = 0} := by sorry
+theorem tiny {H δ : ℝ} (hH : 1 ≤ H) (hd : 0 < δ) (hr : δ ≤ 1/64) :
+    δ/H ≤ 1/64 := by sorry
+theorem inner {x H δ : ℝ} (hH : 1 ≤ H) (hd : 0 < δ) (hr : δ ≤ 1/64)
+    {z : ℂ} (hz : z ∈ ball (x:ℂ) (δ/H)) : ‖z-x‖ < 1/32 := by sorry
+def Estimates (a u c δ : ℝ) (n : ℕ) (A : List ℝ) (x : Ici a → ℝ) (Z : ℂ → ℂ) :=
+  AnalyticOnNhd ℂ Z (tube (centers a) (δ*c/2)) ∧
+  ∀ i : Ici a, 1 ≤ size a i ∧ u ≤ Real.exp (x i) ∧ Real.exp (x i) ≤ 2*size a i ∧
+    Z (centers a i) = (x i:ℂ) ∧
+    ∀ α ∈ ball (centers a i:ℂ) (δ*c/2),
+      Z α ∈ ball (x i:ℂ) (δ/size a i) ∧ deriv (F A) (Z α) = (n:ℂ)*α ∧
+      (∀ z ∈ ball (x i:ℂ) (δ/size a i), deriv (F A) z = (n:ℂ)*α → z = Z α) ∧
+      ‖Z α - (x i:ℂ)‖ ≤ 2*‖α-(centers a i:ℂ)‖ / (c*size a i) ∧
+      |(Z α).im| ≤ 2*‖α-(centers a i:ℂ)‖ / (c*size a i) ∧
+      HasDerivAt Z ((n:ℂ) / deriv (deriv (F A)) (Z α)) α ∧
+      c*n*size a i/2 ≤ (deriv (deriv (F A)) (Z α)).re ∧
+      ‖deriv (deriv (F A)) (Z α)‖ ≤ coef u 2*n*size a i
+theorem estimates {a u c δ : ℝ} (hu : 0 < u) (hc : 0 < c)
+    (hd : 0 < δ) (hr : δ ≤ 1/64) (hs : 2*coef u 3*δ ≤ c)
+    {n : ℕ} (hn : 0 < n) (A : List ℝ) (ha : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3) (hl : A.length ≤ n)
+    (x : Ici a → ℝ) (ht : ∀ i, u ≤ Real.exp (x i) ∧ Real.exp (x i) ≤ 2*size a i)
+    (sz : ∀ i, 1 ≤ size a i)
+    (eq : ∀ i, deriv (F A) (x i) = (n:ℂ)*(centers a i:ℂ))
+    (lo : ∀ i, c*n*size a i ≤ (deriv (deriv (F A)) (x i)).re)
+    (inj : InjOn (deriv (F A)) {z | z.im = 0}) :
+    ∃ Z, Estimates a u c δ n A x Z := by sorry
+theorem uniform {a : ℝ} (ha : 1/2 < a) :
+    ∃ u c δ : ℝ, 0 < u ∧ 0 < c ∧ 0 < δ ∧ δ ≤ 1/64 ∧ 2 * coef u 3 * δ ≤ c ∧
+    ∀ (l : ℕ) (g : List ℕ), even g → ∀ n : ℕ, 0 < n → 2*l + g.sum = n →
+    ∃ (A : List ℝ) (x : Ici a → ℝ) (Z : ℂ → ℂ),
+      A.length = n-l ∧ (∀ j ∈ A, -1 ≤ j ∧ j ≤ 3) ∧
+      (∀ y : ℝ, y^l * LogSwitch.coverProduct y g = (A.map (fun j => y+1+j)).prod) ∧
+      (∀ y : ℝ, F A y = (field l g y:ℂ)) ∧
+      (∀ i, deriv (field l g) (x i) = n * centers a i ∧
+        u * size a i ≤ Real.exp (x i)) ∧
+      Estimates a u c δ n A x Z := by sorry
+end
+end Coupon.UniformSaddle
+namespace Coupon.GaussianTail
+open Set MeasureTheory LocalGaussian
+noncomputable def gauss (b : ℂ) (x : ℝ) := Complex.exp (quad b x)
+theorem gauss_eq (b : ℂ) (x : ℝ) :
+    gauss b x = Complex.exp (-(b/2) * (x : ℂ)^2) := by sorry
+theorem half_re {b : ℂ} (hb : 0 < b.re) : 0 < (b/2).re := by sorry
+theorem integrable {b : ℂ} (hb : 0 < b.re) : Integrable (gauss b) := by sorry
+theorem whole {b : ℂ} (hb : 0 < b.re) :
+    (∫ x : ℝ, gauss b x) = ((Real.pi : ℂ) / (b/2))^(1/2 : ℂ) := by sorry
+theorem twice_half {b : ℂ} (hb : 0 < b.re) :
+    (∫ x : ℝ, gauss b x) = 2 * ∫ x : ℝ in Ioi 0, gauss b x := by sorry
+theorem symmetric_window (b : ℂ) (δ : ℝ) :
+    (∫ x : ℝ in -δ..δ, gauss b x) = 2 * ∫ x : ℝ in 0..δ, gauss b x := by sorry
+theorem tail_eq {b : ℂ} {δ : ℝ} (hb : 0 < b.re) (hd : 0 ≤ δ) :
+    (∫ x : ℝ in -δ..δ, gauss b x) - (∫ x : ℝ, gauss b x) =
+      -(2 * ∫ x : ℝ in Ioi δ, gauss b x) := by sorry
+theorem tangent {b : ℂ} {a : ℝ} (ha : 0 < a) (hb : a ≤ b.re) (x δ : ℝ) :
+    ‖gauss b x‖ ≤ Real.exp (a*δ^2/2) * Real.exp (-(a*δ)*x) := by sorry
+theorem one_tail {b : ℂ} {a δ : ℝ} (ha : 0 < a) (hb : a ≤ b.re) (hd : 0 < δ) :
+    ‖∫ x : ℝ in Ioi δ, gauss b x‖ ≤ 1/(a*δ) * Real.exp (-a*δ^2/2) := by sorry
+theorem truncation {b : ℂ} {c R δ : ℝ} (hc : 0 < c) (hR : 0 < R)
+    (hd : 0 < δ) (hb : c*R ≤ b.re) :
+    ‖(∫ x : ℝ in -δ..δ, gauss b x) - (∫ x : ℝ, gauss b x)‖ ≤
+      2 / (δ*c*R) * Real.exp (-(c*R)*δ^2/2) := by sorry
+theorem principal_normalization {b : ℂ} (hb : 0 < b.re) :
+    ((Real.pi : ℂ) / (b/2))^(1/2 : ℂ) / (2*(Real.pi : ℂ)) =
+      1 / ((2*(Real.pi : ℂ)*b)^(1/2 : ℂ)) := by sorry
+theorem normalized_whole {b : ℂ} (hb : 0 < b.re) :
+    (∫ x : ℝ, gauss b x) / (2 * (Real.pi : ℂ)) =
+      1 / ((2*(Real.pi : ℂ)*b)^(1/2 : ℂ)) := by sorry
+theorem normalized_truncation {b : ℂ} {c R δ : ℝ} (hc : 0 < c) (hR : 0 < R)
+    (hd : 0 < δ) (hb : c*R ≤ b.re) :
+    ‖(∫ x : ℝ in -δ..δ, Complex.exp (quad b x)) / (2 * (Real.pi : ℂ)) -
+      1 / ((2*(Real.pi : ℂ)*b)^(1/2 : ℂ))‖ ≤
+      1 / (Real.pi*δ*c*R) * Real.exp (-(c*R)*δ^2/2) := by sorry
+theorem central_arc {f : ℂ → ℂ} {z : ℂ} {c C R δ r : ℝ}
+    (hf : DifferentiableOn ℂ f (Metric.ball z r))
+    (hc : 0 < c) (hC : 0 ≤ C) (hR : 0 < R) (hd : 0 < δ) (hr : δ < r)
+    (hb : c*R ≤ (deriv (deriv f) z).re) (hs : C*δ ≤ c/4)
+    (h₃ : ∀ w ∈ Metric.closedBall z δ, ‖deriv (deriv (deriv f)) w‖ ≤ C*R) :
+    ‖(∫ θ : ℝ in -δ..δ, Complex.exp (CubicTaylor.phase f z θ)) / (2 * (Real.pi : ℂ)) -
+      1 / ((2*(Real.pi : ℂ)*deriv (deriv f) z)^(1/2 : ℂ))‖ ≤
+      (16*C/(c^2*R))/(2*Real.pi) +
+      1 / (Real.pi*δ*c*R) * Real.exp (-(c*R)*δ^2/2) := by sorry
+end Coupon.GaussianTail
+namespace Coupon.ContourAnalytic
+open Set Filter Metric MeasureTheory Complex Real
+open scoped Topology Interval
+noncomputable section
+theorem integral_hasDerivAt {U : Set ℂ} (hU : IsOpen U) {F D : ℂ → ℝ → ℂ}
+    (hF : ContinuousOn (Function.uncurry F) (U ×ˢ univ))
+    (hD : ContinuousOn (Function.uncurry D) (U ×ˢ univ))
+    (hd : ∀ α ∈ U, ∀ θ : ℝ, HasDerivAt (fun z => F z θ) (D α θ) α)
+    (a b : ℝ) {α : ℂ} (hα : α ∈ U) :
+    IntervalIntegrable (D α) volume a b ∧
+    HasDerivAt (fun z => ∫ θ in a..b, F z θ) (∫ θ in a..b, D α θ) α := by sorry
+def rotation (θ : ℝ) : ℂ := Complex.exp ((θ:ℂ) * I)
+def phase (n : ℕ) (α : ℂ) (θ : ℝ) : ℂ :=
+  Complex.exp (-((n:ℂ)*α) * ((θ:ℂ)*I))
+def integrand (B P t : ℂ → ℂ) (n : ℕ) (α : ℂ) (θ : ℝ) : ℂ :=
+  P (t α * rotation θ) / B (t α) * phase n α θ
+def integrandDeriv (B P t : ℂ → ℂ) (n : ℕ) (α : ℂ) (θ : ℝ) : ℂ :=
+  (deriv P (t α * rotation θ) * (deriv t α * rotation θ) * B (t α) -
+    P (t α * rotation θ) * (deriv B (t α) * deriv t α)) / B (t α)^2 *
+      phase n α θ +
+    P (t α * rotation θ) / B (t α) * (phase n α θ * (-(n:ℂ)*((θ:ℂ)*I)))
+def IB (B P : ℂ → ℂ) (n : ℕ) (t : ℂ → ℂ) (α : ℂ) : ℂ :=
+  1 / (2 * (π : ℂ)) * ∫ θ : ℝ in -π..π, integrand B P t n α θ
+variable {U : Set ℂ} {B P t : ℂ → ℂ}
+theorem phase_deriv (n : ℕ) (α : ℂ) (θ : ℝ) :
+    HasDerivAt (fun z => phase n z θ) (phase n α θ * (-(n:ℂ)*((θ:ℂ)*I))) α := by sorry
+theorem integrand_deriv (hB : Differentiable ℂ B) (hP : Differentiable ℂ P)
+    {α : ℂ} (ht : DifferentiableAt ℂ t α) (nz : B (t α) ≠ 0) (n : ℕ) (θ : ℝ) :
+    HasDerivAt (fun z => integrand B P t n z θ) (integrandDeriv B P t n α θ) α := by sorry
+theorem joint_continuity (hU : IsOpen U) (hB : Differentiable ℂ B) (hP : Differentiable ℂ P)
+    (ht : DifferentiableOn ℂ t U) (nz : ∀ α ∈ U, B (t α) ≠ 0) (n : ℕ) :
+    ContinuousOn (Function.uncurry (integrand B P t n)) (U ×ˢ univ) ∧
+    ContinuousOn (Function.uncurry (integrandDeriv B P t n)) (U ×ˢ univ) := by sorry
+theorem contour_deriv (hU : IsOpen U) (hB : Differentiable ℂ B) (hP : Differentiable ℂ P)
+    (ht : DifferentiableOn ℂ t U) (nz : ∀ α ∈ U, B (t α) ≠ 0) (n : ℕ)
+    {α : ℂ} (hα : α ∈ U) :
+    HasDerivAt (fun z => ∫ θ in -π..π, integrand B P t n z θ)
+      (∫ θ in -π..π, integrandDeriv B P t n α θ) α := by sorry
+theorem IB_deriv (hU : IsOpen U) (hB : Differentiable ℂ B) (hP : Differentiable ℂ P)
+    (ht : DifferentiableOn ℂ t U) (nz : ∀ α ∈ U, B (t α) ≠ 0) (n : ℕ)
+    {α : ℂ} (hα : α ∈ U) :
+    HasDerivAt (IB B P n t)
+      (1 / (2 * (π : ℂ)) * ∫ θ in -π..π, integrandDeriv B P t n α θ) α := by sorry
+theorem contour_analytic (hU : IsOpen U) (hB : Differentiable ℂ B) (hP : Differentiable ℂ P)
+    (ht : DifferentiableOn ℂ t U) (nz : ∀ α ∈ U, B (t α) ≠ 0) (n : ℕ) :
+    AnalyticOnNhd ℂ (fun α : ℂ => ∫ θ : ℝ in -π..π,
+      P (t α * Complex.exp (I * (θ:ℂ))) / B (t α) *
+        Complex.exp (-I * (n:ℂ) * α * (θ:ℂ))) U := by sorry
+theorem IB_analytic (hU : IsOpen U) (hB : Differentiable ℂ B) (hP : Differentiable ℂ P)
+    (ht : DifferentiableOn ℂ t U) (nz : ∀ α ∈ U, B (t α) ≠ 0) (n : ℕ) :
+    AnalyticOnNhd ℂ (IB B P n t) U := by sorry
+theorem IB_real (B P : ℂ → ℂ) (n : ℕ) {α r : ℝ} (hr : t (α:ℂ) = (r:ℂ)) :
+    IB B P n t (α:ℂ) = ExactInterpolation.IB B P n α r := by sorry
+theorem IB_extract (B : ℂ → ℂ) (hP : Differentiable ℂ P) (n d : ℕ)
+    {α r : ℝ} (hd : (n:ℝ) * α = d) (hr : 0 < r) (ht : t (α:ℂ) = (r:ℂ))
+    (nz : B (r:ℂ) ≠ 0) :
+    IB B P n t (α:ℂ) = (r:ℂ)^d * ExactInterpolation.coeff P d / B (r:ℂ) := by sorry
+theorem IB_ratio (hB : Differentiable ℂ B) (hP : Differentiable ℂ P) (n d : ℕ)
+    {α r : ℝ} (hd : (n:ℝ) * α = d) (hr : 0 < r) (ht : t (α:ℂ) = (r:ℂ))
+    (nz : B (r:ℂ) ≠ 0) (hc : ExactInterpolation.coeff B d ≠ 0) :
+    IB B P n t (α:ℂ) / IB B B n t (α:ℂ) =
+      ExactInterpolation.coeff P d / ExactInterpolation.coeff B d := by sorry
+theorem saddle_IB {Z : ℂ → ℂ} (hU : IsOpen U)
+    (hB : Differentiable ℂ B) (hP : Differentiable ℂ P)
+    (hZ : AnalyticOnNhd ℂ Z U)
+    (nz : ∀ α ∈ U, B (Complex.exp (Z α)) ≠ 0) (n : ℕ) :
+    AnalyticOnNhd ℂ (IB B P n (fun α => Complex.exp (Z α))) U := by sorry
+open scoped ComplexConjugate
+theorem IB_conj (hB : ∀ z, B (conj z) = conj (B z)) (hP : ∀ z, P (conj z) = conj (P z))
+    (hc : Continuous P) (n : ℕ) {α r : ℝ} (ht : t (α:ℂ) = (r:ℂ)) :
+    conj (IB B P n t (α:ℂ)) = IB B P n t (α:ℂ) := by sorry
+theorem slit_of_relative {v q : ℂ} (hq : 0 ≤ q.re) (error : ‖v*q-1‖ < 1) :
+    v ∈ Complex.slitPlane := by sorry
+theorem positive_of_relative (hB : ∀ z, B (conj z) = conj (B z)) (hc : Continuous B)
+    (n : ℕ) {α r : ℝ} (ht : t (α:ℂ) = (r:ℂ))
+    {q : ℂ} (hq : 0 ≤ q.re) (error : ‖IB B B n t (α:ℂ)*q-1‖ < 1) :
+    0 < (IB B B n t (α:ℂ)).re := by sorry
+def principalRoot (v : ℂ) : ℂ := v ^ ((1:ℂ)/2)
+theorem root_sq (v : ℂ) : principalRoot v ^ 2 = v := by sorry
+theorem root_nonneg (v : ℂ) : 0 ≤ (principalRoot v).re := by sorry
+def gaussian (ψ Z : ℂ → ℂ) (α : ℂ) :=
+  principalRoot (2 * (π:ℂ) * deriv (deriv ψ) (Z α))
+def LB (B ψ Z : ℂ → ℂ) (n : ℕ) (α : ℂ) :=
+  ψ (Z α) - (n:ℂ)*α*Z α + Complex.log (IB B B n (Complex.exp ∘ Z) α)
+variable {ψ Z : ℂ → ℂ}
+theorem saddle_log (hU : IsOpen U) (hB : Differentiable ℂ B)
+    (hP : Differentiable ℂ P) (hZ : AnalyticOnNhd ℂ Z U)
+    (hψ : ∀ α ∈ U, AnalyticAt ℂ ψ (Z α))
+    (branch : ∀ α ∈ U, Complex.exp (ψ (Z α)) = B (Complex.exp (Z α))) (n : ℕ)
+    (error : ∀ α ∈ U, ‖IB B B n (Complex.exp ∘ Z) α * gaussian ψ Z α - 1‖ < 1) :
+    AnalyticOnNhd ℂ (IB B P n (Complex.exp ∘ Z)) U ∧
+    AnalyticOnNhd ℂ (LB B ψ Z n) U ∧
+    AnalyticOnNhd ℂ (fun α => IB B P n (Complex.exp ∘ Z) α /
+      IB B B n (Complex.exp ∘ Z) α) U := by sorry
+theorem saddle_radius_real {α z : ℝ} (hz : Z (α:ℂ) = (z:ℂ)) :
+    (Complex.exp ∘ Z) (α:ℂ) = (Real.exp z:ℂ) := by sorry
+theorem LB_real (hB : Differentiable ℂ B)
+    (symm : ∀ z, B (conj z) = conj (B z)) (n : ℕ) {α z : ℝ}
+    (hz : Z (α:ℂ) = (z:ℂ)) (hb : ψ (z:ℂ) = (ExactInterpolation.psi B z : ℂ))
+    (error : ‖IB B B n (Complex.exp ∘ Z) (α:ℂ) * gaussian ψ Z (α:ℂ) - 1‖ < 1) :
+    LB B ψ Z n (α:ℂ) = (ExactInterpolation.LB B n α z : ℂ) := by sorry
+theorem saddle_interpolation (hB : Differentiable ℂ B) (hP : Differentiable ℂ P)
+    (symm : ∀ z, B (conj z) = conj (B z)) (n d : ℕ) (hn : 0 < n) {z b : ℝ}
+    (hz : Z (((d:ℝ)/n:ℝ):ℂ) = (z:ℂ)) (hb : 0 < b) (eb : B (Real.exp z) = (b:ℂ))
+    (branch : ψ (z:ℂ) = (ExactInterpolation.psi B z : ℂ))
+    (error : ‖IB B B n (Complex.exp ∘ Z) (((d:ℝ)/n:ℝ):ℂ) *
+      gaussian ψ Z (((d:ℝ)/n:ℝ):ℂ) - 1‖ < 1) :
+    let α := (((d:ℝ)/n:ℝ):ℂ)
+    0 < (ExactInterpolation.coeff B d).re ∧ (ExactInterpolation.coeff B d).im = 0 ∧
+    LB B ψ Z n α = (Real.log (ExactInterpolation.coeff B d).re : ℂ) ∧
+    IB B P n (Complex.exp ∘ Z) α / IB B B n (Complex.exp ∘ Z) α =
+      ExactInterpolation.coeff P d / ExactInterpolation.coeff B d := by sorry
+end
+end Coupon.ContourAnalytic
+namespace Coupon.SaddleArcs
+open Metric Set QuantInverse UniformSaddle LogConjugate ContourAnalytic
+open scoped Interval
+noncomputable section
+def B (A : List ℝ) (w : ℂ) := (A.map fun a : ℝ => Complex.exp w + (a:ℂ)).prod
+theorem entire (A : List ℝ) : Differentiable ℂ (B A) := by sorry
+theorem exponential (A : List ℝ) (hA : ∀ a ∈ A, -1 ≤ a ∧ a ≤ 3) (x : ℝ) {z : ℂ}
+    (hz : ‖z-(x:ℂ)‖ < 1/16) : B A (Complex.exp z) = Complex.exp (F A z) := by sorry
+theorem analytic {a u c δ : ℝ} (hd : 0 < δ) (hr : δ ≤ 1/64) {n : ℕ}
+    {A : List ℝ} (hA : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3)
+    {x : Ici a → ℝ} {Z : ℂ → ℂ} (h : Estimates a u c δ n A x Z)
+    {P : ℂ → ℂ} (hP : Differentiable ℂ P) :
+    AnalyticOnNhd ℂ (IB (B A) P n (fun α => Complex.exp (Z α))) (tube (centers a) (δ*c/2)) := by sorry
+theorem near {x : ℝ} {z w : ℂ} (hz : ‖z-(x:ℂ)‖ < 1/64)
+    (hw : w ∈ ball z (1/64)) : ‖w-(x:ℂ)‖ < 1/32 := by sorry
+theorem exact_phase (A : List ℝ) (hA : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3)
+    {x : ℝ} {n : ℕ} {Z : ℂ → ℂ} {α : ℂ} (hz : ‖Z α-(x:ℂ)‖ < 1/64)
+    (eq : deriv (F A) (Z α) = (n:ℂ)*α) (θ : ℝ) (ht : |θ| < 1/64) :
+    integrand (B A) (B A) (fun β => Complex.exp (Z β)) n α θ =
+    Complex.exp (CubicTaylor.phase (F A) (Z α) θ) := by sorry
+theorem central {a u c δ : ℝ} (hu : 0 < u) (hc : 0 < c)
+    (hd : 0 < δ) (hr : δ ≤ 1/64) (hs : 2 * coef u 3 * δ ≤ c)
+    {n : ℕ} (hn : 0 < n) {A : List ℝ} (hA : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3)
+    (hl : A.length ≤ n) {x : Ici a → ℝ} {Z : ℂ → ℂ} (h : Estimates a u c δ n A x Z)
+    (i : Ici a) {α : ℂ} (hα : α ∈ ball (centers a i:ℂ) (δ*c/2)) :
+    let D := δ / size a i / 4
+    let R := (n:ℝ) * size a i
+    ‖(∫ θ in -D..D, integrand (B A) (B A) (fun β => Complex.exp (Z β)) n α θ)
+        / (2 * (Real.pi : ℂ)) -
+      1 / ((2*(Real.pi : ℂ)*deriv (deriv (F A)) (Z α))^(1/2 : ℂ))‖ ≤
+      (16*coef u 3/((c/2)^2*R))/(2*Real.pi) +
+      1 / (Real.pi*D*(c/2)*R) * Real.exp (-((c/2)*R)*D^2/2) := by sorry
+end
+end Coupon.SaddleArcs

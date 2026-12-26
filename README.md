@@ -2,12 +2,12 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Cycle factorization, disk estimates, logarithmic branches,
-Taylor remainders and quantitative holomorphic inversion for the
-auxiliary family in the saddle analysis.
+Uniform complex saddles for the even-cycle products, moving
+contour integrals, conditional logarithmic interpolation, and the
+Gaussian approximation with an explicit central-arc error.
 
-The proof targets are the listed lemmas, not the complete
-interpolation theorem or any of the three main theorems.
+Interpolation still assumes a relative error bound for the
+whole integral. The central-arc proof alone does not provide it.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
