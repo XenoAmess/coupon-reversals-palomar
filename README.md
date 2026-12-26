@@ -2,12 +2,12 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Large-density approximation, control of complex
-denominators, shifted outer arcs and an absolute error estimate
-for the entire contour under explicit inequalities.
+Quantitative relative-error estimates on the
+logarithmically growing range and existence of a common positive
+width under explicit bounds on the parameters.
 
-The uniform relative asymptotic estimate and its use
-in the three main theorems remain outside this set of targets.
+The inputs include a full absolute-error inequality.
+This unit does not assert the three main theorems.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
