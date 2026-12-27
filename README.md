@@ -2,12 +2,12 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Real zeros and reversal counts for actual integer grids,
-    including ties and the later-draw convention. The logarithmic
-    growth bound, the tail count and the identification of the last
-    r reversals are conditional on the indicated analytic inputs.
+Subsequence extraction, first-discrepancy scaling and the sum bound
+    for the centered final coordinates. Diagonal approximation, nearest
+    integer rounding and graph realization of the prescribed cycle counts.
 
-The results do not give the graph-specific interpolation estimates or the location limits by themselves.
+Bounds on reversal coordinates require interpolation hypotheses.
+    Graph count realization alone does not assert changes of sign.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

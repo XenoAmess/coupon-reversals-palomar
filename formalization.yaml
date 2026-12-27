@@ -2,10 +2,9 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Real zeros and reversal counts for actual integer grids,
-        including ties and the later-draw convention. The logarithmic
-        growth bound, the tail count and the identification of the last
-        r reversals are conditional on the indicated analytic inputs.
+    Subsequence extraction, first-discrepancy scaling and the sum bound
+        for the centered final coordinates. Diagonal approximation, nearest
+        integer rounding and graph realization of the prescribed cycle counts.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -24,7 +23,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 28 declarations listed in theorems.json. The independent
+    All 40 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -44,4 +43,5 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    The results do not give the graph-specific interpolation estimates or the location limits by themselves.
+    Bounds on reversal coordinates require interpolation hypotheses.
+        Graph count realization alone does not assert changes of sign.
