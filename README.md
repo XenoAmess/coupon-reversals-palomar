@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-The full logarithmic lower bound in Theorem 2. For each fixed density interval and each fixed girth bound, the two equal-cycle-count graphs of every sufficiently large even size have at least a positive constant times log n reversals in the interval. Reversals are counted using consecutive nonzero values of the original probability difference.
+Noncancellation on a fixed interval for even cycle lists of the same size. The Cauchy integral gives an error bounded by M / 7^p at zero. Factorial spacing bounds the sum of the absolute Lagrange weights by (4 exp 1)^(p-1). For the actual products the two lower bounds hold at a common real tilt between log 13 and log 33.
 
-The upper bound in Theorem 2 is a separate assertion.
+This unit treats generating functions on the positive real axis. The uniform coefficient tails and the complex interpolation estimates needed to finish the upper bound are separate obligations.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

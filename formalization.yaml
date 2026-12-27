@@ -2,7 +2,7 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    The full logarithmic lower bound in Theorem 2. For each fixed density interval and each fixed girth bound, the two equal-cycle-count graphs of every sufficiently large even size have at least a positive constant times log n reversals in the interval. Reversals are counted using consecutive nonzero values of the original probability difference.
+    Noncancellation on a fixed interval for even cycle lists of the same size. The Cauchy integral gives an error bounded by M / 7^p at zero. Factorial spacing bounds the sum of the absolute Lagrange weights by (4 exp 1)^(p-1). For the actual products the two lower bounds hold at a common real tilt between log 13 and log 33.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -21,7 +21,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 4 declarations listed in theorems.json. The independent
+    All 38 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -41,4 +41,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    The upper bound in Theorem 2 is a separate assertion.
+    This unit treats generating functions on the positive real axis. The uniform coefficient tails and the complex interpolation estimates needed to finish the upper bound are separate obligations.
