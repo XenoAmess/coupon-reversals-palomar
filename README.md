@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Uniform logarithmic bound on the number of reversals of the actual draw probabilities on any fixed compact density interval above one half for the short first discrepancy branch k <= L log n. Includes explicit control of the saddle integral, its inverse, the logarithmic interpolation and exact grid signs.
+Uniform complex interpolation for individual normalized paired kernels. The real grid values are exact coefficient ratios. A fixed geometric factor controls the displacement from the first differing length. The constants are independent of size and the cycle lists.
 
-Only the short first discrepancy regime is concluded here. A distinct normalization is required when the first discrepancy exceeds this logarithmic scale.
+These analytic estimates are for individual paired terms. Summing the signed contributions and applying the zero count to the long regime is a separate step.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

@@ -8,15 +8,12 @@ public import Mathlib.Analysis.Calculus.Deriv.MeanValue
 public import Mathlib.Analysis.Calculus.Deriv.Star
 public import Mathlib.Analysis.Calculus.InverseFunctionTheorem.Deriv
 public import Mathlib.Analysis.Calculus.IteratedDeriv.Defs
-public import Mathlib.Analysis.Calculus.LocalExtr.Rolle
 public import Mathlib.Analysis.Calculus.MeanValue
 public import Mathlib.Analysis.Calculus.ParametricIntegral
 public import Mathlib.Analysis.Calculus.ParametricIntervalIntegral
-public import Mathlib.Analysis.Complex.AbsMax
 public import Mathlib.Analysis.Complex.CauchyIntegral
 public import Mathlib.Analysis.Complex.Liouville
 public import Mathlib.Analysis.Complex.RealDeriv
-public import Mathlib.Analysis.Complex.RemovableSingularity
 public import Mathlib.Analysis.Normed.Ring.InfiniteSum
 public import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
 public import Mathlib.Analysis.SpecialFunctions.ExpDeriv
@@ -25,13 +22,9 @@ public import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
 public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
-public import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
-public import Mathlib.Data.Nat.Choose.Sum
-public import Mathlib.Data.Nat.Factorial.BigOperators
-public import Mathlib.Data.Set.Card
 public import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
@@ -403,46 +396,6 @@ structure Represents (P : ℂ → ℂ) (n : ℕ) (p : ℕ → ℝ) : Prop where
   real : ∀ t : ℝ, (P t).im = 0
 def scale (n d : ℕ) : ℝ := (n:ℝ)^d / d.factorial
 end Coupon.SeriesCoefficient
-namespace Coupon.RolleZeros
-open Filter Set
-open scoped Topology
-abbrev Domains := ℕ → Set ℝ
-abbrev Field := ℕ → ℝ → ℝ
-abbrev Frame := ℕ → Field
-def along (I : Domains) : Filter (ℕ × ℝ) :=
-  (atTop : Filter ℕ).bind fun n => (𝓟 (I n)).map (Prod.mk n)
-def Limit (I : Domains) (c : ℝ) (h : Field) :=
-  Tendsto (fun t : ℕ × ℝ => h t.1 t.2) (along I) (𝓝 c)
-def Euler (I : Domains) (h k : Field) :=
-  ∀ᶠ t in along I, HasDerivAt (h t.1) (k t.1 t.2 / t.2) t.2
-def Jet (I : Domains) : ℕ → ℝ → Field → Prop
-  | 0, c, h => Limit I c h
-  | m+1, c, h => Limit I c h ∧ ∃ k, Euler I h k ∧ Jet I m 0 k
-variable {I : Domains} {m : ℕ} {c d : ℝ} {h g : Field}
-def Good (I : Domains) (r : ℕ) (H : Frame) :=
-  ∀ j ≤ r, Jet I r 1 (H j)
-noncomputable def mix (r : ℕ) (H : Frame) (c : ℕ → ℝ) (n : ℕ) (x : ℝ) :=
-  ∑ j ∈ Finset.range (r+1), c j * x^j * H j n x
-noncomputable def next (a : ℕ → ℝ) (j : ℕ) := ((j+1 : ℕ) : ℝ) * a (j+1)
-noncomputable def normalized (r : ℕ) (H : Frame) (c : ℕ → ℝ) (n : ℕ) (x : ℝ) :=
-  (∑ j ∈ Finset.range (r+1), c (j+1) * x^(j+1) * (H (j+1) n x / H 0 n x)) + c 0
-def Roots (J : Set ℝ) (f : ℝ → ℝ) (p : ℕ) (x : ℕ → ℝ) : Prop :=
-  (∀ i < p, x i ∈ J ∧ f (x i) = 0) ∧ ∀ i, i+1 < p → x i < x (i+1)
-def Between (p : ℕ) (x y : ℕ → ℝ) := ∀ i < p, y i ∈ Ioo (x i) (x (i+1))
-def Cluster (I : Domains) (F : Field) (p : ℕ) (z : ℝ) :=
-  ∃ x : ℕ → ℕ → ℝ, (∀ᶠ n in atTop, Roots (I n) (F n) p (x n)) ∧
-    ∀ i < p, Tendsto (fun n => x n i) atTop (𝓝 z)
-noncomputable def poly (r : ℕ) (c : ℕ → ℝ) (x : ℝ) :=
-  ∑ j ∈ Finset.range (r+1), c j * x^j
-noncomputable def eulerD (f : Field) : Field := fun n x => x * deriv (f n) x
-def Small (I : Domains) (r : ℕ) (f : Field) :=
-  (∀ j ≤ r, Limit I 0 ((eulerD^[j]) f)) ∧
-  (∀ j < r, ∀ᶠ t in along I, DifferentiableAt ℝ (((eulerD^[j]) f) t.1) t.2)
-end Coupon.RolleZeros
-namespace Coupon.DiskZeros
-open Metric Set
-variable {s M : ℝ} {c : ℂ} {f : ℂ → ℂ}
-end Coupon.DiskZeros
 namespace Coupon.MixtureMoments
 open Finset Real SaddleReal Filter Set MeasureTheory
 open scoped Topology NNReal
@@ -489,35 +442,76 @@ def start (n : ℕ) (B : ℝ) := ⌈n*(log n+B)/2⌉₊
 def cut (n : ℕ) := ⌈5*log n⌉₊
 def rate (n N : ℕ) (B : ℝ) := ((start n B - 2*cut n - N : ℕ):ℝ)/N
 end Coupon.TailWindow
-namespace Coupon.CauchyGrid
-open Finset Metric
-open scoped Real
-def weight (s : Finset ℕ) (x : ℕ → ℂ) (i : ℕ) : ℂ :=
-  ∏ j ∈ s.erase i, (-x j) / (x i - x j)
-end Coupon.CauchyGrid
-namespace Coupon.GridWeights
-open Finset CauchyGrid
-def point (m i : ℕ) : ℝ := ((m : ℝ) + i) / (32 * m)
-def node (m i : ℕ) : ℂ := point m i
-end Coupon.GridWeights
-namespace Coupon.LogContrast
-open Metric
-def quotient := dslope (fun z : ℂ => Complex.log (1+z)) 0
-def series (k : ℕ) (l : List ℕ) (z : ℂ) :=
-  (l.map fun i => z^(i-k) * quotient (z^i)).sum
-def factors (l : List ℕ) (r : ℝ) := (l.map fun j => 1 + r^j).prod
-end Coupon.LogContrast
-namespace Coupon.ContrastField
-open LogContrast LogSwitch Real
-def tilt (w : ℝ) := log (1+(1-w)^2 / w)
-def base (g : List ℕ) (k q : ℕ) (y : ℝ) :=
-  coverProduct y g * y^k * (if q = 0 then 1 else cycle y q)
-def extra (w : ℝ) (q : ℕ) := if q = 0 then 1 else 1+w^q
-end Coupon.ContrastField
-namespace Coupon.ContrastLists
-open ContrastField LogSwitch Real
-def common (A B : List ℕ) := A.diff (A.diff B)
-end Coupon.ContrastLists
+namespace Coupon.OuterUniform
+open Real Set Metric UniformSaddle SaddleRelative SaddleArcs SaddleDecay
+open ContourAnalytic LogConjugate
+end Coupon.OuterUniform
+namespace Coupon.GraphField
+open Real Set Metric SaddleFamily UniformSaddle LogConjugate DiskEstimates
+def f (g : List ℕ) := field 0 g
+def pad (w v : List ℕ) (m : ℕ) := LogSwitch.copies w m ++ v
+def floor (u : ℝ) := u * VarianceLower.factor u / 2
+end Coupon.GraphField
+namespace Coupon.PaddingError
+open Real Set
+def value (f g : ℝ → ℝ) (M d x : ℝ) := M*f x - d*x + g x
+def score (f g : ℝ → ℝ) (M d x : ℝ) := M*deriv f x + deriv g x - d
+def baseVar (f : ℝ → ℝ) (M x : ℝ) := M*deriv (deriv f) x
+def variance (f g : ℝ → ℝ) (M x : ℝ) := baseVar f M x + deriv (deriv g) x
+def twice (f : ℝ → ℝ) (x y : ℝ) : Prop :=
+  ∀ t ∈ uIcc x y, DifferentiableAt ℝ f t ∧ DifferentiableAt ℝ (deriv f) t
+def mainTerm (f g : ℝ → ℝ) (M d x : ℝ) :=
+  value f g M d x - (1/2)*Real.log (2*π*baseVar f M x)
+def budget (c C K : ℝ) : ℝ := K^2/c + C*(1+K/c)/c
+open scoped ComplexConjugate
+open ExactInterpolation
+def padded (B U : ℂ → ℂ) (M : ℕ) (t : ℂ) := B t ^ M * U t
+def axisLog (B : ℂ → ℂ) (f : ℝ → ℝ) : Prop :=
+  ∀ t : ℝ, B (Real.exp t) = ((Real.exp (f t) : ℝ) : ℂ)
+def normalized (P : ℂ → ℂ) (N d : ℕ) (y : ℝ) :=
+  IB P P N ((d : ℝ)/N) (Real.exp y)
+end Coupon.PaddingError
+namespace Coupon.CoefficientValue
+open Real Set Metric LogConjugate UniformSaddle SaddleArcs ContourAnalytic
+open SaddleRelative TubeInterpolation GraphField
+variable {a C u c δ ε : ℝ} {n : ℕ} {g : List ℕ} {A : List ℝ}
+    {x : Ici a → ℝ} {Z : ℂ → ℂ}
+end Coupon.CoefficientValue
+namespace Coupon.DensityWindow
+open Real Filter Asymptotics
+open scoped Topology
+variable {ι : Type*} {l : Filter ι} {M m : ι → ℝ}
+end Coupon.DensityWindow
+namespace Coupon.CompactPadding
+open Real Set SaddleFamily UniformSaddle GraphField PaddingError
+open SaddleArcs SaddleRelative CoefficientValue
+def upper (u T : ℝ) := (coef u 1 + coef u 2 + coef u 3)*T
+variable {w v : List ℕ} {m d : ℕ} {u T α x y K L J Q : ℝ}
+end Coupon.CompactPadding
+namespace Coupon.EventualPadding
+open Real Set Filter Asymptotics SaddleFamily UniformSaddle GraphField
+open SaddleRelative SaddleArcs TubeInterpolation CompactPadding
+open scoped Topology
+def series (g : List ℕ) (t : ℝ) := LogSwitch.coverProduct (Real.exp t - 1) g
+def coeff (g : List ℕ) (d : ℕ) := iteratedDeriv d (series g) 0 / (d.factorial:ℝ)
+variable {a C u c δ ε : ℝ} {n : ℕ} {g : List ℕ} {A : List ℝ}
+    {x : Ici a → ℝ} {Z : ℂ → ℂ}
+def Models (a u c δ : ℝ) : Prop :=
+  ∀ g : List ℕ, even g → 0 < g.sum →
+    ∃ A x Z, Model a u c δ g.sum 0 g A x Z
+def D (u C : ℝ) := upper u (1+C)
+def displacement (u C K : ℝ) := (K+D u C)/GraphField.floor u
+def remainder (u C K : ℝ) := PaddingError.budget (GraphField.floor u) (D u C) (K+D u C)
+end Coupon.EventualPadding
+namespace Coupon.RemoteRoots
+open Real Set LogSwitch ContourAnalytic
+def disc (w : ℂ) := (1-w)*(1+3*w)
+def up (w : ℂ) := (1-w+principalRoot (disc w))/2
+def down (w : ℂ) := (1-w-principalRoot (disc w))/2
+def largeRoot (t : ℂ) := Complex.exp t * up (Complex.exp (-t))
+def smallRoot (t : ℂ) := Complex.exp t * down (Complex.exp (-t))
+def ratio (t : ℂ) := -smallRoot t / largeRoot t
+end Coupon.RemoteRoots
 namespace Coupon
 def Sign (s : Bool) (x : Int) : Prop := if s then 0 < x else x < 0
 def Alt (f : Nat → Int) : Nat → Bool → Nat → Prop
@@ -778,35 +772,26 @@ def coverProduct (y : R) : List Nat → R
   | [] => 1
   | r::rs => cycle y r * coverProduct y rs
 end Coupon
-namespace Coupon.SharpRolle
-open Filter Set RolleZeros
-open scoped Topology
-variable {I : Domains}
-end Coupon.SharpRolle
-namespace Coupon.DrawGrid
-open Set RolleZeros
-open scoped Classical
-def Crossing (s : ℕ → ℝ) (a b : ℕ) : Prop :=
-  a < b ∧ s a * s b < 0 ∧ ∀ i, a < i → i < b → s i = 0
-def Reversal (s : ℕ → ℝ) (b : ℕ) : Prop := ∃ a, Crossing s a b
-def InWindow (s : ℕ → ℝ) (L U b : ℕ) : Prop :=
-  ∃ a, L ≤ a ∧ Crossing s a b ∧ b ≤ U
-variable {s : ℕ → ℝ} {a b c d L U r : ℕ} {J : Set ℝ} {f : ℝ → ℝ} {w : ℕ → ℝ}
-def Models (s : ℕ → ℝ) (J : Set ℝ) (f : ℝ → ℝ) (w : ℕ → ℝ) (L U : ℕ) :=
-  J.OrdConnected ∧ ContinuousOn f J ∧ StrictAntiOn w (Icc L U) ∧
-    ∀ i ∈ Icc L U, w i ∈ J ∧ ∃ t : ℝ, 0 < t ∧ f (w i) = t * s i
-def AtMost (J : Set ℝ) (f : ℝ → ℝ) (r : ℕ) := ∀ y, ¬ Roots J f (r+1) y
-end Coupon.DrawGrid
-namespace Coupon.CompactDraw
-open Set DrawGrid
-open scoped Classical
-def reversals (s : ℕ → ℝ) (n : ℕ) (a b : ℝ) :=
-  {d : ℕ | ∃ c, Crossing s c d ∧ (c:ℝ)/n ∈ Icc a b ∧ (d:ℝ)/n ∈ Icc a b}
-variable {s : ℕ → ℝ} {n : ℕ} {a b : ℝ} {f : ℂ → ℂ}
-def Interpolates (s : ℕ → ℝ) (n : ℕ) (a b : ℝ) (f : ℂ → ℂ) :=
-  (∀ x ∈ Icc a b, (f (x:ℂ)).im = 0) ∧
-    ∀ d : ℕ, (d:ℝ)/n ∈ Icc a b → ∃ t : ℝ, 0 < t ∧ (f ((d:ℂ)/n)).re = t*s d
-end Coupon.CompactDraw
+namespace Coupon.IntegralGrowth
+open Set Metric Real LogConjugate UniformSaddle SaddleArcs ContourAnalytic SaddleRelative
+variable {a C u c δ ε b : ℝ} {n l : ℕ} {g : List ℕ} {A : List ℝ}
+    {x : Ici a → ℝ} {Z : ℂ → ℂ}
+def amplitude (u b : ℝ) :=
+  coef u 0 * (1+b) + (b+1) * (|log u|+2*(1+b)+1) + (2+2*cap u*(1+b)+π)
+end Coupon.IntegralGrowth
+namespace Coupon.CompactPatch
+open Set Metric Filter Real LogConjugate UniformSaddle SaddleArcs ContourAnalytic
+open SaddleRelative TubeInterpolation ProbabilityBridge Unions
+def patch (a b ε : ℝ) : Set ℂ :=
+  {z | ∃ i : Ici a, centers a i ≤ b ∧ z ∈ ball (centers a i:ℂ) ε}
+variable {a b C u c δ ε : ℝ} {n : ℕ}
+def Fits (a b D ε : ℝ) (n : ℕ) (g : List ℕ) (f : ℂ → ℂ) : Prop :=
+  DifferentiableOn ℂ f (patch a b ε) ∧
+  (∀ z ∈ patch a b ε, ‖f z‖ ≤ D*n) ∧
+  (∀ t ∈ Icc a b, (f (t:ℂ)).im = 0) ∧
+  ∀ d : ℕ, (d:ℝ)/n ∈ Icc a b → 0 < probability g d ∧
+    (f ((d:ℂ)/n)).re = log (SeriesCoefficient.scale n d * probability g d)
+end Coupon.CompactPatch
 namespace Coupon.TailCounts
 open Deletion TailWindow Real Filter Finset
 variable {α : Type} [DecidableEq α]
@@ -842,22 +827,17 @@ def Bfun (g : List ℕ) (j r : ℕ) (t : ℝ) :=
 def kernel (g : List ℕ) (j r d : ℕ) :=
   (d.factorial : ℝ) * (iteratedDeriv d (Bfun g j r) 0 / d.factorial)
 end Coupon.TailKernel
-namespace Coupon.TiltBounds
-open Real TailTrace TailKernel
-end Coupon.TiltBounds
-namespace Coupon.WindowMass
-open TailKernel TailTrace Real Finset
-def term (W : ℕ → ℝ) (t : ℝ) (d : ℕ) := W d * t^d / d.factorial
-def grid (n : ℕ) := (range (8*n+1)).filter fun d => 3*n ≤ 4*d
-def cut (n : ℕ) (W : ℕ → ℝ) (t : ℝ) := ∑ d ∈ grid n, term W t d
-end Coupon.WindowMass
-namespace Coupon.WindowRatios
-open Real Filter WindowMass TailTrace TailKernel
-def loss (n : ℕ) := 2 / (2:ℝ)^(n/4)
-end Coupon.WindowRatios
-namespace Coupon.WindowPositive
-open TailTrace TailOnto WindowMass TiltBounds
-end Coupon.WindowPositive
+namespace Coupon.TailSign
+open Finset Real Filter TailKernel TailWindow
+def sequence (g : List ℕ) (m k d i : ℕ) :=
+  kernel g (k+2*i) (m-2*(k+2*i)) d
+end Coupon.TailSign
+namespace Coupon.TailSubsets
+open Finset Filter
+def choices (g : List ℕ) (j : ℕ) :=
+  (pairs g).countP (fun p => decide (p.2 = j))
+def diff (l r : List ℕ) (j : ℕ) := (choices l j:ℝ) - choices r j
+end Coupon.TailSubsets
 namespace Coupon.TailWords
 open TailKernel WordSeries WordBridgeTest Unions Real
 def blocks (g : List ℕ) (j r : ℕ) := List.replicate j 1 ++ TailTrace.rest g r
@@ -867,91 +847,136 @@ def hits (g : List ℕ) (P : ℕ → Prop) := Words.covered (left g) (right g) P
 open TailOnto
 def renumber := codeLetter (codeLetter (id : ℕ → ℕ))
 end Coupon.TailWords
-namespace Coupon.ShortSignal
-open Real Filter WindowMass WindowRatios TailTrace TailKernel ProbabilityBridge Unions
-end Coupon.ShortSignal
-namespace Coupon.IntegralGrowth
-open Set Metric Real LogConjugate UniformSaddle SaddleArcs ContourAnalytic SaddleRelative
-theorem log_est {z : ℂ} (hz : z ≠ 0) :
-    ‖Complex.log z‖ ≤ ‖z‖ + ‖z‖⁻¹ + π := by sorry
-theorem solve {z w : ℂ} {T : ℝ} (h : ‖z*w - 1‖ ≤ 1/2) (hl : 1 ≤ ‖w‖)
-    (hu : ‖w‖ ≤ T) :
-    z ≠ 0 ∧ ‖z‖ ≤ 2 ∧ ‖z‖⁻¹ ≤ 2*T ∧ ‖Complex.log z‖ ≤ 2+2*T+π := by sorry
-variable {a C u c δ ε b : ℝ} {n l : ℕ} {g : List ℕ} {A : List ℝ}
+namespace Coupon.TailPair
+open Finset TailSubsets
+def fold (m : ℕ) (F : ℕ → ℂ) (j : ℕ) :=
+  (if 2*j ≤ m then F j else 0) + (if 2*j < m then F (m-j) else 0)
+def part (l r : List ℕ) (u v : ℂ) (i : ℕ) :=
+  (diff l r i:ℂ) * (u^(l.sum-i)*v^i)
+end Coupon.TailPair
+namespace Coupon.PairContour
+open Metric Set UniformSaddle LogConjugate ContourAnalytic SaddleArcs SaddleRelative
+open scoped Real
+theorem central_decay {a u c δ : ℝ} (hu : 0 < u)
+    (hd : 0 < δ) (hr : δ ≤ 1/64) (hs : 2 * coef u 3 * δ ≤ c)
+    {n : ℕ} (hn : 0 < n) {A : List ℝ} (hA : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3)
+    (hl : A.length ≤ n) {x : Ici a → ℝ} {Z : ℂ → ℂ} (h : Estimates a u c δ n A x Z)
+    (i : Ici a) {α : ℂ} (hα : α ∈ ball (centers a i:ℂ) (δ*c/2)) :
+    let D := δ / size a i / 4
+    let R := (n:ℝ) * size a i
+    ∀ θ : ℝ, |θ| ≤ D →
+    ‖integrand (B A) (B A) (fun β => Complex.exp (Z β)) n α θ‖ ≤
+      Real.exp (-((c/2)*R)*θ^2/4) := by sorry
+variable {a b C u c δ ε : ℝ} {n l : ℕ} {g : List ℕ} {A : List ℝ}
     {x : Ici a → ℝ} {Z : ℂ → ℂ}
-theorem gaussian_size (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
-    (big : 1/(π*c) ≤ n) (i : Ici a) (hi : centers a i ≤ b)
-    {α : ℂ} (ha : α ∈ ball (centers a i:ℂ) ε) :
-    1 ≤ ‖gaussian (F A) Z α‖ ∧ ‖gaussian (F A) Z α‖ ≤ cap u * n * (1+b) := by sorry
-theorem uniform (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
-    (big : 1/(π*c) ≤ n) (large : 4 * constant C u c δ ^ 2 < n)
-    (H : b ≤ C * log n) (i : Ici a) (hi : centers a i ≤ b)
-    {α : ℂ} (ha : α ∈ ball (centers a i:ℂ) ε) :
-    let z := IB (B A) (B A) n (Complex.exp ∘ Z) α
-    z ≠ 0 ∧ ‖z‖ ≤ 2 ∧ ‖z‖⁻¹ ≤ 2 * (cap u * n * (1+b)) ∧
-    ‖Complex.log z‖ ≤ 2+2*(cap u*n*(1+b))+π := by sorry
-theorem shifted (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
-    (i : Ici a) (hi : centers a i ≤ b) {α : ℂ} (ha : α ∈ ball (centers a i:ℂ) ε) :
-    ‖α‖ ≤ b+1 ∧ ‖Z α‖ ≤ |log u| + 2*(1+b) + 1 ∧
-    ‖F A (Z α)‖ ≤ coef u 0*n*(1+b) := by sorry
-def amplitude (u b : ℝ) :=
-  coef u 0 * (1+b) + (b+1) * (|log u|+2*(1+b)+1) + (2+2*cap u*(1+b)+π)
-theorem log_growth (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
-    (big : 1/(π*c) ≤ n) (large : 4 * constant C u c δ ^ 2 < n)
-    (H : b ≤ C * log n) (i : Ici a) (hi : centers a i ≤ b)
-    {α : ℂ} (ha : α ∈ ball (centers a i:ℂ) ε) :
-    ‖LB (B A) (F A) Z n α‖ ≤ amplitude u b * n := by sorry
-end Coupon.IntegralGrowth
-namespace Coupon.CompactPatch
+theorem inner (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
+    (i : Ici a) (hi : centers a i ≤ b) {α : ℂ} (ha : α ∈ ball (centers a i:ℂ) ε)
+    {θ : ℝ} (ht : |θ| ≤ δ / (1+b) / 4) :
+    ‖integrand (B A) (B A) (Complex.exp ∘ Z) n α θ‖ ≤ 1 := by sorry
+theorem representation (M : Model a u c δ n l g A x Z) :
+    ∃ (s : Finset ℕ) (p : ℕ → ℝ), (∀ j ∈ s, 0 ≤ p j) ∧
+      (∀ j ∈ s, n ≤ 2*j) ∧ B A = OuterIntegral.sumExp s p := by sorry
+theorem radial {s : Finset ℕ} {p : ℕ → ℝ} (hp : ∀ j ∈ s, 0 ≤ p j)
+    {w : ℝ} (hw : 0 ≤ w) :
+    (∑ j ∈ s, p j * (Real.exp w-1)^j) = ‖OuterIntegral.sumExp s p w‖ := by sorry
+theorem outer (S : Settings C u c δ ε) {D : ℝ} (hd : 0 < D) :
+    ∃ η : ℝ, 0 < η ∧ η ≤ ε ∧
+    ∀ {n l j : ℕ} {g h : List ℕ} {A P : List ℝ} {x y : Ici a → ℝ} {Z Y : ℂ → ℂ},
+    Model a u c δ n l g A x Z → Model a u c δ n j h P y Y →
+    ∀ α ∈ window a C η n, ∀ θ : ℝ, D ≤ |θ| → |θ| ≤ π →
+    ‖integrand (B A) (B P) (Complex.exp ∘ Z) n α θ‖ ≤
+      ‖B P (‖Complex.exp (Z α)‖:ℂ)‖ / ‖B A (‖Complex.exp (Z α)‖:ℂ)‖ := by sorry
+theorem replace_factor (P Q t : ℂ → ℂ) (n : ℕ) (α : ℂ) (θ : ℝ) {L : ℝ} (hl : 0 ≤ L)
+    (h : ‖Q (t α * rotation θ)‖ ≤ L * ‖P (t α * rotation θ)‖)
+    (hp : ‖integrand P P t n α θ‖ ≤ 1) :
+    ‖integrand P Q t n α θ‖ ≤ L := by sorry
+theorem integral (P Q t : ℂ → ℂ) (n : ℕ) (α : ℂ) {L : ℝ}
+    (h : ∀ θ : ℝ, |θ| ≤ π → ‖integrand P Q t n α θ‖ ≤ L) :
+    ‖IB P Q n t α‖ ≤ L := by sorry
+theorem transfer (S : Settings C u c δ ε) {D : ℝ}
+    (hd : 0 < D) (hD : D ≤ δ / (1+b) / 4) :
+    ∃ η : ℝ, 0 < η ∧ η ≤ ε ∧
+    ∀ {n l j : ℕ} {g h : List ℕ} {A P : List ℝ} {x y : Ici a → ℝ} {Z Y : ℂ → ℂ},
+    Model a u c δ n l g A x Z → Model a u c δ n j h P y Y →
+    b ≤ C * Real.log n → ∀ i : Ici a, centers a i ≤ b →
+    ∀ α ∈ ball (centers a i:ℂ) η, ∀ L : ℝ, 0 ≤ L →
+    (∀ θ : ℝ, |θ| ≤ D →
+      ‖B P (Complex.exp (Z α + Complex.I*θ))‖ ≤ L * ‖B A (Complex.exp (Z α + Complex.I*θ))‖) →
+    ‖B P (‖Complex.exp (Z α)‖:ℂ)‖ ≤ L * ‖B A (‖Complex.exp (Z α)‖:ℂ)‖ →
+    ‖IB (B A) (B P) n (Complex.exp ∘ Z) α‖ ≤ L := by sorry
+end Coupon.PairContour
+namespace Coupon.RootTube
+open Set Metric RemoteRoots Real SaddleArcs LogSwitch ContourAnalytic UniformSaddle SaddleRelative
+def sizeRatio (z : ℂ) := ‖ratio (Complex.exp z)‖
+theorem real_bounds {t : ℝ} (ht : 0 < t) :
+    largeRoot t ≠ 0 ∧ ‖ratio t‖ < 1 := by sorry
+theorem smooth {t : ℝ} (ht : 0 < t) :
+    ContinuousAt largeRoot (t:ℂ) ∧ ContinuousAt ratio (t:ℂ) := by sorry
+theorem neighborhood (l r : ℝ) (he : l ≤ r) :
+    ∃ v d : ℝ, 0 < v ∧ v < 1 ∧ 0 < d ∧ ∀ x ∈ Icc l r, ∀ z : ℂ, ‖z-x‖ ≤ d →
+    largeRoot (Complex.exp z) ≠ 0 ∧ sizeRatio z ≤ v := by sorry
+def Good (v : ℝ) (w : ℂ) := largeRoot w ≠ 0 ∧ ‖ratio w‖ ≤ v
+theorem compact (a b : ℝ) (hb : 0 ≤ b) {C u c δ ε : ℝ} (S : Settings C u c δ ε) :
+    ∃ v η : ℝ, 0 < v ∧ v < 1 ∧ 0 < η ∧ η ≤ ε ∧
+    ∀ {n l j : ℕ} {g h : List ℕ} {A P : List ℝ} {x y : Ici a → ℝ} {Z Y : ℂ → ℂ},
+    Model a u c δ n l g A x Z → Model a u c δ n j h P y Y →
+    b ≤ C * log n → ∀ i : Ici a, centers a i ≤ b →
+    ∀ α ∈ ball (centers a i:ℂ) η, ∀ L : ℝ, 0 ≤ L →
+    (∀ w : ℂ, Good v w → ‖B P w‖ ≤ L * ‖B A w‖) →
+    ‖IB (B A) (B P) n (Complex.exp ∘ Z) α‖ ≤ L := by sorry
+end Coupon.RootTube
+namespace Coupon.PairedExtension
+open Set Filter SaddleArcs SaddleRelative RemoteRoots RootTube TailTrace
+open scoped Topology
+theorem hol_cycle (i : ℕ) : Differentiable ℂ (fun z : ℂ => Coupon.cycle z i) := by sorry
+theorem hol_product (g : List ℕ) : Differentiable ℂ (fun z : ℂ => Coupon.coverProduct z g) := by sorry
+theorem actual {a u c δ : ℝ} {n l : ℕ} {g : List ℕ} {A : List ℝ}
+    {x : Ici a → ℝ} {Z : ℂ → ℂ} (M : Model a u c δ n l g A x Z) :
+    B A = fun t => (Complex.exp t-1)^l * Coupon.coverProduct (Complex.exp t-1) g := by sorry
+def remFactor (z : ℂ) (r : ℕ) := if r=0 then (1:ℂ) else 1+(-ratio z)^r
+theorem control {v : ℝ} {z : ℂ} (hz : Good v z) (hv : v < 1) (r : ℕ) :
+    1-v ≤ ‖remFactor z r‖ ∧ ‖remFactor z r‖ ≤ 2 := by sorry
+theorem expand {a u c δ : ℝ} {n j m : ℕ} {g : List ℕ} {A : List ℝ}
+    {x : Ici a → ℝ} {Z : ℂ → ℂ}
+    (M : Model a u c δ n j (rest g (m-2*j)) A x Z) (hs : 2*j ≤ m)
+    {z : ℂ} (hz : largeRoot z ≠ 0) :
+    B A z = Coupon.coverProduct (Complex.exp z-1) g * largeRoot z^m *
+      ratio z^j * remFactor z (m-2*j) := by sorry
+theorem compare {a u c δ : ℝ} {n k i m : ℕ} {g : List ℕ} {A P : List ℝ}
+    {x y : Ici a → ℝ} {Z Y : ℂ → ℂ}
+    (M : Model a u c δ n k (rest g (m-2*k)) A x Z)
+    (N : Model a u c δ n (k+2*i) (rest g (m-2*(k+2*i))) P y Y)
+    (hs : 2*(k+2*i) ≤ m) {z : ℂ} {v : ℝ} (hz : Good v z) (hv : v < 1) :
+    ‖B P z‖ ≤ (2/(1-v)*v^(2*i)) * ‖B A z‖ := by sorry
+end Coupon.PairedExtension
+namespace Coupon.KernelPatch
 open Set Metric Filter Real LogConjugate UniformSaddle SaddleArcs ContourAnalytic
-open SaddleRelative TubeInterpolation ProbabilityBridge Unions
-def patch (a b ε : ℝ) : Set ℂ :=
-  {z | ∃ i : Ici a, centers a i ≤ b ∧ z ∈ ball (centers a i:ℂ) ε}
-variable {a b C u c δ ε : ℝ} {n : ℕ}
-theorem opened (a b ε : ℝ) : IsOpen (patch a b ε) := by sorry
-theorem contains (he : 0 < ε) {t : ℝ} (h : t ∈ Icc a b) :
-    (t:ℂ) ∈ patch a b ε := by sorry
-theorem subset (H : b ≤ C * log n) : patch a b ε ⊆ window a C ε n := by sorry
-theorem cycles {g : List ℕ} (hg : admissible g) : SaddleFamily.even g := by sorry
-def Fits (a b D ε : ℝ) (n : ℕ) (g : List ℕ) (f : ℂ → ℂ) : Prop :=
-  DifferentiableOn ℂ f (patch a b ε) ∧
-  (∀ z ∈ patch a b ε, ‖f z‖ ≤ D*n) ∧
+open SaddleRelative TubeInterpolation TailTrace TailKernel
+open scoped ComplexConjugate
+def fit (a b η D v : ℝ) (n k m i : ℕ) (g : List ℕ) (f : ℂ → ℂ) :=
+  DifferentiableOn ℂ f (CompactPatch.patch a b η) ∧
+  (∀ z ∈ CompactPatch.patch a b η, ‖f z‖ ≤ v^(2*i) * (D*n)) ∧
   (∀ t ∈ Icc a b, (f (t:ℂ)).im = 0) ∧
-  ∀ d : ℕ, (d:ℝ)/n ∈ Icc a b → 0 < probability g d ∧
-    (f ((d:ℂ)/n)).re = log (SeriesCoefficient.scale n d * probability g d)
-theorem fit {g : List ℕ} {A : List ℝ} {x : Ici a → ℝ} {Z : ℂ → ℂ}
-    (S : Settings C u c δ ε) (M : Model a u c δ n 0 g A x Z)
-    (hg : admissible g) (big : 1/(π*c) ≤ n) (large : 4 * constant C u c δ ^ 2 < n)
-    (H : b ≤ C * log n) :
-    Fits a b (IntegralGrowth.amplitude u b) ε n g (LB (B A) (F A) Z n) := by sorry
-theorem uniform (ha : 1/2 < a) (b : ℝ) :
-    ∃ ε D : ℝ, 0 < ε ∧ ∀ᶠ n : ℕ in atTop, ∀ g : List ℕ,
-      admissible g → g.sum=n → ∃ f, Fits a b D ε n g f := by sorry
-theorem subtract {g h : List ℕ} {D : ℝ} {f q : ℂ → ℂ}
-    (hn : 0 < n) (hf : Fits a b D ε n g f) (hq : Fits a b D ε n h q) :
-    DifferentiableOn ℂ (f-q) (patch a b ε) ∧
-    (∀ z ∈ patch a b ε, ‖(f-q) z‖ ≤ 2*D*n) ∧
-    (∀ t ∈ Icc a b, ((f-q) (t:ℂ)).im = 0) ∧
-    ∀ d : ℕ, (d:ℝ)/n ∈ Icc a b → 0 < probability g d ∧ 0 < probability h d ∧
-      ((f-q) ((d:ℂ)/n)).re = log (probability g d / probability h d) := by sorry
-end Coupon.CompactPatch
-namespace Coupon.CompactShort
-open Set Filter Real CompactDraw ProbabilityBridge Unions
-theorem sign {x y : ℝ} (hx : 0 < x) (hy : 0 < y) :
-    ∃ t : ℝ, 0 < t ∧ log (x/y) = t * (x-y) := by sorry
-theorem restrict {s : ℕ → ℝ} {n : ℕ} {a b x y : ℝ} (hn : 0 < n)
-    (hy : 0 ≤ y) (hl : x ≤ a) (hu : b ≤ y) :
-    (reversals s n a b).ncard ≤ (reversals s n x y).ncard := by sorry
-theorem density {n d : ℕ} {a b : ℝ} (hn : 0 < n)
-    (ha : a ≤ 3/4) (hb : 8 ≤ b) (hd : d ∈ WindowMass.grid n) :
-    (d:ℝ)/n ∈ Icc a b := by sorry
-theorem powers {n : ℕ} {D Q : ℝ} (hn : 2 ≤ n) (h : 2*D ≤ n) :
-    2*D*n ≤ (n:ℝ)^(max 2 Q) ∧ (n:ℝ)^(-max 2 Q) ≤ (n:ℝ)^(-Q) := by sorry
-theorem short (a b L : ℝ) (ha : 1/2 < a) (hL : 0 ≤ L) :
-    ∃ B : ℝ, 0 < B ∧ ∀ᶠ n : ℕ in atTop, ∀ (g h : List ℕ) (k : ℕ),
-      admissible g → admissible h → g.sum = n → h.sum = n → 0 < k →
-      (k:ℝ) ≤ L * log n → (∀ i < k, g.count i = h.count i) → g.count k ≠ h.count k →
-      ((reversals (fun d => probability g d - probability h d) n a b).ncard:ℝ)
-        ≤ B * log n := by sorry
-end Coupon.CompactShort
+  ∀ d : ℕ, (d:ℝ)/n ∈ Icc a b → 0 < K g k (m-2*k) d ∧
+    (f ((d:ℂ)/n)).re = K g (k+2*i) (m-2*(k+2*i)) d / K g k (m-2*k) d
+variable {a b C u c δ ε : ℝ} {n l j r k i m : ℕ} {g h : List ℕ} {A P : List ℝ}
+    {x y : Ici a → ℝ} {Z Y : ℂ → ℂ}
+theorem coefficient (M : Model a u c δ n j (rest g r) A x Z) (d : ℕ) :
+    ExactInterpolation.coeff (B A) d = ((K g j r d / d.factorial:ℝ):ℂ) := by sorry
+def ratio (A P : List ℝ) (n : ℕ) (Z : ℂ → ℂ) (α : ℂ) :=
+  IB (B A) (B P) n (Complex.exp ∘ Z) α / IB (B A) (B A) n (Complex.exp ∘ Z) α
+theorem real (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
+    (P : List ℝ) {t : ℝ} (ht : (t:ℂ) ∈ window a C ε n) :
+    (ratio A P n Z t).im = 0 := by sorry
+theorem grid (S : Settings C u c δ ε) (M : Model a u c δ n k (rest g (m-2*k)) A x Z)
+    (N : Model a u c δ n j (rest g (m-2*j)) P y Y)
+    (large : constant C u c δ ^ 2 < n) (d : ℕ) (hd : (((d:ℝ)/n:ℝ):ℂ) ∈ window a C ε n) :
+    0 < K g k (m-2*k) d ∧ (ratio A P n Z ((d:ℂ)/n)).re =
+      K g j (m-2*j) d / K g k (m-2*k) d := by sorry
+theorem uniform (ha : 1/2 < a) (hb : 0 ≤ b) :
+    ∃ v η D : ℝ, 0 < v ∧ v < 1 ∧ 0 < η ∧ 0 < D ∧
+    ∀ᶠ n : ℕ in atTop, ∀ (g : List ℕ) (m k i : ℕ),
+      SaddleFamily.even g → m%2=0 → 2*(k+2*i) ≤ m → n = m+g.sum →
+      ∃ f, fit a b η D v n k m i g f := by sorry
+end Coupon.KernelPatch
 end

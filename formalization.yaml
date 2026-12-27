@@ -2,7 +2,7 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Uniform logarithmic bound on the number of reversals of the actual draw probabilities on any fixed compact density interval above one half for the short first discrepancy branch k <= L log n. Includes explicit control of the saddle integral, its inverse, the logarithmic interpolation and exact grid signs.
+    Uniform complex interpolation for individual normalized paired kernels. The real grid values are exact coefficient ratios. A fixed geometric factor controls the displacement from the first differing length. The constants are independent of size and the cycle lists.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -21,7 +21,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 18 declarations listed in theorems.json. The independent
+    All 22 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -41,4 +41,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    Only the short first discrepancy regime is concluded here. A distinct normalization is required when the first discrepancy exceeds this logarithmic scale.
+    These analytic estimates are for individual paired terms. Summing the signed contributions and applying the zero count to the long regime is a separate step.
