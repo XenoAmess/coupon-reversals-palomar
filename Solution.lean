@@ -11,6 +11,7 @@ public import Mathlib.Analysis.Normed.Ring.InfiniteSum
 public import Mathlib.Analysis.SpecialFunctions.Exponential
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
+public import Mathlib.Data.Fintype.CardEmbedding
 public import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
 public import Mathlib.Tactic.FieldSimp
@@ -2281,280 +2282,6 @@ theorem comparison_from_integrals (hn : 0 < n) (hp : Represents P n p) (hq : Rep
     log_exp_ratio hn hp hq d x y hP hQ ha hb, exp_threshold_iff hn hp hq d x y hP hQ ha hb⟩
 end
 end Coupon.SeriesCoefficient
-namespace Coupon.RankBernstein
-open Filter Finset Polynomial
-open scoped unitInterval Topology
-noncomputable section
-theorem weights (n : ℕ) (x : I) :
-    (∀ k : Fin (n+1), 0 ≤ bernstein n k x) ∧
-    (∑ k : Fin (n+1), bernstein n k x) = 1 :=
-  ⟨fun _ => bernstein_nonneg, bernstein.probability n x⟩
-theorem variance {n : ℕ} (hn : 0 < n) (x : I) :
-    (∑ k : Fin (n+1), ((x:ℝ) - (k:ℝ)/n)^2 * bernstein n k x) ≤ 1/(4*(n:ℝ)) := by
-  change (∑ k : Fin (n+1), ((x:ℝ) - (bernstein.z k:ℝ))^2 * bernstein n k x) ≤ _
-  rw [bernstein.variance hn.ne',div_le_div_iff₀ (by positivity) (by positivity)]
-  nlinarith [mul_nonneg (Nat.cast_nonneg (α := ℝ) n) (sq_nonneg (2*(x:ℝ)-1))]
-theorem uniform (f : C(I, ℝ)) {ε : ℝ} (hε : 0 < ε) :
-    ∀ᶠ n : ℕ in atTop, ∀ x : I, |bernsteinApproximation n f x - f x| < ε := by
-  filter_upwards [(bernsteinApproximation_uniform f).eventually
-    (Metric.ball_mem_nhds f hε)] with n hn
-  intro x
-  rw [← Real.dist_eq]
-  exact lt_of_le_of_lt (ContinuousMap.dist_apply_le_dist x) (Metric.mem_ball.mp hn)
-def rounded {n : ℕ} (q : Fin (n+1) → ℚ) : Polynomial ℚ :=
-  ∑ k : Fin (n+1), Polynomial.C (q k) * bernsteinPolynomial ℚ n k
-theorem rounded_value {n : ℕ} (q : Fin (n+1) → ℚ) (x : I) :
-    eval₂ (Rat.castHom ℝ) (x:ℝ) (rounded q) =
-      ∑ k : Fin (n+1), bernstein n k x * q k := by
-  rw [rounded,eval₂_finsetSum]
-  apply sum_congr rfl
-  intro k _
-  simp [bernsteinPolynomial,bernstein_apply,eval₂_pow,eval₂_sub]
-  ring
-theorem perturb {n : ℕ} (f : C(I, ℝ)) (q : Fin (n+1) → ℚ) {D : ℝ}
-    (hq : ∀ k, |(q k:ℝ) - f (bernstein.z k)| ≤ D) (x : I) :
-    |eval₂ (Rat.castHom ℝ) (x:ℝ) (rounded q) - bernsteinApproximation n f x| ≤ D := by
-  rw [rounded_value,bernsteinApproximation.apply,← sum_sub_distrib]
-  apply (abs_sum_le_sum_abs _ _).trans
-  have h : (∑ k : Fin (n+1), bernstein n k x * D) = D := by
-    rw [← sum_mul,bernstein.probability,one_mul]
-  refine le_trans (sum_le_sum ?_) h.le
-  intro k _
-  rw [smul_eq_mul,← mul_sub,abs_mul,abs_of_nonneg bernstein_nonneg]
-  exact mul_le_mul_of_nonneg_left (hq k) bernstein_nonneg
-theorem rational (f : C(I, ℝ)) {ε : ℝ} (hε : 0 < ε) :
-    ∀ᶠ n : ℕ in atTop, ∃ q : Fin (n+1) → ℚ,
-      ∀ x : I, |eval₂ (Rat.castHom ℝ) (x:ℝ) (rounded q) - f x| < ε := by
-  filter_upwards [uniform f (half_pos hε)] with n hn
-  choose q hq using fun k : Fin (n+1) => exists_rat_btwn
-    (show f (bernstein.z k)-ε/2 < f (bernstein.z k)+ε/2 by linarith)
-  have h (k) : |(q k:ℝ) - f (bernstein.z k)| ≤ ε/2 :=
-    abs_le.mpr ⟨by linarith [(hq k).1],by linarith [(hq k).2]⟩
-  refine ⟨q,fun x => ?_⟩
-  apply lt_of_le_of_lt (abs_sub_le _ (bernsteinApproximation n f x) _)
-  linarith [perturb f q h x,hn x]
-end
-end Coupon.RankBernstein
-namespace Coupon.RankInteger
-open Finset Polynomial
-noncomputable section
-variable {σ : Type} [Fintype σ]
-def den (p : Polynomial ℚ) : ℕ := ∏ j ∈ p.support, (p.coeff j).den
-def common (P : σ → Polynomial ℚ) : ℕ := ∏ i, den (P i)
-theorem positive (P : σ → Polynomial ℚ) : 0 < common P := by
-  exact Finset.prod_pos fun i _ => Finset.prod_pos fun j _ => Rat.den_pos _
-theorem divides (P : σ → Polynomial ℚ) (i : σ) (j : ℕ) (h : j ∈ (P i).support) :
-    ((P i).coeff j).den ∣ common P :=
-  dvd_trans (Finset.dvd_prod_of_mem (fun t => ((P i).coeff t).den) h)
-    (Finset.dvd_prod_of_mem (fun t => den (P t)) (Finset.mem_univ i))
-def adjusted (N : ℕ) (a : ℚ) : ℤ := (↑(N / a.den):ℤ)*a.num
-theorem cast_adjusted {N : ℕ} {a : ℚ} (h : a.den ∣ N) :
-    (adjusted N a:ℝ) = (N:ℝ)*(a:ℝ) := by
-  unfold adjusted
-  rw [Rat.cast_def]
-  rw [Int.cast_mul,Int.cast_natCast]
-  rw [← mul_div_assoc,eq_div_iff (by positivity : (a.den:ℝ) ≠ 0)]
-  have e : (↑(N/a.den):ℝ) * a.den = N := by exact_mod_cast Nat.div_mul_cancel h
-  rw [mul_right_comm, e]
-def scaled (N : ℕ) (p : Polynomial ℚ) : Polynomial ℤ :=
-  ∑ j ∈ p.support, Polynomial.monomial j (adjusted N (p.coeff j))
-theorem clear (P : σ → Polynomial ℚ) (i : σ) (x : ℝ) :
-    eval₂ (Int.castRingHom ℝ) x (scaled (common P) (P i)) =
-      (common P:ℝ) * eval₂ (Rat.castHom ℝ) x (P i) := by
-  rw [scaled,eval₂_finsetSum,eval₂_eq_sum,Polynomial.sum_def,Finset.mul_sum]
-  apply Finset.sum_congr rfl
-  intro j hj
-  rw [eval₂_monomial,Int.coe_castRingHom,Rat.coe_castHom,cast_adjusted (divides P i j hj),mul_assoc]
-theorem gap (P : σ → Polynomial ℚ) (i j : σ) (x a b : ℝ)
-    (h : b+1 ≤ a) (hi : |eval₂ (Rat.castHom ℝ) x (P i) - a| < 1/4)
-    (hj : |eval₂ (Rat.castHom ℝ) x (P j) - b| < 1/4) :
-    (common P:ℝ)/2 < eval₂ (Int.castRingHom ℝ) x (scaled (common P) (P i)) -
-      eval₂ (Int.castRingHom ℝ) x (scaled (common P) (P j)) := by
-  rw [clear,clear,← mul_sub,div_eq_mul_one_div]
-  apply mul_lt_mul_of_pos_left _ (by exact_mod_cast positive P)
-  linarith [(abs_lt.mp hi).1, (abs_lt.mp hj).2]
-end
-end Coupon.RankInteger
-namespace Coupon.RankLinear
-open Finset
-noncomputable section
-variable {ι : Type} [Fintype ι]
-variable (a b : ι → ℝ)
-def ramp (i j : ι) (x : ℝ) :=
-  if b i < a j then (a j-x)/(a j-b i)
-  else if b j < a i then (x-b j)/(a i-b j)
-  else 1
-def hat (i : ι) (x : ℝ) :=
-  max 0 (univ.inf' (show (univ : Finset ι).Nonempty from ⟨i,mem_univ i⟩) (fun j => ramp a b i j x))
-def score (z : ι → ℝ) (x : ℝ) := ∑ i, hat a b i x * z i
-theorem continuous (z : ι → ℝ) : Continuous (score a b z) := by
-  apply continuous_finsetSum
-  intro i _
-  apply Continuous.mul _ continuous_const
-  have c : Continuous (univ.inf' (show (univ : Finset ι).Nonempty from ⟨i,mem_univ i⟩) (ramp a b i)) := by
-    apply Continuous.finset_inf'
-    intro j _
-    unfold ramp
-    split_ifs <;> fun_prop
-  have h : Continuous (fun x => univ.inf' (show (univ : Finset ι).Nonempty from ⟨i,mem_univ i⟩) (fun j => ramp a b i j x)) := by
-    have e : (fun x => univ.inf' (show (univ : Finset ι).Nonempty from ⟨i,mem_univ i⟩) (fun j => ramp a b i j x)) =
-        univ.inf' (show (univ : Finset ι).Nonempty from ⟨i,mem_univ i⟩) (ramp a b i) := by
-      funext x
-      rw [Finset.inf'_apply]
-    rw [e]
-    exact c
-  exact (continuous_const (y:=(0:ℝ))).max h
-theorem one (i : ι) (hi : a i ≤ b i) (x : ℝ)
-    (h : ∀ j, b i < a j → x ≤ b i) (h' : ∀ j, b j < a i → a i ≤ x) :
-    hat a b i x = 1 := by
-  unfold hat
-  have he : (univ.inf' (show (univ : Finset ι).Nonempty from ⟨i,mem_univ i⟩) (fun j => ramp a b i j x)) = 1 := by
-    apply le_antisymm
-    · apply le_trans (Finset.inf'_le _ (mem_univ i))
-      simp [ramp,not_lt.mpr hi]
-    · apply Finset.le_inf'
-      intro j _
-      unfold ramp
-      split
-      next e => rw [le_div_iff₀ (by linarith : 0 < a j - b i)]; linarith [h j e]
-      next =>
-        split
-        next e => rw [le_div_iff₀ (by linarith : 0 < a i - b j)]; linarith [h' j e]
-        next => exact le_rfl
-  rw [he,max_eq_right zero_le_one]
-theorem zero (i j : ι) (hi : a i ≤ b i) (hj : a j ≤ b j) (x : ℝ)
-    (h : (b i < a j ∧ a j ≤ x) ∨ (b j < a i ∧ x ≤ b j)) :
-    hat a b i x = 0 := by
-  apply max_eq_left
-  apply le_trans (Finset.inf'_le _ (mem_univ j))
-  unfold ramp
-  rcases h with ⟨e,f⟩ | ⟨e,f⟩
-  · rw [ite_eq_left e]
-    exact div_nonpos_of_nonpos_of_nonneg (by linarith) (by linarith)
-  · rw [ite_eq_right (by linarith : ¬ b i < a j), ite_eq_left e]
-    exact div_nonpos_of_nonpos_of_nonneg (by linarith) (by linarith)
-theorem fixed (z : ι → ℝ) (h : ∀ i, a i ≤ b i)
-    (sep : ∀ i j, i ≠ j → b i < a j ∨ b j < a i) (i : ι) (x : ℝ)
-    (l : ∀ j, b j < a i → a i ≤ x) (u : ∀ j, b i < a j → x ≤ b i) :
-    score a b z x = z i := by
-  unfold score
-  rw [Finset.sum_eq_single i, one a b i (h i) x u l, one_mul]
-  · intro j _ e
-    have hz := zero a b j i (h j) (h i) x (by
-      rcases sep j i e with p|p
-      · exact .inl ⟨p,l j p⟩
-      · exact .inr ⟨p,u j p⟩)
-    rw [hz,zero_mul]
-  · simp
-theorem min_eq (i j : ι) (x t : ℝ) (ht : 0 ≤ t)
-    (eq : ramp a b i j x = t) (le : ∀ m, t ≤ ramp a b i m x) :
-    hat a b i x = t := by
-  apply le_antisymm
-  · exact max_le ht ((Finset.inf'_le _ (mem_univ j)).trans eq.le)
-  · exact le_trans (Finset.le_inf' (show (univ : Finset ι).Nonempty from ⟨i,mem_univ i⟩) (fun m => ramp a b i m x) (fun m _ => le m)) (le_max_right _ _)
-theorem gap (z : ι → ℝ) (h : ∀ i, a i ≤ b i)
-    (i j : ι) (ij : b i < a j)
-    (adj : ∀ m, m ≠ i → m ≠ j → b m < a i ∨ b j < a m)
-    (x : ℝ) (l : b i ≤ x) (u : x ≤ a j) :
-    score a b z x = (a j-x)/(a j-b i)*z i + (x-b i)/(a j-b i)*z j := by
-  classical
-  have hi := h i
-  have hj := h j
-  have p : 0 < a j - b i := by linarith
-  have ei : i ≠ j := by intro e; subst j; linarith
-  have t : (a j-x)/(a j-b i) ≤ 1 := by rw [div_le_iff₀ p]; linarith
-  have v : (x-b i)/(a j-b i) ≤ 1 := by rw [div_le_iff₀ p]; linarith
-  have fi : hat a b i x = (a j-x)/(a j-b i) := by
-    apply min_eq a b i j x _ (div_nonneg (by linarith) p.le) (by simp [ramp,ij])
-    intro m
-    have hm := h m
-    by_cases e : m=i
-    · subst m; simpa [ramp,not_lt.mpr hi] using t
-    by_cases f : m=j
-    · subst m; simp [ramp,ij]
-    rcases adj m e f with g|g
-    · rw [ramp,ite_eq_right (by linarith : ¬ b i < a m),ite_eq_left g]
-      apply t.trans
-      rw [le_div_iff₀ (by linarith : 0 < a i - b m)]
-      linarith
-    · rw [ramp,ite_eq_left (by linarith : b i < a m),
-        div_le_div_iff₀ p (by linarith : 0 < a m-b i)]
-      nlinarith [mul_nonneg (sub_nonneg.mpr l) (show 0 ≤ a m - a j by linarith)]
-  have fj : hat a b j x = (x-b i)/(a j-b i) := by
-    have q : ¬ b j < a i := by linarith
-    apply min_eq a b j i x _ (div_nonneg (by linarith) p.le) (by simp [ramp,ij,q])
-    intro m
-    have hm := h m
-    by_cases e : m=i
-    · subst m; simp [ramp,ij,q]
-    by_cases f : m=j
-    · subst m; simpa [ramp,not_lt.mpr hj] using v
-    rcases adj m e f with g|g
-    · rw [ramp,ite_eq_right (by linarith : ¬ b j < a m),
-        ite_eq_left (by linarith : b m < a j),div_le_div_iff₀ p (by linarith : 0 < a j-b m)]
-      nlinarith [mul_nonneg (sub_nonneg.mpr u) (show 0 ≤ b i - b m by linarith)]
-    · rw [ramp,ite_eq_left g]
-      apply v.trans
-      rw [le_div_iff₀ (by linarith : 0 < a m - b j)]
-      linarith
-  have eq : ∑ m ∈ ({i,j} : Finset ι), hat a b m x * z m = score a b z x := by
-    apply Finset.sum_subset (Finset.subset_univ _)
-    intro m _ e
-    simp only [mem_insert, mem_singleton, not_or] at e
-    rcases adj m e.1 e.2 with g|g
-    · rw [zero a b m i (h m) hi x (.inl ⟨g,by linarith⟩),zero_mul]
-    · rw [zero a b m j (h m) hj x (.inr ⟨g,by linarith⟩),zero_mul]
-  rw [← eq, Finset.sum_pair ei, fi, fj]
-theorem extension (z : ι → ℝ) (h : ∀ i, a i ≤ b i)
-    (sep : ∀ i j, i ≠ j → Disjoint (Set.Icc (a i) (b i)) (Set.Icc (a j) (b j))) :
-    Continuous (score a b z) ∧
-    (∀ i, ∀ x ∈ Set.Icc (a i) (b i), score a b z x = z i) ∧
-    (∀ i, (∀ j, a i ≤ a j) → ∀ x ≤ a i, score a b z x = z i) ∧
-    (∀ i, (∀ j, b j ≤ b i) → ∀ x ≥ b i, score a b z x = z i) ∧
-    (∀ i j, b i < a j → (∀ m, m ≠ i → m ≠ j → b m < a i ∨ b j < a m) →
-      ∀ x ∈ Set.Icc (b i) (a j),
-      score a b z x = (a j-x)/(a j-b i)*z i + (x-b i)/(a j-b i)*z j) := by
-  have p : ∀ i j, i ≠ j → b i < a j ∨ b j < a i := by
-    intro i j e
-    by_contra! f
-    exact Set.disjoint_left.mp (sep i j e) (show max (a i) (a j) ∈ Set.Icc (a i) (b i) from
-      ⟨le_max_left _ _,max_le (h i) f.1⟩) ⟨le_max_right _ _,max_le f.2 (h j)⟩
-  refine ⟨continuous a b z,?_,?_,?_,?_⟩
-  · exact fun i x hx => fixed a b z h p i x (fun _ _ => hx.1) (fun _ _ => hx.2)
-  · intro i m x hx
-    apply fixed a b z h p i x
-    · intro j e; linarith [m j,h j]
-    · exact fun _ _ => hx.trans (h i)
-  · intro i m x hx
-    apply fixed a b z h p i x
-    · exact fun _ _ => (h i).trans hx
-    · intro j e; linarith [m j,h j]
-  · exact fun i j e w x hx => gap a b z h i j e w x hx.1 hx.2
-open scoped unitInterval
-open Polynomial RankInteger
-theorem scores {τ : Type} [Fintype τ] (z : τ → ι → ℝ)
-    (h : ∀ i, a i ≤ b i)
-    (sep : ∀ i j, i ≠ j → Disjoint (Set.Icc (a i) (b i)) (Set.Icc (a j) (b j))) :
-    ∃ D : ℕ, 0 < D ∧ ∃ P : τ → Polynomial ℤ,
-      ∀ i, ∀ x : I, (x:ℝ) ∈ Set.Icc (a i) (b i) → ∀ u v,
-        z v i + 1 ≤ z u i →
-        (D:ℝ)/2 < eval₂ (Int.castRingHom ℝ) (x:ℝ) (P u) -
-          eval₂ (Int.castRingHom ℝ) (x:ℝ) (P v) := by
-  let f : τ → C(I,ℝ) := fun u => ⟨fun x => score a b (z u) x,
-    (continuous a b (z u)).comp continuous_subtypeVal⟩
-  have ex (u : τ) : ∃ p : Polynomial ℚ,
-      ∀ x : I, |eval₂ (Rat.castHom ℝ) (x:ℝ) p - f u x| < 1/4 := by
-    obtain ⟨n,q,hq⟩ := (RankBernstein.rational (f u) (by norm_num : 0 < (1:ℝ)/4)).exists
-    exact ⟨_,hq⟩
-  choose Q hQ using ex
-  refine ⟨common Q,positive Q,fun u => scaled (common Q) (Q u),?_⟩
-  intro i x hx u v e
-  have bnd (w : τ) : |eval₂ (Rat.castHom ℝ) (x:ℝ) (Q w) - z w i| < 1/4 := by
-    rw [← (extension a b (z w) h sep).2.1 i x hx]
-    exact hQ w x
-  exact RankInteger.gap Q u v x _ _ e (bnd u) (bnd v)
-end
-end Coupon.RankLinear
 namespace Coupon
 def Sign (s : Bool) (x : Int) : Prop := if s then 0 < x else x < 0
 def Alt (f : Nat → Int) : Nat → Bool → Nat → Prop
@@ -5815,3 +5542,565 @@ theorem mode_lower (d : ℕ) (hd : 0 < d) :
   linarith
 end
 end Coupon.Alternating
+namespace Coupon.Isolated
+open Finset Unions Occupancy
+open scoped Classical
+noncomputable section
+variable {n j : ℕ}
+def collision (f : Fin n → Fin n) (a b : Fin j) :=
+  univ.filter (fun x : Fin j → Fin n => a ≠ b ∧ x a = f (x b))
+theorem collision_card (f : Fin n → Fin n) (a b : Fin j) :
+    (collision f a b).card ≤ n^(j-1) := by
+  cases j with
+  | zero => exact Fin.elim0 a
+  | succ j =>
+    have e : n^(j+1-1) = (univ : Finset (Fin j → Fin n)).card := by
+      rw [card_univ,Fintype.card_fun,Fintype.card_fin,Fintype.card_fin,Nat.add_sub_cancel]
+    rw [e]
+    apply card_le_card_of_injOn (fun x => x ∘ a.succAbove) (fun _ _ => mem_univ _)
+    intro x hx y hy h
+    have q := (mem_filter.mp hx).2
+    have r := (mem_filter.mp hy).2
+    have sub (i : Fin (j+1)) (ne : i ≠ a) : x i = y i := by
+      obtain ⟨z,hz⟩ := Fin.exists_succAbove_eq ne
+      rw [← hz]
+      exact congrFun h z
+    funext i
+    by_cases eq : i=a
+    · rw [eq,q.2,r.2,sub b q.1.symm]
+    · exact sub i eq
+def avoid (f : Fin n → Fin n) (x : Fin j → Fin n) :=
+  ∀ a b, a ≠ b → x a ≠ x b ∧ x a ≠ f (x b)
+def separated (f : Fin n → Fin n) (j : ℕ) :=
+  univ.filter (fun x : Fin j → Fin n => avoid f x)
+theorem bound (f : Fin n → Fin n) (j : ℕ) :
+    (separated f j).card ≤ n^j ∧
+      n^j ≤ (separated f j).card + 2*j^2*n^(j-1) := by
+  let I := (univ : Finset (Fin j × Fin j))
+  let bad (p : Fin j × Fin j) := collision id p.1 p.2 ∪ collision f p.1 p.2
+  have sub : (univ : Finset (Fin j → Fin n)) ⊆ separated f j ∪ I.biUnion bad := by
+    intro x _
+    by_cases ok : avoid f x
+    · exact mem_union_left _ (mem_filter.mpr ⟨mem_univ _,ok⟩)
+    unfold avoid at ok
+    push Not at ok
+    obtain ⟨a,b,e,h⟩ := ok
+    apply mem_union_right
+    apply mem_biUnion.mpr
+    refine ⟨(a,b),mem_univ _,?_⟩
+    by_cases eq : x a = x b
+    · exact mem_union_left _ (mem_filter.mpr ⟨mem_univ _,e,eq⟩)
+    · exact mem_union_right _ (mem_filter.mpr ⟨mem_univ _,e,h eq⟩)
+  have c : (I.biUnion bad).card ≤ 2*j^2*n^(j-1) := by
+    apply card_biUnion_le.trans
+    calc
+      _ ≤ ∑ _ ∈ I, (n^(j-1)+n^(j-1)) := by
+        apply Finset.sum_le_sum
+        intro p _
+        exact (card_union_le _ _).trans (Nat.add_le_add (collision_card id _ _) (collision_card f _ _))
+      _ = _ := by simp [I,Fintype.card_prod]; ring
+  have top : (univ : Finset (Fin j → Fin n)).card = n^j := by
+    rw [card_univ,Fintype.card_fun,Fintype.card_fin,Fintype.card_fin]
+  rw [← top]
+  exact ⟨card_le_univ _, (card_le_card sub).trans ((card_union_le _ _).trans (Nat.add_le_add_left c _))⟩
+def after (g : List ℕ) (i : Fin g.sum) : Fin g.sum :=
+  ⟨following g i.val,following_lt g _ i.isLt⟩
+theorem injective (g : List ℕ) : Function.Injective (after g) := by
+  intro a b h
+  obtain ⟨i,_,_,uniq⟩ := following_preimage g (after g a).val (after g a).isLt
+  exact Fin.ext ((uniq a.val a.isLt rfl).trans (uniq b.val b.isLt (congrArg Fin.val h.symm)).symm)
+def edges (f : Fin n → Fin n) (x : Fin j → Fin n) :=
+  univ.image x ∪ univ.image (f ∘ x)
+theorem size (g : List ℕ) (hg : admissible g) (x : Fin j → Fin g.sum)
+    (hx : avoid (after g) x) : (edges (after g) x).card = 2*j := by
+  have inj : Function.Injective x := fun i k e => by_contra fun h => (hx i k h).1 e
+  have dis : Disjoint (univ.image x) (univ.image (after g ∘ x)) := by
+    rw [Finset.disjoint_left]
+    intro a ha hb
+    obtain ⟨i,_,rfl⟩ := mem_image.mp ha
+    obtain ⟨k,_,eq⟩ := mem_image.mp hb
+    by_cases e : i=k
+    · subst k
+      exact (following_distinct g hg _ (x i).isLt).1 (congrArg Fin.val eq)
+    · exact (hx i k e).2 eq.symm
+  rw [edges,card_union_of_disjoint dis,card_image_of_injective _ inj,
+    card_image_of_injective _ ((injective g).comp inj),card_univ,Fintype.card_fin]
+  omega
+def missed (E : Finset (Fin n)) (w : List (Fin n)) := ∀ a ∈ w, a ∉ E
+theorem block (A : List (Fin n)) (E : Finset (Fin n)) (W : List (List (Fin n))) :
+    (Deletion.block A W).countP (fun w => decide (missed E w)) =
+      (A.countP (fun a => decide (a ∉ E))) * W.countP (fun w => decide (missed E w)) := by
+  induction A with
+  | nil => simp [Deletion.block]
+  | cons a A ih =>
+    unfold Deletion.block at *
+    rw [List.flatMap_cons,List.countP_append,List.countP_map,ih,List.countP_cons,add_mul,add_comm]
+    congr 1
+    by_cases e : a ∈ E
+    · simp [Function.comp_def,missed,e]
+    · rw [ite_eq_left (by exact decide_eq_true e),one_mul]
+      apply List.countP_congr
+      intro w _
+      simp only [Function.comp_apply,decide_eq_true_eq]
+      simp [missed,e]
+theorem letters (E : Finset (Fin n)) :
+    (List.finRange n).countP (fun a => decide (a ∉ E)) = n-E.card := by
+  rw [List.countP_eq_length_filter, ← List.toFinset_card_of_nodup
+    ((List.nodup_finRange n).filter _)]
+  have e : ((List.finRange n).filter fun a => decide (a ∉ E)).toFinset = Eᶜ := by
+    ext i
+    simp
+  rw [e,Finset.card_compl,Fintype.card_fin]
+theorem omit_count (E : Finset (Fin n)) (d : ℕ) :
+    (sample n d).countP (fun w => decide (missed E w)) = (n-E.card)^d := by
+  unfold sample
+  induction d with
+  | zero => simp [Deletion.words,missed]
+  | succ d ih => rw [Deletion.words, block,letters,ih,pow_succ']
+def uncovered (g : List ℕ) (w : List (Fin g.sum)) (v : Fin g.sum) :=
+  v ∉ w ∧ after g v ∉ w
+theorem omission (g : List ℕ) (x : Fin j → Fin g.sum) (w : List (Fin g.sum)) :
+    (∀ i, uncovered g w (x i)) ↔ missed (edges (after g) x) w := by
+  constructor
+  · intro h a ha he
+    rcases mem_union.mp he with e|e
+    · obtain ⟨i,_,rfl⟩ := mem_image.mp e
+      exact (h i).1 ha
+    · obtain ⟨i,_,rfl⟩ := mem_image.mp e
+      exact (h i).2 ha
+  · intro h i
+    exact ⟨fun e => h _ e (mem_union_left _ (mem_image_of_mem _ (mem_univ i))),
+      fun e => h _ e (mem_union_right _ (mem_image_of_mem _ (mem_univ i)))⟩
+def probability (g : List ℕ) (d : ℕ) (x : Fin j → Fin g.sum) :=
+  ((sample g.sum d).countP (fun w => decide (∀ i, uncovered g w (x i))) : ℝ) /
+    (sample g.sum d).length
+theorem exact_omit (g : List ℕ) (hn : 0 < g.sum) (d : ℕ) (x : Fin j → Fin g.sum) :
+    probability g d x = (1-((edges (after g) x).card:ℝ)/g.sum)^d := by
+  have h : (edges (after g) x).card ≤ g.sum := by
+    simpa using Finset.card_le_univ (edges (after g) x)
+  have e : (fun w => decide (∀ i, uncovered g w (x i))) =
+      (fun w => decide (missed (edges (after g) x) w)) := by
+    funext w
+    exact Bool.eq_iff_iff.mpr (by simp [omission])
+  rw [probability,e,omit_count,cardinal,Nat.cast_pow,Nat.cast_sub h,Nat.cast_pow,← div_pow,sub_div,
+    div_self (by positivity)]
+theorem joint (g : List ℕ) (hg : admissible g) (hn : 0 < g.sum)
+    (d : ℕ) (x : Fin j → Fin g.sum) (hx : avoid (after g) x) :
+    probability g d x = (1-2*(j:ℝ)/g.sum)^d := by
+  rw [exact_omit _ hn,size g hg _ hx]
+  push_cast
+  rfl
+end
+end Coupon.Isolated
+namespace Coupon.Components
+open Finset Relation Isolated
+open scoped Classical
+noncomputable section
+variable {j n : ℕ}
+def part (R : Fin j → Fin j → Prop) : Setoid (Fin j) :=
+  ⟨EqvGen R, EqvGen.equivalence R⟩
+def label (R : Fin j → Fin j → Prop) (i : Fin j) : Fin j :=
+  (Quotient.mk (part R) i).out
+def classes (R : Fin j → Fin j → Prop) := univ.image (label R)
+def sinks (R : Fin j → Fin j → Prop) := univ.filter (fun i => ∀ k, ¬ R i k)
+def paths (R : Fin j → Fin j → Prop) := (sinks R).image (label R)
+def cycles (R : Fin j → Fin j → Prop) := classes R \ paths R
+def edge (f : Fin n → Fin n) (x : Fin j → Fin n) (i k : Fin j) := f (x i) = x k
+theorem same (R : Fin j → Fin j → Prop) (i k : Fin j) :
+    label R i = label R k ↔ EqvGen R i k := by
+  constructor
+  · intro e
+    apply Quotient.exact (s := part R)
+    exact (Quotient.out_eq (Quotient.mk (part R) i)).symm.trans
+      ((congrArg (Quotient.mk (part R)) e).trans (Quotient.out_eq _))
+  · intro h
+    exact congrArg Quotient.out (Quotient.sound (s := part R) h)
+theorem related (R : Fin j → Fin j → Prop) (i : Fin j) :
+    EqvGen R i (label R i) := by
+  exact Quotient.exact (s := part R) (Quotient.out_eq (Quotient.mk (part R) i)).symm
+theorem propagate (R : Fin j → Fin j → Prop) (P : Fin j → Prop)
+    (h : ∀ i k, R i k → (P i ↔ P k)) (i k : Fin j) (e : EqvGen R i k) : P i ↔ P k := by
+  induction e with
+  | rel i k r => exact h i k r
+  | refl => rfl
+  | symm _ _ _ ih => exact ih.symm
+  | trans _ _ _ _ _ ih ij => exact ih.trans ij
+theorem reaches (R : Fin j → Fin j → Prop) (hr : ∀ i a b, R i a → R i b → a=b)
+    {s : Fin j} (hs : s ∈ sinks R) (i : Fin j) (h : label R i = label R s) :
+    ReflTransGen R i s := by
+  apply (propagate R (fun a => ReflTransGen R a s) _ i s ((same R i s).mp h)).mpr
+    ReflTransGen.refl
+  intro a b e
+  refine ⟨fun u => ?_, ReflTransGen.head e⟩
+  rcases ReflTransGen.cases_head u with rfl | ⟨k,r,t⟩
+  · exact ((mem_filter.mp hs).2 _ e).elim
+  · rwa [hr a b k e r]
+theorem sink_inj (R : Fin j → Fin j → Prop) (hr : ∀ i a b, R i a → R i b → a=b) :
+    Set.InjOn (label R) (sinks R : Set (Fin j)) := by
+  intro i hi k hk e
+  rcases (reaches R hr hk i e).cases_head with q | ⟨a,r,_⟩
+  · exact q
+  · exact ((mem_filter.mp hi).2 _ r).elim
+theorem path_card (f : Fin n → Fin n) (x : Fin j → Fin n) (hx : Function.Injective x) :
+    (paths (edge f x)).card = (sinks (edge f x)).card := by
+  exact card_image_iff.mpr (sink_inj _ fun _ _ _ h k => hx (h.symm.trans k))
+theorem split (R : Fin j → Fin j → Prop) :
+    (paths R).card + (cycles R).card = (classes R).card := by
+  rw [cycles, add_comm]
+  exact card_sdiff_add_card_eq_card (image_mono (label R) (subset_univ (sinks R)))
+theorem incident (f : Fin n → Fin n) (hf : Function.Injective f)
+    (x : Fin j → Fin n) (hx : Function.Injective x) :
+    (edges f x).card = j + (paths (edge f x)).card := by
+  have e : univ.image (f ∘ x) \ univ.image x = (sinks (edge f x)).image (f ∘ x) := by
+    ext v
+    simp only [mem_sdiff,mem_image,mem_univ,true_and,mem_filter,sinks]
+    constructor
+    · rintro ⟨⟨i,rfl⟩,h⟩
+      exact ⟨i,fun k e => h ⟨k,e.symm⟩,rfl⟩
+    · rintro ⟨i,h,rfl⟩
+      exact ⟨⟨i,rfl⟩,fun ⟨k,e⟩ => h k e.symm⟩
+  rw [edges,← union_sdiff_self_eq_union, card_union_of_disjoint disjoint_sdiff_self_right,
+    e,card_image_of_injective _ hx,card_univ,Fintype.card_fin,card_image_of_injective _ (hf.comp hx),
+    path_card _ _ hx]
+def fiber (R : Fin j → Fin j → Prop) (l : Fin j) :=
+  univ.filter (fun i => label R i = l)
+theorem step {R : Fin j → Fin j → Prop} {l : Fin j} (hl : l ∈ cycles R)
+    {i : Fin j} (hi : i ∈ fiber R l) : ∃ k ∈ fiber R l, R i k := by
+  have h : i ∉ sinks R := fun e => (mem_sdiff.mp hl).2
+    (mem_image.mpr ⟨i,e,(mem_filter.mp hi).2⟩)
+  simp [sinks] at h
+  obtain ⟨k,r⟩ := h
+  exact ⟨k,mem_filter.mpr ⟨mem_univ _, ((same R i k).mpr (.rel _ _ r)).symm.trans
+    (mem_filter.mp hi).2⟩,r⟩
+theorem forward (f : Fin n → Fin n) (x : Fin j → Fin n) {l : Fin j}
+    (hl : l ∈ cycles (edge f x)) :
+    ((fiber (edge f x) l).image x).image f ⊆ (fiber (edge f x) l).image x := by
+  intro v hv
+  obtain ⟨w,hw,rfl⟩ := mem_image.mp hv
+  obtain ⟨i,hi,rfl⟩ := mem_image.mp hw
+  obtain ⟨k,hk,e⟩ := step hl hi
+  exact mem_image.mpr ⟨k,hk,e.symm⟩
+theorem closed_cycle (f : Fin n → Fin n) (hf : Function.Injective f)
+    (x : Fin j → Fin n) {l : Fin j} (hl : l ∈ cycles (edge f x)) :
+    ((fiber (edge f x) l).image x).image f = (fiber (edge f x) l).image x :=
+  eq_of_subset_of_card_le (forward f x hl) (card_image_of_injective _ hf).symm.le
+theorem encoding (f : Fin n → Fin n) (hf : Function.Injective f)
+    (R : Fin j → Fin j → Prop) (x y : Fin j → Fin n) (hx : edge f x = R)
+    (hy : edge f y = R) (he : ∀ v ∈ classes R, x v = y v) : x = y := by
+  funext i
+  apply (propagate R (fun a => x a = y a) _ i _ (related R i)).mpr
+    (he _ (mem_image_of_mem _ (mem_univ i)))
+  intro a k h
+  have u : f (x a) = x k := (show edge f x a k by rwa [hx])
+  have v : f (y a) = y k := (show edge f y a k by rwa [hy])
+  rw [← u,← v,hf.eq_iff]
+def realizes (f : Fin n → Fin n) (R : Fin j → Fin j → Prop) :=
+  univ.filter (fun x : Fin j → Fin n => Function.Injective x ∧ edge f x = R)
+theorem count (f : Fin n → Fin n) (hf : Function.Injective f)
+    (R : Fin j → Fin j → Prop) :
+    (realizes f R).card ≤ n^((paths R).card + (cycles R).card) := by
+  have e : n^((paths R).card + (cycles R).card) =
+      (univ : Finset (↥(classes R) → Fin n)).card := by
+    rw [card_univ,Fintype.card_fun,Fintype.card_fin,Fintype.card_coe,split]
+  rw [e]
+  apply card_le_card_of_injOn (fun x (v : ↥(classes R)) => x v.val) (fun _ _ => mem_univ _)
+  intro x hx y hy h
+  apply encoding f hf R x y (mem_filter.mp hx).2.2 (mem_filter.mp hy).2.2
+  intro v hv
+  exact congrFun h ⟨v,hv⟩
+theorem fiber_pos {R : Fin j → Fin j → Prop} {l : Fin j} (hl : l ∈ classes R) :
+    1 ≤ (fiber R l).card := by
+  obtain ⟨i,_,e⟩ := mem_image.mp hl
+  exact card_pos.mpr ⟨i, mem_filter.mpr ⟨mem_univ _,e⟩⟩
+theorem cycle_size (g : List ℕ) (hg : Unions.admissible g) (x : Fin j → Fin g.sum)
+    {l : Fin j} (hl : l ∈ cycles (edge (after g) x)) :
+    3 ≤ (fiber (edge (after g) x) l).card := by
+  obtain ⟨i,hi⟩ := card_pos.mp (fiber_pos (mem_sdiff.mp hl).1)
+  obtain ⟨a,ha,h⟩ := step hl hi
+  obtain ⟨b,hb,k⟩ := step hl ha
+  have e := Unions.following_distinct g hg _ (x i).isLt
+  have z := Unions.following_distinct g hg _ (x a).isLt
+  change after g (x i) = x a at h
+  change after g (x a) = x b at k
+  have ia : i ≠ a := fun E => e.1 (congrArg Fin.val (h.trans (congrArg x E.symm)))
+  have ab : a ≠ b := fun E => z.1 (congrArg Fin.val (k.trans (congrArg x E.symm)))
+  have ib : i ≠ b := fun E => e.2 (congrArg Fin.val ((congrArg (after g) h).trans
+    (k.trans (congrArg x E.symm))))
+  have sub : ({i,a,b} : Finset (Fin j)) ⊆ fiber (edge (after g) x) l := by
+    intro y hy
+    simp at hy
+    rcases hy with rfl|rfl|rfl
+    · exact hi
+    · exact ha
+    · exact hb
+  simpa [ia,ab,ib] using card_le_card sub
+theorem total (R : Fin j → Fin j → Prop) :
+    (∑ l ∈ paths R, (fiber R l).card) + (∑ l ∈ cycles R, (fiber R l).card) = j := by
+  have sub : paths R ⊆ classes R := image_mono (label R) (subset_univ _)
+  rw [cycles,add_comm,Finset.sum_sdiff sub]
+  have h := card_eq_sum_card_fiberwise (s := (univ : Finset (Fin j)))
+    (t := classes R) (f := label R) (fun i hi => mem_image_of_mem _ hi)
+  simpa [fiber] using h.symm
+theorem gap (g : List ℕ) (hg : Unions.admissible g) (x : Fin j → Fin g.sum)
+    (hx : Function.Injective x) (bad : ¬ avoid (after g) x) :
+    (paths (edge (after g) x)).card + 2 * (cycles (edge (after g) x)).card < j := by
+  let R := edge (after g) x
+  change (paths R).card + 2 * (cycles R).card < j
+  have sub : paths R ⊆ classes R := image_mono (label R) (subset_univ _)
+  have lp : (paths R).card ≤ ∑ l ∈ paths R, (fiber R l).card := by
+    simpa using sum_le_sum (s := paths R) (fun l h => fiber_pos (sub h))
+  have lc : (cycles R).card * 3 ≤ ∑ l ∈ cycles R, (fiber R l).card := by
+    simpa using sum_le_sum (s := cycles R) (fun l h => cycle_size g hg x h)
+  have all := total R
+  by_cases e : (cycles R).card = 0
+  · unfold avoid at bad
+    push Not at bad
+    obtain ⟨i,k,ne,h⟩ := bad
+    have r : R k i := (h (fun u => ne (hx u))).symm
+    have u : label R k = label R i := (same R k i).mpr (.rel _ _ r)
+    have hp : label R i ∈ paths R := by
+      by_contra hn
+      have hc : label R i ∈ cycles R :=
+        mem_sdiff.mpr ⟨mem_image_of_mem _ (mem_univ _),hn⟩
+      exact (card_pos.mpr ⟨_,hc⟩).ne' e
+    have big : 1 < (fiber R (label R i)).card := by
+      have sub' : ({i,k} : Finset _) ⊆ fiber R (label R i) := by
+        intro y hy
+        simp at hy
+        rcases hy with rfl|rfl
+        · exact mem_filter.mpr ⟨mem_univ _,rfl⟩
+        · exact mem_filter.mpr ⟨mem_univ _,u⟩
+      have c : 2 ≤ (fiber R (label R i)).card := by simpa [ne] using card_le_card sub'
+      omega
+    have lt : (∑ _ ∈ paths R, 1) < ∑ l ∈ paths R, (fiber R l).card :=
+      sum_lt_sum (fun l hl => fiber_pos (sub hl)) ⟨_,hp,big⟩
+    simp only [sum_const,smul_eq_mul,mul_one] at lt
+    omega
+  · omega
+def strata (f : Fin n → Fin n) (j p b : ℕ) :=
+  univ.filter (fun x : Fin j → Fin n => Function.Injective x ∧
+    (paths (edge f x)).card = p ∧ (cycles (edge f x)).card = b)
+def patterns (j : ℕ) := Fintype.card (Fin j → Fin j → Prop)
+theorem population (f : Fin n → Fin n) (hf : Function.Injective f)
+    (j p b : ℕ) : (strata f j p b).card ≤ patterns j * n^(p+b) := by
+  let S := univ.filter (fun R : Fin j → Fin j → Prop =>
+    (paths R).card = p ∧ (cycles R).card = b)
+  have sub : strata f j p b ⊆ S.biUnion (realizes f) := by
+    intro x hx
+    obtain ⟨h,u⟩ := (mem_filter.mp hx).2
+    exact mem_biUnion.mpr ⟨edge f x,mem_filter.mpr ⟨mem_univ _,u⟩,
+      mem_filter.mpr ⟨mem_univ _,h,rfl⟩⟩
+  calc
+    _ ≤ ∑ R ∈ S, (realizes f R).card := (card_le_card sub).trans card_biUnion_le
+    _ ≤ ∑ _ ∈ S, n^(p+b) := by
+      apply sum_le_sum
+      intro R hr
+      obtain ⟨u,v⟩ := (mem_filter.mp hr).2
+      simpa only [u,v] using count f hf R
+    _ ≤ _ := by
+      rw [sum_const,smul_eq_mul]
+      exact Nat.mul_le_mul_right _ (card_le_univ _)
+end
+end Coupon.Components
+namespace Coupon.Bonferroni
+open Filter Finset Real
+open scoped Topology
+noncomputable section
+def alt (n k : ℕ) : ℝ := ∑ j ∈ range (k+1), (-1:ℝ)^j * n.choose j
+theorem truncate (n k : ℕ) : alt (n+1) k = (-1:ℝ)^k * n.choose k := by
+  induction k with
+  | zero => simp [alt]
+  | succ k ih =>
+    unfold alt at *
+    rw [Finset.sum_range_succ,ih,Nat.choose_succ_succ, Nat.cast_add,pow_succ]
+    ring
+theorem adjacent (n r : ℕ) :
+    alt n (2*r+1) ≤ (if n=0 then 1 else 0) ∧
+    (if n=0 then 1 else 0) ≤ alt n (2*r) := by
+  cases n with
+  | zero =>
+    have h (k : ℕ) : alt 0 k = 1 := by
+      unfold alt
+      rw [Finset.sum_range_succ']
+      simp
+    simp [h]
+  | succ n =>
+    rw [truncate,truncate,pow_succ,pow_mul]
+    norm_num
+variable {Ω : Type} [Fintype Ω]
+def target (p : Ω → ℝ) (X : Ω → ℕ) :=
+  ∑ w, p w * (if X w = 0 then 1 else 0)
+def moment (p : Ω → ℝ) (X : Ω → ℕ) (j : ℕ) :=
+  ∑ w, p w * ((X w).descFactorial j : ℝ)
+def partialSum (m : ℕ → ℝ) (k : ℕ) :=
+  ∑ j ∈ range (k+1), (-1:ℝ)^j * m j / j.factorial
+theorem expectation (p : Ω → ℝ) (X : Ω → ℕ) (k : ℕ) :
+    partialSum (moment p X) k = ∑ w, p w * alt (X w) k := by
+  simp only [partialSum,moment,alt,Finset.mul_sum,Finset.sum_div]
+  rw [Finset.sum_comm]
+  apply Finset.sum_congr rfl
+  intro w _
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [Nat.descFactorial_eq_factorial_mul_choose,Nat.cast_mul]
+  field_simp
+theorem bracket (p : Ω → ℝ) (X : Ω → ℕ) (hp : ∀ w, 0 ≤ p w) (r : ℕ) :
+    partialSum (moment p X) (2*r+1) ≤ target p X ∧
+      target p X ≤ partialSum (moment p X) (2*r) := by
+  rw [expectation,expectation]
+  constructor
+  · exact Finset.sum_le_sum fun w _ => mul_le_mul_of_nonneg_left (adjacent (X w) r).1 (hp w)
+  · exact Finset.sum_le_sum fun w _ => mul_le_mul_of_nonneg_left (adjacent (X w) r).2 (hp w)
+def pol (x : ℝ) (n : ℕ) := ∑ j ∈ range n, x^j/j.factorial
+theorem tendsto (x : ℝ) : Tendsto (pol x) atTop (𝓝 (exp x)) := by
+  have h : HasSum (fun d : ℕ => x^d / d.factorial) (exp x) := by
+    rw [Real.exp_eq_exp_ℝ]
+    exact NormedSpace.expSeries_div_hasSum_exp x
+  exact h.tendsto_sum_nat
+theorem remainder {x B : ℝ} (h : |x| ≤ B) (n : ℕ) :
+    |exp x-pol x n| ≤ exp B-pol B n := by
+  apply le_of_tendsto_of_tendsto ((tendsto x).sub_const (pol x n)).abs ((tendsto B).sub_const (pol B n))
+  filter_upwards [eventually_ge_atTop n] with m hm
+  obtain ⟨s,rfl⟩ := Nat.exists_eq_add_of_le hm
+  simp only [pol, Finset.sum_range_add,add_sub_cancel_left]
+  apply (Finset.abs_sum_le_sum_abs _ _).trans
+  apply Finset.sum_le_sum
+  intro i _
+  rw [abs_div,abs_pow,abs_of_nonneg (by positivity : 0 ≤ (↑(n+i).factorial:ℝ))]
+  exact div_le_div_of_nonneg_right (pow_le_pow_left₀ (abs_nonneg x) h _) (by positivity)
+theorem uniform (B : ℝ) {ε : ℝ} (he : 0 < ε) :
+    ∀ᶠ k : ℕ in atTop, ∀ x : ℝ, |x| ≤ B →
+      |partialSum (fun j => x^j) k - exp (-x)| < ε := by
+  filter_upwards [(tendsto B).eventually (lt_mem_nhds (show exp B - ε < exp B by linarith))] with k hk
+  intro x hx
+  have z : partialSum (fun j => x^j) k = pol (-x) (k+1) := by
+    rw [show -x=(-1)*x by ring]
+    simp only [partialSum,pol,mul_pow]
+  have a := remainder (x := -x) (by rwa [abs_neg] : |-x| ≤ B) (k+1)
+  have b : pol B k ≤ pol B (k+1) := by
+    unfold pol
+    rw [Finset.sum_range_succ]
+    have hb : 0 ≤ B := (abs_nonneg _).trans hx
+    exact le_add_of_nonneg_right (by positivity)
+  rw [z,abs_sub_comm]
+  change exp B-ε < pol B k at hk
+  linarith
+theorem stable (m : ℕ → ℝ) (x δ : ℝ) (k : ℕ)
+    (h : ∀ j ≤ k, |m j - x^j| ≤ δ) :
+    |partialSum m k - partialSum (fun j => x^j) k| ≤ ((k:ℝ)+1)*δ := by
+  rw [partialSum,partialSum,← Finset.sum_sub_distrib]
+  apply (Finset.abs_sum_le_sum_abs _ _).trans
+  have e : ((k:ℝ)+1)*δ = ∑ _ ∈ range (k+1), δ := by simp
+  rw [e]
+  apply Finset.sum_le_sum
+  intro j hj
+  rw [← sub_div, ← mul_sub,abs_div,abs_mul,abs_pow,abs_neg,abs_one,one_pow,one_mul,
+    abs_of_nonneg (by positivity : 0 ≤ (j.factorial:ℝ))]
+  apply le_trans _ (h j (by simp at hj;omega))
+  exact div_le_self (abs_nonneg _) (by exact_mod_cast Nat.factorial_pos j)
+theorem squeeze (B : ℝ) {ε : ℝ} (he : 0 < ε) :
+    ∃ r : ℕ, ∃ δ : ℝ, 0 < δ ∧ ∀ (Ω : Type) [Fintype Ω]
+      (p : Ω → ℝ) (X : Ω → ℕ) (x : ℝ), (∀ w, 0 ≤ p w) → |x| ≤ B →
+      (∀ j ≤ 2*r+1, |moment p X j - x^j| ≤ δ) →
+      |target p X - exp (-x)| < ε := by
+  obtain ⟨r,hr⟩ := Filter.eventually_atTop.1 (uniform B (half_pos he))
+  let δ := ε/2 / ((↑(2*r+1:ℕ):ℝ)+1)
+  have pδ : 0 < δ := by unfold δ; positivity
+  refine ⟨r,δ,pδ,?_⟩
+  intro Ω _ p X x hp hx hm
+  have bound (k : ℕ) (l : r ≤ k) (u : k ≤ 2*r+1) :
+      |partialSum (moment p X) k - exp (-x)| < ε := by
+    apply lt_of_le_of_lt (abs_sub_le _ (partialSum (fun j => x^j) k) _)
+    have a := stable _ x δ k (fun j hj => hm j (hj.trans u))
+    have b := mul_le_mul_of_nonneg_right
+      (add_le_add_left (show (k:ℝ) ≤ (↑(2*r+1:ℕ):ℝ) by exact_mod_cast u) 1) pδ.le
+    have c : ((↑(2*r+1:ℕ):ℝ)+1)*δ = ε/2 := by unfold δ; field_simp
+    linarith [hr k l x hx]
+  obtain ⟨l,u⟩ := bracket p X hp r
+  rw [abs_lt]
+  exact ⟨by linarith [(abs_lt.mp (bound (2*r+1) (by omega) le_rfl)).1],
+    by linarith [(abs_lt.mp (bound (2*r) (by omega) (by omega))).2]⟩
+end
+end Coupon.Bonferroni
+namespace Coupon.WordMoment
+open Occupancy Alternating Unions Finset Isolated Bonferroni
+open scoped Classical
+noncomputable section
+variable {n j : ℕ}
+def distinct (n j : ℕ) := univ.filter (fun x : Fin j → Fin n => Function.Injective x)
+theorem factorial (S : Finset (Fin n)) (j : ℕ) :
+    S.card.descFactorial j =
+      ((distinct n j).filter (fun x => ∀ i, x i ∈ S)).card := by
+  let T := ((distinct n j).filter (fun x => ∀ i, x i ∈ S))
+  have e : Fintype.card (Fin j ↪ ↥S) = S.card.descFactorial j := by
+    rw [Fintype.card_embedding_eq,Fintype.card_fin,Fintype.card_coe]
+  rw [← e,← Fintype.card_coe T]
+  apply Fintype.card_congr
+  refine {
+    toFun := fun f => ⟨fun i => (f i).val, mem_filter.mpr
+      ⟨mem_filter.mpr ⟨mem_univ _,Subtype.val_injective.comp f.injective⟩,fun i => (f i).property⟩⟩
+    invFun := fun x => ⟨fun i => ⟨x.val i,(mem_filter.mp x.property).2 i⟩,
+      fun _ _ h => (mem_filter.mp (mem_filter.mp x.property).1).2 (congrArg Subtype.val h)⟩
+    left_inv := fun _ => rfl
+    right_inv := fun _ => rfl }
+def missing (g : List ℕ) (w : List (Fin g.sum)) := univ.filter (uncovered g w)
+def weight (n d : ℕ) (_ : ↥(sample n d).toFinset) : ℝ := 1 / (sample n d).length
+def X (g : List ℕ) (d : ℕ) (w : ↥(sample g.sum d).toFinset) := (missing g w.val).card
+theorem empirical (n d : ℕ) (P : List (Fin n) → Prop) [DecidablePred P] :
+    (∑ w, weight n d w * (if P w.val then 1 else 0)) =
+      ((sample n d).countP (fun w => decide (P w)) : ℝ) / (sample n d).length := by
+  have h : (sample n d).Nodup := Deletion.words_nodup (List.nodup_finRange _) _
+  simp only [weight,← Finset.mul_sum]
+  rw [← Finset.sum_subtype (s := (sample n d).toFinset)
+    (p := fun w => w ∈ (sample n d).toFinset) (fun _ => Iff.rfl) (fun w => if P w then (1:ℝ) else 0),
+    sum_boole,List.countP_eq_length_filter,← List.toFinset_card_of_nodup (h.filter _),
+    List.toFinset_filter]
+  simp only [decide_eq_true_eq]
+  ring
+theorem zero (g : List ℕ) (w : List (Fin g.sum)) :
+    (missing g w).card = 0 ↔ full g (occ w) := by
+  rw [card_eq_zero,missing,filter_eq_empty_iff]
+  unfold uncovered full after occ
+  simp only [mem_univ,forall_const]
+  apply forall_congr'
+  intro i
+  rw [Nat.add_pos_iff_pos_or_pos,List.count_pos_iff,List.count_pos_iff]
+  tauto
+theorem completion (g : List ℕ) (d : ℕ) :
+    target (weight g.sum d) (X g d) = ProbabilityBridge.probability g d := by
+  have q := empirical g.sum d (fun w => (missing g w).card = 0)
+  unfold target X
+  rw [q,ProbabilityBridge.probability, (GraphVariation.space g d).2,cardinal]
+  congr 2
+  rw [List.countP_eq_length_filter,successes,Words.successes,Words.count,← to_words,
+    List.filter_map,List.length_map]
+  congr 1
+  apply List.filter_congr
+  intro w _
+  apply Bool.eq_iff_iff.mpr
+  simpa [full_occ] using zero g w
+theorem expand (g : List ℕ) (d j : ℕ) :
+    moment (weight g.sum d) (X g d) j =
+      ∑ x ∈ distinct g.sum j, Isolated.probability g d x := by
+  have eq (w : ↥(sample g.sum d).toFinset) :
+      ((X g d w).descFactorial j : ℝ) =
+        ∑ x ∈ distinct g.sum j, if ∀ i, uncovered g w.val (x i) then (1:ℝ) else 0 := by
+    rw [X,factorial,sum_boole]
+    simp [missing]
+  simp only [moment,eq,mul_sum]
+  rw [sum_comm]
+  apply sum_congr rfl
+  intro x _
+  exact empirical g.sum d (fun w => ∀ i, uncovered g w (x i))
+theorem squeeze_words (B : ℝ) {ε : ℝ} (he : 0 < ε) :
+    ∃ r : ℕ, ∃ δ : ℝ, 0 < δ ∧ ∀ (g : List ℕ) (d : ℕ) (x : ℝ), |x| ≤ B →
+      (∀ j ≤ 2*r+1, |(∑ u ∈ distinct g.sum j, Isolated.probability g d u) - x^j| ≤ δ) →
+      |ProbabilityBridge.probability g d - Real.exp (-x)| < ε := by
+  obtain ⟨r,δ,hδ,h⟩ := Bonferroni.squeeze B he
+  refine ⟨r,δ,hδ,?_⟩
+  intro g d x hx hm
+  rw [← completion]
+  apply h _ _ _ _ (fun w => by unfold weight; positivity) hx
+  simpa only [expand] using hm
+end
+end Coupon.WordMoment
