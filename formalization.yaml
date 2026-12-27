@@ -2,7 +2,7 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Fixed-power errors for the root ratio, Gaussian first-moment integration and a uniform quantitative relative estimate for paired complex contour integrals at moving centers.
+    Uniform paired kernels on the moving band, holomorphic tail corrections and the exact positive multiplier on the draw grid for every long first discrepancy.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -21,7 +21,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 14 declarations listed in theorems.json. The independent
+    All 13 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -41,4 +41,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    The estimates assume the indicated saddle models and arc hypotheses. No claim of complete coverage of the ranking bound or of the full preprint.
+    The short discrepancy branch of the late-window theorem is not part of this unit. No claim of complete coverage of the preprint.
