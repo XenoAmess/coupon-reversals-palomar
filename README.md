@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Uniform Gaussian averaging, holomorphic cycle-log expansion, pointwise insertion and tail bounds, and the original inner arc of width n to the power -2/5.
+Local normalized contour modes, the integrated finite cycle expansion, bounded first-discrepancy scaling and the uniform limit on the late band.
 
-The pointwise assertions and the abstract averaging inequality are separate from the subsequent specialization to weighted integrals. The expansion uses the original, unshifted cycle models and the first unequal even length.
+The uniform conclusion fixes positive k and indices r and s. The paper uses a finite range of these indices. The holomorphic dependence and symmetry of these errors are separate goals.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

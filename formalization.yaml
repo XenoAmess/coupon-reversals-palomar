@@ -2,7 +2,7 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Uniform Gaussian averaging, holomorphic cycle-log expansion, pointwise insertion and tail bounds, and the original inner arc of width n to the power -2/5.
+    Local normalized contour modes, the integrated finite cycle expansion, bounded first-discrepancy scaling and the uniform limit on the late band.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -21,7 +21,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 33 declarations listed in theorems.json. The independent
+    All 27 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -41,4 +41,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    The pointwise assertions and the abstract averaging inequality are separate from the subsequent specialization to weighted integrals. The expansion uses the original, unshifted cycle models and the first unequal even length.
+    The uniform conclusion fixes positive k and indices r and s. The paper uses a finite range of these indices. The holomorphic dependence and symmetry of these errors are separate goals.

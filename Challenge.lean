@@ -655,45 +655,8 @@ def weight (f : ℂ → ℂ) (z : ℂ) (θ : ℝ) := Complex.exp (CubicTaylor.ph
 def eval (G : ℂ → ℂ) (z : ℂ) (θ : ℝ) := G (z+Complex.I*θ)
 def avg (f G : ℂ → ℂ) (z : ℂ) (b : ℝ) :=
   ((∫ θ in -b..b, weight f z θ * eval G z θ) / (2*(π:ℂ))) / localMass f z b
-theorem centered (f G : ℂ → ℂ) (z : ℂ) (b : ℝ) :
-    inserted f G (deriv f z) z b = avg f G z b := by sorry
 variable {f G : ℂ → ℂ} {z : ℂ} {b v M V R : ℝ}
-theorem integrable (p : Local f z b v M V R) :
-    IntervalIntegrable (weight f z) volume (-b) b := by sorry
-theorem mass {F : ℝ → ℂ} {A r : ℝ} (hb : 0 ≤ b) (ha : 0 ≤ A) (hr : 0 < r)
-    (h : ∀ θ : ℝ, |θ| ≤ b → ‖F θ‖ ≤ A*exp (-r*θ^2)) :
-    ‖(∫ θ in -b..b, F θ) / (2*(π:ℂ))‖ ≤ (A*√(π/r))/(2*π) := by sorry
 def gain (v V : ℝ) := √(π/(v/8)*(2*π*V))/π
-theorem gain_pos (hv : 0 < v) (hp : 0 < V) : 0 < gain v V := by sorry
-theorem normalized (p : Local f z b v M V R)
-    (e : ‖localMass f z b * scale f z - 1‖ ≤ 1/2)
-    {F : ℝ → ℂ} {A : ℝ} (ha : 0 ≤ A)
-    (h : ∀ θ : ℝ, |θ| ≤ b → ‖F θ‖ ≤ A*exp (-(v/8*R)*θ^2)) :
-    ‖((∫ θ in -b..b, F θ) / (2*(π:ℂ))) / localMass f z b‖ ≤ A*gain v V := by sorry
-theorem bounded (p : Local f z b v M V R)
-    (e : ‖localMass f z b * scale f z - 1‖ ≤ 1/2)
-    {A : ℝ} (ha : 0 ≤ A)
-    (h : ∀ θ : ℝ, |θ| ≤ b → ‖eval G z θ‖ ≤ A) :
-    ‖avg f G z b‖ ≤ A*gain v V := by sorry
-theorem subtract (p : Local f z b v M V R)
-    (e : ‖localMass f z b * scale f z - 1‖ ≤ 1/2) (s : ℂ)
-    (h : ContinuousOn (eval G z) [[-b,b]]) :
-    s*avg f G z b - 1 =
-      ((∫ θ in -b..b, weight f z θ * (s*eval G z θ-1)) / (2*(π:ℂ))) / localMass f z b := by sorry
-theorem split {s : ℂ} {A r η : ℝ} (p : Local f z b v M V R)
-    (ha : 0 ≤ A) (he : 0 ≤ η) (hr : 0 ≤ r)
-    (h : ∀ θ : ℝ, |θ| ≤ b → ‖s*eval G z θ-1‖ ≤ A)
-    (m : ∀ θ : ℝ, |θ| ≤ b → |θ| ≤ r → ‖s*eval G z θ-1‖ ≤ η)
-    {θ : ℝ} (ht : |θ| ≤ b) :
-    ‖weight f z θ*(s*eval G z θ-1)‖ ≤
-      (η + A*exp (-(v/8*R)*r^2))*exp (-(v/8*R)*θ^2) := by sorry
-theorem uniform {s : ℂ} {A r η : ℝ} (p : Local f z b v M V R)
-    (e : ‖localMass f z b * scale f z - 1‖ ≤ 1/2)
-    (hg : ContinuousOn (eval G z) [[-b,b]])
-    (ha : 0 ≤ A) (he : 0 ≤ η) (hr : 0 ≤ r)
-    (h : ∀ θ : ℝ, |θ| ≤ b → ‖s*eval G z θ-1‖ ≤ A)
-    (m : ∀ θ : ℝ, |θ| ≤ b → |θ| ≤ r → ‖s*eval G z θ-1‖ ≤ η) :
-    ‖s*avg f G z b - 1‖ ≤ (η + A*exp (-(v/8*R)*r^2))*gain v V := by sorry
 end
 end Coupon.PathAverage
 namespace Coupon.PathGap
@@ -702,49 +665,11 @@ noncomputable section
 def atom (j : ℕ) (z : ℂ) :=
   Complex.log (1+ratio (Complex.exp z)^j)
 def sum (g : List ℕ) (z : ℂ) := (g.map fun j => atom j z).sum
-theorem real_sum (g : List ℕ) (x : ℝ) :
-    sum g x = (log (RootSmall.correction 0 g (RootSmall.rho (exp x))):ℂ) := by sorry
 variable {n : ℕ} (P Q : Model n)
-theorem on_real (hP : P.l = 0) (hQ : Q.l = 0) (x : ℝ) :
-    gap P Q x = sum Q.g x - sum P.g x := by sorry
-theorem ratio_small {t : ℂ} (ht : 12 ≤ t.re) :
-    ‖ratio t‖ ≤ 2 * exp (-t.re) ∧ ‖ratio t‖ ≤ 1/2 := by sorry
-theorem slit {q : ℂ} (h : ‖q‖ ≤ 1/2) (j : ℕ) :
-    1+q^j ∈ Complex.slitPlane := by sorry
-theorem smooth {z : ℂ} (h : 12 ≤ (Complex.exp z).re) (j : ℕ) :
-    AnalyticAt ℂ (atom j) z := by sorry
-theorem analytic {z : ℂ} (h : 12 ≤ (Complex.exp z).re) (g : List ℕ) :
-    AnalyticAt ℂ (sum g) z := by sorry
-theorem extension (hP : P.l = 0) (hQ : Q.l = 0) {x : ℝ} (h : 16 ≤ exp x) :
-    EqOn (gap P Q) (fun z => sum Q.g z - sum P.g z) (ball (x:ℂ) (1/16)) := by sorry
 open PathSlope UniformSaddle
 open scoped Interval
-theorem actual {a u c δ : ℝ} {i : Ici a} (p : PathSlope.Path P Q i u c δ)
-    (hP : P.l = 0) (hQ : Q.l = 0) {w : ℝ} (hw : w ∈ Icc (0:ℝ) 1)
-    {α : ℂ} (h : α ∈ ball (centers a i:ℂ) (δ*c/8)) (ht : 16 ≤ u*size a i)
-    {b : ℝ} (hb : 0 < b) (bd : b ≤ δ/(4*size a i)) {θ : ℝ} (hθ : θ ∈ [[-b,b]]) :
-    let z := p.Z w α + Complex.I*θ
-    gap P Q z = sum Q.g z - sum P.g z ∧ 12 ≤ (Complex.exp z).re := by sorry
 def last (g : List ℕ) (k : ℕ) := g.filter fun j => k ≤ j
-theorem split (g : List ℕ) (k : ℕ) (f : ℕ → ℂ) :
-    ((last g k).map f).sum = (g.count k:ℂ)*f k + ((last g (k+1)).map f).sum := by sorry
-theorem even_step (g : List ℕ) (k : ℕ) (f : ℕ → ℂ) (hk : k%2=0) (hg : SaddleFamily.even g) :
-    ((last g k).map f).sum = (g.count k:ℂ)*f k + ((last g (k+2)).map f).sum := by sorry
 def mult (A B : List ℕ) (j : ℕ) := (A.count j:ℂ) - B.count j
-theorem before (A B : List ℕ) (k : ℕ) (f : ℕ → ℂ) (h : ∀ j < k, A.count j = B.count j) :
-    (A.map f).sum - (B.map f).sum =
-      ((last A k).map f).sum - ((last B k).map f).sum := by sorry
-theorem partition (A B : List ℕ) (k r : ℕ) (f : ℕ → ℂ)
-    (hk : k%2 = 0) (ha : SaddleFamily.even A) (hb : SaddleFamily.even B)
-    (h : ∀ j < k, A.count j = B.count j) :
-    (A.map f).sum - (B.map f).sum =
-      (∑ s ∈ Finset.range r, mult A B (k+2*s) * f (k+2*s)) +
-      (((last A (k+2*r)).map f).sum - ((last B (k+2*r)).map f).sum) := by sorry
-theorem expansion (hP : P.l = 0) (hQ : Q.l = 0) {x : ℝ} (h : 16 ≤ exp x)
-    {z : ℂ} (hz : z ∈ ball (x:ℂ) (1/16)) (k r : ℕ) (hk : k%2=0)
-    (head : ∀ j < k, Q.g.count j = P.g.count j) :
-    gap P Q z = (∑ s ∈ Finset.range (r+1), mult Q.g P.g (k+2*s) * atom (k+2*s) z) +
-      (sum (last Q.g (k+2*(r+1))) z - sum (last P.g (k+2*(r+1))) z) := by sorry
 end
 end Coupon.PathGap
 namespace Coupon.PathPoint
@@ -752,22 +677,7 @@ open Real Set Metric RemoteRoots PathGap
 noncomputable section
 def D := 2*exp 1
 def size (x : ℝ) := D*exp (-x)
-theorem one {α t : ℂ} (h : 13 ≤ α.re) (ht : ‖t-α‖ ≤ 1) :
-    ‖ratio t‖ ≤ size α.re ∧ size α.re ≤ 1/2 ∧
-    ‖ratio t * Complex.exp α‖ ≤ D ∧
-    ‖ratio t * Complex.exp α - 1‖ ≤ 6*D*size α.re + 2*‖t-α‖ := by sorry
-theorem power (j : ℕ) :
-    ∃ L : ℝ, 1 ≤ L ∧ ∀ u : ℂ, ‖u‖ ≤ D → ‖u^j-1‖ ≤ L * ‖u-1‖ := by sorry
-theorem linear {z : ℂ} (hz : ‖z‖ ≤ 1/2) :
-    ‖Complex.log (1+z) - z‖ ≤ 2 * ‖z‖^2 ∧ ‖Complex.log (1+z)‖ ≤ 2*‖z‖ := by sorry
 def logMode (j : ℕ) (t : ℂ) := Complex.log (1+ratio t^j)
-theorem approximation {j : ℕ} (hj : 0 < j) :
-    ∃ C : ℝ, 0 < C ∧ ∀ α t : ℂ, 13 ≤ α.re → ‖t-α‖ ≤ 1 →
-      ‖Complex.exp (j*α) * logMode j t‖ ≤ 2*D^j ∧
-      ‖Complex.exp (j*α) * logMode j t - 1‖ ≤ C * (size α.re + ‖t-α‖) := by sorry
-theorem tail {α z : ℂ} (h : 13 ≤ α.re) (ht : ‖Complex.exp z-α‖ ≤ 1)
-    (k : ℕ) (hk : 0 < k) (g : List ℕ) :
-    ‖sum (last g k) z‖ ≤ g.length * (2 * size α.re ^ k) := by sorry
 end
 end Coupon.PathPoint
 namespace Coupon.PathShift
@@ -775,41 +685,239 @@ open Real Set Metric ConvexFamily PathSlope UniformSaddle
 open scoped Topology Interval
 noncomputable section
 variable {a u c δ : ℝ} {n : ℕ} {P Q : Model n} {i : Ici a} {w : ℝ} {α : ℂ}
-theorem center (a : ℝ) {η : ℝ} (hu : 0 < u) (hd : 0 < δ) (hr : δ ≤ 1/64)
-    (he : 0 < η) :
-    ∃ R : ℝ, ∀ (n : ℕ) (P Q : Model n) (i : Ici a) (p : PathSlope.Path P Q i u c δ),
-      P.l = 0 → Q.l = 0 → ∀ w ∈ Icc (0:ℝ) 1, ∀ α ∈ ball (centers a i:ℂ) (δ*c/8),
-        R ≤ α.re → ‖Complex.exp (p.Z w α) - α‖ < η := by sorry
-theorem shift (p : PathSlope.Path P Q i u c δ) (hw : w ∈ Icc (0:ℝ) 1)
-    (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
-    {θ : ℝ} (ht : |θ| ≤ δ/(4*size a i)) :
-    ‖Complex.exp (p.Z w α + Complex.I*θ) - α‖ ≤
-      ‖Complex.exp (p.Z w α) - α‖ + 6*size a i * |θ| ∧
-    6*size a i * |θ| ≤ 1/4 := by sorry
 open Filter
-theorem thin {q : ℝ} (hq : 0 < q) :
-    Tendsto (fun N : ℝ => (1+Real.log N) * N^(-q)) atTop (𝓝 0) := by sorry
-theorem disk (p : PathSlope.Path P Q i u c δ) (hw : w ∈ Icc (0:ℝ) 1)
-    (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
-    (hc : ‖Complex.exp (p.Z w α) - α‖ ≤ 1/2)
-    {θ : ℝ} (ht : |θ| ≤ δ/(4*size a i)) :
-    ‖Complex.exp (p.Z w α + Complex.I*θ) - α‖ ≤ 1 := by sorry
-theorem inner {K : ℝ} (a : ℝ) (hu : 0 < u) (hd : 0 < δ) (hr : δ ≤ 1/64)
-    (hk : 0 < K) {η : ℝ} (he : 0 < η) :
-    ∀ᶠ n : ℕ in atTop, ∀ (P Q : Model n) (i : Ici a) (p : PathSlope.Path P Q i u c δ),
-    P.l = 0 → Q.l = 0 → Real.log n ≤ K*size a i → size a i ≤ 1+Real.log n →
-    ∀ w ∈ Icc (0:ℝ) 1, ∀ α ∈ ball (centers a i:ℂ) (min 1 (δ*c/8)),
-      13 ≤ α.re ∧ PathPoint.size α.re < η ∧ ‖Complex.exp (p.Z w α)-α‖ < η ∧
-      ∀ θ : ℝ, |θ| ≤ (n:ℝ)^(-(2/5:ℝ)) →
-        |θ| ≤ δ/(4*size a i) ∧ ‖Complex.exp (p.Z w α + Complex.I*θ)-α‖ < η := by sorry
-theorem local_mode {K : ℝ} (a : ℝ) (hu : 0 < u) (hd : 0 < δ) (hr : δ ≤ 1/64)
+end
+end Coupon.PathShift
+namespace Coupon.PathEnds
+open Set Metric Real PathGaussian PathBoundary PathLog
+open ContourAnalytic SaddleArcs ConvexFamily PathSlope UniformSaddle FamilyLog LogConjugate
+open scoped Interval
+noncomputable section
+def kappa (u : ℝ) := (u/2)/(8*π^2)
+variable {a u c δ d ε b : ℝ} {i : Ici a} {m : ℕ} {P Q : Model (2*m)}
+  {α : ℂ} {w : ℝ}
+def outerRate (N u d V : ℝ) :=
+  √(2*π*V) * (RelativeError.budget 1 (2*kappa u*d^2/4/2) *
+    rate N (2*kappa u*d^2/4/4))
+def loss (N u c d : ℝ) :=
+  8*outerRate N u d (coef u 2) +
+    multiplier (c/2) (coef u 2) d (4*coef u 1/c) * rate N (c/2*d^2/4/4)
+end
+end Coupon.PathEnds
+namespace Coupon.PathRate
+open Set Filter Metric Real PathGaussian PathBoundary PathLog PathEnds
+open ContourAnalytic SaddleArcs ConvexFamily PathSlope UniformSaddle FamilyLog LogConjugate
+open scoped Interval Topology
+noncomputable section
+def discrepancy {m : ℕ} {P Q : Model (2*m)} {u c δ a : ℝ} {i : Ici a}
+    (p : PathSlope.Path P Q i u c δ) (α : ℂ) :=
+  let n := 2*m
+  LB (B (params Q)) (F (params Q)) (p.Z 1) n α -
+    LB (B (params P)) (F (params P)) (p.Z 0) n α -
+    (∫ w in (0:ℝ)..1, term P Q (n*α) (fun v => p.Z v α) (δ/8/Real.log n) w)
+end
+end Coupon.PathRate
+namespace Coupon.PathMode
+open Set Filter Metric Real PathAverage UniformSaddle PathGaussian PathDerivative PathSlope ConvexFamily
+open scoped Topology Interval
+noncomputable section
+def width (N : ℝ) := N^(-(2/5:ℝ))
+def err (v N : ℝ) := exp (-(v/8*N^(1/5:ℝ)))
+theorem tail {v H N : ℝ} (hv : 0 < v) (hh : 1 ≤ H) (hn : 0 < N) :
+    exp (-(v/8*(N*H))*width N^2) ≤ err v N := by sorry
+theorem err_zero {v : ℝ} (hv : 0 < v) :
+    Tendsto (err v) atTop (𝓝 0) := by sorry
+variable {a u c δ K b : ℝ} {n : ℕ} {P Q : Model n} {i : Ici a} {α : ℂ} {w : ℝ}
+theorem regular {G : ℂ → ℂ} (p : PathSlope.Path P Q i u c δ)
+    (hP : P.l = 0) (hQ : Q.l = 0) (hw : w ∈ Icc (0:ℝ) 1)
+    (h : α ∈ ball (centers a i:ℂ) (δ*c/8)) (ht : 16 ≤ u*size a i)
+    (hb : 0 < b) (bd : b ≤ δ/(4*size a i))
+    (hg : ∀ z : ℂ, 12 ≤ (Complex.exp z).re → AnalyticAt ℂ G z) :
+    ContinuousOn (eval G (p.Z w α)) [[-b,b]] := by sorry
+def angle (δ : ℝ) (n : ℕ) := δ/8/Real.log n
+theorem usable (a : ℝ) (hu : 0 < u) (hd : 0 < δ) (hk : 0 < K) (c : ℝ) :
+    ∀ᶠ n : ℕ in atTop, ∀ (i : Ici a), 1 ≤ size a i →
+    Real.log n ≤ K*size a i → size a i ≤ 1+Real.log n →
+    16 ≤ u*size a i ∧ 0 < angle δ n ∧ angle δ n ≤ δ/(4*size a i) ∧
+    ∀ (P Q : Model n) (p : PathSlope.Path P Q i u c δ) (w : ℝ), w ∈ Icc (0:ℝ) 1 →
+    ∀ α ∈ ball (centers a i:ℂ) (δ*c/8),
+    ‖localMass (L P Q w) (p.Z w α) (angle δ n) *
+      scale (L P Q w) (p.Z w α) - 1‖ ≤ 1/2 := by sorry
+def mode (P Q : Model n) (j : ℕ) (α : ℂ) (Z : ℝ → ℂ) (b w : ℝ) :=
+  inserted (L P Q w) (PathGap.atom j) (n*α) (Z w) b
+theorem mode_uniform (a : ℝ) (hu : 0 < u) (hc : 0 < c) (hd : 0 < δ) (hr : δ ≤ 1/64)
     (hk : 0 < K) {j : ℕ} (hj : 0 < j) {η : ℝ} (he : 0 < η) :
     ∀ᶠ n : ℕ in atTop, ∀ (P Q : Model n) (i : Ici a) (p : PathSlope.Path P Q i u c δ),
     P.l = 0 → Q.l = 0 → Real.log n ≤ K*size a i → size a i ≤ 1+Real.log n →
     ∀ w ∈ Icc (0:ℝ) 1, ∀ α ∈ ball (centers a i:ℂ) (min 1 (δ*c/8)),
-      ∀ θ : ℝ, |θ| ≤ δ/(4*size a i) →
-      let z := p.Z w α + Complex.I*θ
-      ‖Complex.exp (j*α) * PathGap.atom j z‖ ≤ 2*PathPoint.D^j ∧
-      (|θ| ≤ (n:ℝ)^(-(2/5:ℝ)) → ‖Complex.exp (j*α) * PathGap.atom j z - 1‖ < η) := by sorry
+      ‖Complex.exp (j*α) * mode P Q j α (fun v => p.Z v α) (angle δ n) w - 1‖ < η := by sorry
 end
-end Coupon.PathShift
+end Coupon.PathMode
+namespace Coupon.PathAssembly
+open Real Set Filter Metric MeasureTheory PathAverage PathGaussian PathDerivative PathSlope
+open ConvexFamily UniformSaddle PathMode PathGap
+open scoped Interval Topology
+noncomputable section
+theorem integrated {a b : ℝ} (M G T : ℝ → ℂ) (r : ℕ) (d : ℕ → ℂ)
+    (A : ℕ → ℝ → ℂ) (hM : IntervalIntegrable M volume a b)
+    (ha : ∀ j, ContinuousOn (A j) [[a,b]]) (ht : ContinuousOn T [[a,b]])
+    (e : ∀ θ ∈ [[a,b]], G θ = (∑ j ∈ Finset.range r, d j*A j θ) + T θ) (q : ℂ) :
+    (∫ θ in a..b, M θ*G θ)/q =
+    (∑ j ∈ Finset.range r, d j*((∫ θ in a..b, M θ*A j θ)/q)) + (∫ θ in a..b, M θ*T θ)/q := by sorry
+variable {a u c δ b : ℝ} {n : ℕ} {P Q : Model n} {i : Ici a} {α : ℂ} {w : ℝ}
+def residue (P Q : Model n) (j : ℕ) (z : ℂ) :=
+  sum (last Q.g j) z - sum (last P.g j) z
+def rem (P Q : Model n) (j : ℕ) (α : ℂ) (Z : ℝ → ℂ) (b w : ℝ) :=
+  inserted (L P Q w) (residue P Q j) (n*α) (Z w) b
+theorem partitioned (p : PathSlope.Path P Q i u c δ)
+    (hP : P.l = 0) (hQ : Q.l = 0) (hw : w ∈ Icc (0:ℝ) 1)
+    (h : α ∈ ball (centers a i:ℂ) (δ*c/8)) (ht : 16 ≤ u*size a i)
+    (hb : 0 < b) (bd : b ≤ δ/(4*size a i))
+    (k r : ℕ) (hk : k%2=0) (head : ∀ j < k, Q.g.count j = P.g.count j) :
+    let Z := fun v => p.Z v α
+    PathLog.term P Q (n*α) Z b w =
+      (∑ s ∈ Finset.range (r+1), mult Q.g P.g (k+2*s)*mode P Q (k+2*s) α Z b w) +
+        rem P Q (k+2*(r+1)) α Z b w := by sorry
+theorem length (R : Model n) : (R.g.length:ℝ) ≤ n := by sorry
+theorem remainder (p : PathSlope.Path P Q i u c δ)
+    (hw : w ∈ Icc (0:ℝ) 1) (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    (hb : 0 < b) (bd : b ≤ δ/(4*size a i))
+    (e : ‖localMass (L P Q w) (p.Z w α) b * scale (L P Q w) (p.Z w α) - 1‖ ≤ 1/2)
+    (hs : 13 ≤ α.re) (hc : ‖Complex.exp (p.Z w α) - α‖ ≤ 1/2)
+    (j : ℕ) (hj : 0 < j) :
+    ‖rem P Q j α (fun v => p.Z v α) b w‖ ≤
+      (4*n*PathPoint.size α.re^j)*gain (c/2) (coef u 2) := by sorry
+end
+end Coupon.PathAssembly
+namespace Coupon.PathWeight
+open Set Filter Metric MeasureTheory Real PathGaussian PathDerivative PathSlope PathMode
+open UniformSaddle ConvexFamily PathAssembly PathGap PathLog
+open scoped Interval Topology
+noncomputable section
+variable {a u c δ b : ℝ} {n : ℕ} {P Q : Model n} {i : Ici a} {α : ℂ}
+def entry (P Q : Model n) (G : ℂ → ℂ) (α : ℂ) (Z : ℝ → ℂ) (b w : ℝ) :=
+  inserted (L P Q w) G (n*α) (Z w) b
+theorem continuous (p : PathSlope.Path P Q i u c δ)
+    (hP : P.l = 0) (hQ : Q.l = 0)
+    (h : α ∈ ball (centers a i:ℂ) (δ*c/8)) (ht : 16 ≤ u*size a i)
+    (hb : 0 < b) (bd : b ≤ δ/(4*size a i))
+    (e : ∀ w ∈ Icc (0:ℝ) 1, ‖localMass (L P Q w) (p.Z w α) b *
+      scale (L P Q w) (p.Z w α) - 1‖ ≤ 1/2)
+    (G : ℂ → ℂ) (hg : ∀ z : ℂ, 12 ≤ (Complex.exp z).re → AnalyticAt ℂ G z) :
+    ContinuousOn (entry P Q G α (fun v => p.Z v α) b) (Icc (0:ℝ) 1) := by sorry
+def average (P Q : Model n) (j : ℕ) (α : ℂ) (Z : ℝ → ℂ) (b : ℝ) :=
+  ∫ w in (0:ℝ)..1, mode P Q j α Z b w
+def rest (P Q : Model n) (j : ℕ) (α : ℂ) (Z : ℝ → ℂ) (b : ℝ) :=
+  ∫ w in (0:ℝ)..1, rem P Q j α Z b w
+theorem full (p : PathSlope.Path P Q i u c δ)
+    (hP : P.l = 0) (hQ : Q.l = 0)
+    (h : α ∈ ball (centers a i:ℂ) (δ*c/8)) (ht : 16 ≤ u*size a i)
+    (hb : 0 < b) (bd : b ≤ δ/(4*size a i))
+    (e : ∀ w ∈ Icc (0:ℝ) 1, ‖localMass (L P Q w) (p.Z w α) b *
+      scale (L P Q w) (p.Z w α) - 1‖ ≤ 1/2)
+    (k r : ℕ) (hk : k%2=0) (head : ∀ j < k, Q.g.count j = P.g.count j) :
+    let Z := fun v => p.Z v α
+    (∫ w in (0:ℝ)..1, PathLog.term P Q (n*α) Z b w) =
+      (∑ s ∈ Finset.range (r+1), mult Q.g P.g (k+2*s)*average P Q (k+2*s) α Z b) +
+      rest P Q (k+2*(r+1)) α Z b := by sorry
+theorem average_diff {s : ℂ} {A : ℝ} {F : ℝ → ℂ}
+    (hf : ContinuousOn F (Icc (0:ℝ) 1))
+    (h : ∀ w ∈ Icc (0:ℝ) 1, ‖s*F w - 1‖ ≤ A) :
+    ‖s*(∫ w in (0:ℝ)..1, F w)-1‖ ≤ A := by sorry
+theorem mode_limit {K : ℝ} (a : ℝ) (hu : 0 < u) (hc : 0 < c) (hd : 0 < δ) (hr : δ ≤ 1/64)
+    (hk : 0 < K) {j : ℕ} (hj : 0 < j) {η : ℝ} (he : 0 < η) :
+    ∀ᶠ n : ℕ in atTop, ∀ (P Q : Model n) (i : Ici a) (p : PathSlope.Path P Q i u c δ),
+    P.l = 0 → Q.l = 0 → Real.log n ≤ K*size a i → size a i ≤ 1+Real.log n →
+    ∀ α ∈ ball (centers a i:ℂ) (min 1 (δ*c/8)),
+      ‖Complex.exp (j*α) * average P Q j α (fun v => p.Z v α) (angle δ n) - 1‖ < η := by sorry
+theorem rest_bound {K : ℝ} (a : ℝ) (hu : 0 < u) (hd : 0 < δ) (hr : δ ≤ 1/64)
+    (hk : 0 < K) (c : ℝ) :
+    ∀ᶠ n : ℕ in atTop, ∀ (P Q : Model n) (i : Ici a) (p : PathSlope.Path P Q i u c δ),
+    P.l = 0 → Q.l = 0 → Real.log n ≤ K*size a i → size a i ≤ 1+Real.log n →
+    ∀ α ∈ ball (centers a i:ℂ) (min 1 (δ*c/8)), ∀ j : ℕ, 0 < j →
+      ‖rest P Q j α (fun v => p.Z v α) (angle δ n)‖ ≤
+        (4*n*PathPoint.size α.re^j)*PathAverage.gain (c/2) (coef u 2) := by sorry
+end
+end Coupon.PathWeight
+namespace Coupon.PathScale
+open Real Set Filter Metric MeasureTheory PathGaussian PathDerivative PathSlope PathMode
+open UniformSaddle ConvexFamily PathAssembly PathGap PathLog PathWeight
+open scoped Interval Topology
+noncomputable section
+def expansion (j : ℕ) (α : ℂ) := Complex.exp (j*α)
+theorem exp_norm (j : ℕ) (α : ℂ) : ‖expansion j α‖ = exp (j*α.re) := by sorry
+def factor (v V : ℝ) (k r : ℕ) :=
+  4*(PathPoint.D^(k+2*(r+1)))*PathAverage.gain v V
+theorem absorb {n : ℕ} (hn : 0 < n) (k r : ℕ) {u c B : ℝ} (hu : 0 < u) (hc : 0 < c)
+    {α Y : ℂ} (h : log n ≤ 2*r*α.re+B)
+    (e : ‖Y‖ ≤ 4*n*PathPoint.size α.re^(k+2*(r+1))*PathAverage.gain (c/2) (coef u 2)) :
+    ‖expansion k α * Y‖ ≤ factor (c/2) (coef u 2) k r * exp (B-2*α.re) := by sorry
+theorem small (B C : ℝ) {η : ℝ} (h : 0 < η) :
+    ∃ R : ℝ, ∀ t : ℝ, R ≤ t → C * exp (B-2*t) < η := by sorry
+def adjust (τ : ℝ) (s : ℕ) (α X : ℂ) :=
+  Complex.exp (((τ-1:ℝ):ℂ)*α*(2*s)) * X - 1
+theorem adjusting (τ : ℝ) (s : ℕ) (α X : ℂ) {d e : ℝ}
+    (h : ‖((τ-1:ℝ):ℂ)*α‖ ≤ d) (l : d*(2*s) ≤ 1)
+    (t : ‖X-1‖ ≤ e) :
+    ‖adjust τ s α X‖ ≤ 3*e+2*d*(2*s) := by sorry
+def wave (τ : ℝ) (s : ℕ) (α : ℂ) := Complex.exp (-(2:ℂ)*s*τ*α)
+theorem balance (τ : ℝ) (k s : ℕ) (α X : ℂ) :
+    wave τ s α * (1+adjust τ s α (expansion (k+2*s) α * X)) = expansion k α * X := by sorry
+def eps (A F : ℕ → ℂ) (τ : ℝ) (k : ℕ) (α T : ℂ) (s : ℕ) :=
+  adjust τ s α (expansion (k+2*s) α * F s) + if s=0 then T/A 0 else 0
+theorem glue (A F : ℕ → ℂ) (τ : ℝ) (k r : ℕ) (α T X : ℂ)
+    (hn : A 0 ≠ 0)
+    (h : expansion k α * X = expansion k α * (∑ s ∈ Finset.range (r+1), A s * F s) + T) :
+    (∑ s ∈ Finset.range (r+1), A s * wave τ s α * (1+eps A F τ k α T s)) =
+      expansion k α * X := by sorry
+theorem eps_small (A F : ℕ → ℂ) (τ : ℝ) (k s : ℕ) (α T : ℂ) {d e t : ℝ}
+    (h : ‖((τ-1:ℝ):ℂ)*α‖ ≤ d) (l : d*(2*s) ≤ 1)
+    (m : ‖expansion (k+2*s) α * F s - 1‖ ≤ e) (q : ‖T‖ ≤ t) (a : 1 ≤ ‖A 0‖) :
+    ‖eps A F τ k α T s‖ ≤ 3*e + 2*d*(2*s) + t := by sorry
+open ContourAnalytic SaddleArcs FamilyLog LogConjugate
+variable {a u c δ : ℝ} {m : ℕ} {P Q : Model (2*m)} {i : Ici a} {α : ℂ}
+def delta (P Q : Model (2*m)) (k s : ℕ) := mult Q.g P.g (k+2*s)
+def target (p : PathSlope.Path P Q i u c δ) (α : ℂ) :=
+  LB (B (params Q)) (F (params Q)) (p.Z 1) (2*m) α -
+    LB (B (params P)) (F (params P)) (p.Z 0) (2*m) α
+def term (p : PathSlope.Path P Q i u c δ) (k : ℕ) (α : ℂ) (s : ℕ) :=
+  average P Q (k+2*s) α (fun v => p.Z v α) (angle δ (2*m))
+def leftOver (p : PathSlope.Path P Q i u c δ) (k r : ℕ) (α : ℂ) :=
+  expansion k α * (PathRate.discrepancy p α +
+    rest P Q (k+2*(r+1)) α (fun v => p.Z v α) (angle δ (2*m)))
+def error (p : PathSlope.Path P Q i u c δ) (τ : ℝ) (k r s : ℕ) (α : ℂ) :=
+  eps (delta P Q k) (term p k α) τ k α (leftOver p k r α) s
+theorem first (k : ℕ) (hk : P.g.count k < Q.g.count k) : 1 ≤ ‖delta P Q k 0‖ := by sorry
+theorem actual (p : PathSlope.Path P Q i u c δ)
+    (hP : P.l = 0) (hQ : Q.l = 0)
+    (h : α ∈ ball (centers a i:ℂ) (δ*c/8)) (ht : 16 ≤ u*size a i)
+    (hb : 0 < angle δ (2*m)) (bd : angle δ (2*m) ≤ δ/(4*size a i))
+    (e : ∀ w ∈ Icc (0:ℝ) 1, ‖localMass (L P Q w) (p.Z w α) (angle δ (2*m)) *
+      scale (L P Q w) (p.Z w α) - 1‖ ≤ 1/2)
+    (τ : ℝ) (k r : ℕ) (hk : k%2=0) (head : ∀ j < k, Q.g.count j = P.g.count j)
+    (lead : P.g.count k < Q.g.count k) :
+    (∑ s ∈ Finset.range (r+1), delta P Q k s * wave τ s α * (1+error p τ k r s α)) =
+    expansion k α * target p α := by sorry
+end
+end Coupon.PathScale
+namespace Coupon.PathUniform
+open Real Filter Set Metric UniformSaddle ConvexFamily PathSlope PathMode PathWeight PathScale
+open scoped Topology
+noncomputable section
+def τ (k n : ℕ) := (n:ℝ)/((n:ℝ)-k)
+def drift (k : ℕ) (N : ℝ) := 2*k*((1+log N)/N)
+theorem slow (k s : ℕ) :
+    Tendsto (fun N : ℝ => drift k N * (2*s)) atTop (𝓝 0) := by sorry
+theorem speed {n k : ℕ} (hn : 0 < n) (hk : 2*k ≤ n) {α : ℂ} (h : ‖α‖ ≤ 1+log n) :
+    ‖((τ k n-1:ℝ):ℂ)*α‖ ≤ drift k n := by sorry
+theorem even_lim : Tendsto (fun m : ℕ => 2*m) atTop atTop := by sorry
+theorem limits {a K u c δ : ℝ} (hu : 0 < u) (hc : 0 < c) (hd : 0 < δ)
+    (hr : δ ≤ 1/64) (hk : 0 < K) (k r s : ℕ) (kp : 0 < k) (B : ℝ) :
+    ∃ ε : ℝ, 0 < ε ∧ ∀ η : ℝ, 0 < η →
+      ∀ᶠ m : ℕ in atTop, ∀ (P Q : Model (2*m)) (i : Ici a) (p : PathSlope.Path P Q i u c δ),
+      P.l = 0 → Q.l = 0 → P.g.count k < Q.g.count k →
+      Real.log ((2*m:ℕ):ℝ) ≤ K*size a i → size a i ≤ 1+Real.log ((2*m:ℕ):ℝ) →
+      ∀ α ∈ ball (centers a i:ℂ) ε, Real.log ((2*m:ℕ):ℝ) ≤ 2*r*α.re+B →
+      ‖error p (τ k (2*m)) k r s α‖ < η := by sorry
+end
+end Coupon.PathUniform
