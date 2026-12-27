@@ -2,12 +2,12 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Subsequence extraction, first-discrepancy scaling and the sum bound
-    for the centered final coordinates. Diagonal approximation, nearest
-    integer rounding and graph realization of the prescribed cycle counts.
+Ordered neighborhoods of simple roots, transfer to the rounded draw
+    grid, diagonal realization and the example of two prescribed roots
+    on squares of multiples of eight.
 
-Bounds on reversal coordinates require interpolation hypotheses.
-    Graph count realization alone does not assert changes of sign.
+The final positions for a given probability law assume its tail count
+    and the model sign identity for the constructed graph family.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

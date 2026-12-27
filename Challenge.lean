@@ -122,31 +122,6 @@ open Set Finset Real Filter RolleZeros WindowGrid
 open scoped Topology Classical
 noncomputable section
 variable {r : ℕ} {I : Domains} {φ : ℕ → ℕ}
-theorem reindex (hφ : Tendsto φ atTop atTop) :
-    Tendsto (fun t : ℕ × ℝ => (φ t.1,t.2)) (along (I ∘ φ)) (along I) := by sorry
-theorem euler (h : RolleZeros.Field) (φ : ℕ → ℕ) (j : ℕ) :
-    (eulerD^[j]) (h ∘ φ) = ((eulerD^[j]) h) ∘ φ := by sorry
-theorem restrict {h : RolleZeros.Field} (small : Small I r h) (hφ : Tendsto φ atTop atTop) :
-    Small (I ∘ φ) r (h ∘ φ) := by sorry
-theorem maximum (a : ℕ → ℝ) (r : ℕ) :
-    ∃ M, (∃ i ≤ r, |a i| = M) ∧ ∀ i ≤ r, |a i| ≤ M := by sorry
-theorem select (a u : ℕ → ℕ → ℝ) (M : ℕ → ℝ) (B : ℝ)
-    (pos : ∀ n, 1 ≤ M n) (high : ∀ n, ∀ i ≤ r, |a n i| ≤ M n)
-    (bound : ∀ᶠ n in atTop, ∀ i < r, u n i ∈ Icc 0 B) :
-    ∃ (φ : ℕ → ℕ) (b : ℕ → ℝ) (z : Fin r → ℝ), StrictMono φ ∧
-      (∀ i ≤ r, Tendsto (fun n => a (φ n) i / M (φ n)) atTop (𝓝 (b i))) ∧
-      (∀ i : Fin r, Tendsto (fun n => u (φ n) i.val) atTop (𝓝 (z i))) := by sorry
-theorem compact {ε : Frame} {a u : ℕ → ℕ → ℝ} {k : ℕ → ℝ} {B : ℝ}
-    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ y ∈ I n, 0 < y)
-    (bounded : ∀ n, ∀ y ∈ I n, y ≤ B)
-    (small : ∀ i ≤ r, Small I r (ε i))
-    (lower : ∀ n, 1 ≤ |a n 0|) (short : ∀ n, 4 ≤ k n)
-    (upper : ∀ n, (k n + 2*r)*|a n r| ≤ 1)
-    (roots : ∀ᶠ n in atTop, Roots (I n) (model r ε n (a n)) r (u n)) :
-    ∃ (φ : ℕ → ℕ) (z : Fin r → ℝ) (C : ℝ), StrictMono φ ∧
-      (∀ i : Fin r, Tendsto (fun n => u (φ n) i.val) atTop (𝓝 (z i))) ∧
-      (∀ i, 0 < z i) ∧ 4 + 2*(r:ℝ) ≤ ∏ i, z i ∧
-      ∀ᶠ n in atTop, k (φ n) ≤ C ∧ ∀ i ≤ r, |a (φ n) i| ≤ C := by sorry
 end
 end Coupon.GridLimits
 namespace Coupon.ScaleLimits
@@ -157,33 +132,6 @@ def tau (n : ℕ) (k : ℝ) := (n:ℝ)/(n-k)
 def coord (r n : ℕ) (k : ℝ) (d : ℕ) :=
   exp (log n / r - 2*tau n k*((d:ℝ)/n))
 variable {n r a b : ℕ} {k : ℝ}
-theorem value (hn : 0 < n) (r : ℕ) (k : ℝ) (d : ℕ) :
-    coord r n k d = (n:ℝ)^((1:ℝ)/r)*exp (-2*tau n k*((d:ℝ)/n)) := by sorry
-theorem ratio (hn : 0 < n) (hk : 0 ≤ k) (h : 2*k ≤ n) :
-    1 ≤ tau n k ∧ tau n k ≤ 2 := by sorry
-theorem anti (hn : 0 < n) (hk : 0 ≤ k) (h : 2*k ≤ n) (r : ℕ) :
-    StrictAnti (coord r n k) := by sorry
-theorem upper (hn : 0 < n) (hk : 0 ≤ k) (h : 2*k ≤ n)
-    {x : ℝ} (low : x ≤ center r n b) : coord r n k b ≤ exp (-x) := by sorry
-theorem scale (hn : 0 < n) (hk : 0 ≤ k) (h : 2*k ≤ n) (r : ℕ) {C : ℝ}
-    (cap : k ≤ C) (u : (b:ℝ)/n ≤ log n) :
-    -center r n b - 4*C*(log n/n) ≤ log (coord r n k b) ∧
-      log (coord r n k b) ≤ -center r n b := by sorry
-theorem between (hn : 0 < n) (hk : 0 ≤ k) (h : 2*k ≤ n) {C y : ℝ}
-    (cap : k ≤ C) (u : (b:ℝ)/n ≤ log n)
-    (ab : a < b) (dist : b ≤ a + (r+1))
-    (v : coord r n k b < y) (w : y < coord r n k a) :
-    -log y - 4*C*(log n/n) ≤ center r n b ∧
-      center r n b ≤ -log y + 2*((r:ℝ)+1)/n := by sorry
-theorem locate {N D : ℕ → ℕ} {K Y : ℕ → ℝ} {C z : ℝ} (r : ℕ)
-    (growth : Tendsto N atTop atTop) (pos : 0 < z) (lim : Tendsto Y atTop (𝓝 z))
-    (data : ∀ᶠ m in atTop, 0 ≤ K m ∧ 2*K m ≤ N m ∧ K m ≤ C ∧
-      (D m:ℝ)/N m ≤ log (N m) ∧ ∃ a < D m, D m ≤ a+(r+1) ∧
-        coord r (N m) (K m) (D m) < Y m ∧ Y m < coord r (N m) (K m) a) :
-    Tendsto (fun m => center r (N m) (D m)) atTop (𝓝 (-log z)) := by sorry
-theorem region {z : Fin r → ℝ} (pos : ∀ i, 0 < z i)
-    (prod : 4 + 2*(r:ℝ) ≤ ∏ i, z i) :
-    ∑ i, -log (z i) ≤ -log (4+2*(r:ℝ)) := by sorry
 end
 end Coupon.ScaleLimits
 namespace Coupon.BoundaryLimit
@@ -192,35 +140,6 @@ open scoped Topology Classical
 noncomputable section
 variable {r : ℕ} {I : Domains} {ε : Frame} {A u : ℕ → ℕ → ℝ}
   {N : ℕ → ℕ} {k : ℕ → ℝ} {B : ℝ}
-theorem coordinates (D : ℕ → Fin r → ℕ) (growth : Tendsto N atTop atTop)
-    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ y ∈ I n, 0 < y)
-    (bounded : ∀ n, ∀ y ∈ I n, y ≤ B)
-    (small : ∀ i ≤ r, Small I r (ε i))
-    (lower : ∀ n, 1 ≤ |A n 0|) (short : ∀ n, 4 ≤ k n)
-    (upper : ∀ n, (k n + 2*r)*|A n r| ≤ 1)
-    (roots : ∀ᶠ n in atTop, Roots (I n) (model r ε n (A n)) r (u n))
-    (data : ∀ᶠ n in atTop, 2*k n ≤ N n ∧ StrictMono (D n) ∧
-      ∀ i : Fin r, (D n i:ℝ)/N n ≤ log (N n) ∧
-        ∃ a < D n i, D n i ≤ a+(r+1) ∧
-          coord r (N n) (k n) (D n i) < u n i.rev.val ∧
-          u n i.rev.val < coord r (N n) (k n) a) :
-    ∃ (φ : ℕ → ℕ) (x : Fin r → ℝ) (C : ℝ), StrictMono φ ∧ Monotone x ∧
-      (∑ i, x i) ≤ -log (4+2*(r:ℝ)) ∧
-      (∀ i, Tendsto (fun n => center r (N (φ n)) (D (φ n) i)) atTop (𝓝 (x i))) ∧
-      ∀ᶠ n in atTop, k (φ n) ≤ C ∧ ∀ i ≤ r, |A (φ n) i| ≤ C := by sorry
-theorem of_limit {D : ℕ → Fin r → ℕ} {x : Fin r → ℝ}
-    (cv : ∀ i, Tendsto (fun n => center r (N n) (D n i)) atTop (𝓝 (x i)))
-    (sub : ∃ (φ : ℕ → ℕ) (y : Fin r → ℝ) (C : ℝ), StrictMono φ ∧ Monotone y ∧
-      (∑ i, y i) ≤ -log (4+2*(r:ℝ)) ∧
-      (∀ i, Tendsto (fun n => center r (N (φ n)) (D (φ n) i)) atTop (𝓝 (y i))) ∧
-      ∀ᶠ n in atTop, k (φ n) ≤ C ∧ ∀ i ≤ r, |A (φ n) i| ≤ C) :
-    Monotone x ∧ (∑ i, x i) ≤ -log (4+2*(r:ℝ)) := by sorry
-theorem first {x : Fin r → ℝ} (hr : 0 < r) (m : Monotone x)
-    (s : (∑ i, x i) ≤ -log (4+2*(r:ℝ))) :
-    x ⟨0,hr⟩ ≤ -log (4+2*(r:ℝ))/r := by sorry
-theorem equality (hr : 0 < r) :
-    let x : Fin r → ℝ := fun _ => -log (4+2*(r:ℝ))/r
-    Monotone x ∧ ∑ i, x i = -log (4+2*(r:ℝ)) := by sorry
 end
 end Coupon.BoundaryLimit
 namespace Coupon.Diagonal
@@ -231,15 +150,6 @@ variable {r : ℕ}
 def Approaches (R : ℕ → (Fin r → ℝ) → Prop) (x : Fin r → ℝ) :=
   ∀ δ : ℝ, 0 < δ → ∀ᶠ n : ℕ in atTop, Even n →
     ∃ y, R n y ∧ ∀ i, |y i-x i| < δ
-theorem closure (R : ℕ → (Fin r → ℝ) → Prop) (hr : 0 < r) (x : Fin r → ℝ)
-    (m : Monotone x) (bound : (∑ i, x i) ≤ -log (4+2*(r:ℝ)))
-    (strict : ∀ y : Fin r → ℝ, StrictMono y → (∑ i, y i) < -log (4+2*(r:ℝ)) →
-      Approaches R y) : Approaches R x := by sorry
-theorem choose_level (u : ℕ → ℕ) :
-    ∃ f : ℕ → ℕ, Tendsto f atTop atTop ∧ ∀ᶠ n in atTop, u (f n) ≤ n := by sorry
-theorem whole {R : ℕ → (Fin r → ℝ) → Prop} {x : Fin r → ℝ} (h : Approaches R x) :
-    ∃ y : ℕ → Fin r → ℝ, (∀ᶠ n in atTop, Even n → R n (y n)) ∧
-      ∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i)) := by sorry
 end
 end Coupon.Diagonal
 namespace Coupon.RoundCounts
@@ -250,37 +160,8 @@ def scale (n r i : ℕ) := exp ((i:ℝ)/r * log n)
 def entries (p : ℕ → ℝ) (n r i : ℕ) := round (p i * scale n r i)
 def normalized (p : ℕ → ℝ) (n r i : ℕ) := (entries p n r i : ℝ) / scale n r i
 variable {r i : ℕ} {p : ℕ → ℝ}
-theorem pos (n r i : ℕ) : 0 < scale n r i := by sorry
-theorem rpow (n r i : ℕ) (hn : 0 < n) :
-    scale n r i = (n:ℝ)^((i:ℝ)/r) := by sorry
-theorem zero (n r : ℕ) (hp : p 0 = 1) :
-    entries p n r 0 = 1 ∧ normalized p n r 0 = 1 := by sorry
-theorem top (n : ℕ) (hn : 0 < n) (hr : 0 < r) : scale n r r = n := by sorry
-theorem error (p : ℕ → ℝ) (n r i : ℕ) :
-    |normalized p n r i - p i| ≤ (1/2)/scale n r i := by sorry
-theorem grows (hr : 0 < r) (hi : 0 < i) :
-    Tendsto (fun n => scale n r i) atTop atTop := by sorry
-theorem converges (hr : 0 < r) (hp : p 0 = 1) (i : ℕ) :
-    Tendsto (fun n => normalized p n r i) atTop (𝓝 (p i)) := by sorry
-theorem negligible (hi : i < r) :
-    Tendsto (fun n : ℕ => scale n r i / n) atTop (𝓝 0) := by sorry
-theorem fraction (hr : 0 < r) (hp : p 0 = 1) (i : ℕ) (hi : i ≤ r) :
-    Tendsto (fun n : ℕ => |(entries p n r i : ℝ)| / n)
-      atTop (𝓝 (if i = r then |p r| else 0)) := by sorry
-theorem volume {m : ℕ} (c : Fin m → ℤ) (k : ℕ) (side : Bool) :
-    (Late.blocks k side (List.ofFn c)).sum ≤
-      ∑ i : Fin m, (c i).natAbs * (k+2*i.val) := by sorry
 def total (p : ℕ → ℝ) (n r : ℕ) :=
   ∑ i : Fin (r+1), (entries p n r i.val).natAbs * (4+2*i.val)
-theorem cost (hr : 0 < r) (hp : p 0 = 1) :
-    Tendsto (fun n : ℕ => (total p n r:ℝ) / n) atTop (𝓝 ((4+2*(r:ℝ))*|p r|)) := by sorry
-theorem room (hr : 0 < r) (hp : p 0 = 1)
-    (budget : (4+2*(r:ℝ))*|p r| < 1) :
-    ∀ᶠ n : ℕ in atTop, total p n r + (4+2*(r+1)) ≤ n := by sorry
-theorem realize (hr : 0 < r) (hp : p 0 = 1)
-    (budget : (4+2*(r:ℝ))*|p r| < 1) :
-    ∀ᶠ n : ℕ in atTop, Even n → ∃ g h, Late.valid n g ∧ Late.valid n h ∧
-      ∀ i ≤ r, Late.delta g h (4+2*i) = entries p n r i := by sorry
 end
 end Coupon.RoundCounts
 namespace Coupon.FactorProduct
@@ -290,17 +171,163 @@ noncomputable section
 variable {r : ℕ}
 def factor (x : ℝ) : ℝ[X] := 1-C (exp x)*X
 def product (x : Fin r → ℝ) := ∏ i, factor (x i)
-theorem degree (x : ℝ) : (factor x).natDegree = 1 := by sorry
-theorem full (x : Fin r → ℝ) : (product x).natDegree = r := by sorry
-theorem leading (x : Fin r → ℝ) :
-    |(product x).coeff r| = ∏ i, exp (x i) := by sorry
-theorem identity (x : Fin r → ℝ) (w : ℝ) :
-    RolleZeros.poly r (product x).coeff w = ∏ i, (1-exp (x i)*w) := by sorry
-theorem constant (x : Fin r → ℝ) : (product x).coeff 0 = 1 := by sorry
-theorem graphs (hr : 0 < r) (x : Fin r → ℝ) (budget : ∑ i, x i < -log (4+2*(r:ℝ))) :
-    ∀ᶠ n : ℕ in atTop, Even n → ∃ g h, Late.valid n g ∧ Late.valid n h ∧
-      Late.delta g h 4 = 1 ∧
-      (∀ j < 4, g.count j = h.count j) ∧
-      ∀ i ≤ r, Late.delta g h (4+2*i) = RoundCounts.entries (product x).coeff n r i := by sorry
 end
 end Coupon.FactorProduct
+namespace Coupon.StrictSigns
+open Set Real Filter FactorProduct
+open scoped Topology Classical
+noncomputable section
+variable {r : ℕ}
+def value (x : Fin r → ℝ) (t : ℝ) := RolleZeros.poly r (product x).coeff (exp (-t))
+def other (x : Fin r → ℝ) (i : Fin r) (t : ℝ) :=
+  ∏ j ∈ Finset.univ.erase i, (1-exp (x j)*exp (-t))
+theorem remove (x : Fin r → ℝ) (i : Fin r) (t : ℝ) :
+    value x t = (1-exp (x i-t))*other x i t := by sorry
+theorem nonzero (x : Fin r → ℝ) (hx : StrictMono x) (i : Fin r) :
+    other x i (x i) ≠ 0 := by sorry
+theorem persist (x : Fin r → ℝ) (hx : StrictMono x) (i : Fin r) :
+    ∀ᶠ δ in 𝓝[>] (0:ℝ), value x (x i-δ) * value x (x i+δ) < 0 := by sorry
+theorem simultaneous (x : Fin r → ℝ) (hx : StrictMono x) {ε : ℝ} (he : 0 < ε) :
+    ∃ δ : ℝ, 0 < δ ∧ δ < ε ∧ (∀ i, value x (x i-δ) * value x (x i+δ) < 0) ∧
+      ∀ i j, i < j → x i+δ < x j-δ := by sorry
+end
+end Coupon.StrictSigns
+namespace Coupon.Endpoint
+open Filter Real WindowGrid ScaleLimits DrawGrid
+open scoped Topology Classical
+noncomputable section
+variable {r : ℕ}
+theorem rounded (hr : 0 < r) (x : ℝ) :
+    ∀ᶠ n : ℕ in atTop, x ≤ center r n (start r n x) ∧
+      center r n (start r n x) < x + 2/(n:ℝ) := by sorry
+theorem centered (hr : 0 < r) (x : ℝ) :
+    Tendsto (fun n => center r n (start r n x)) atTop (𝓝 x) := by sorry
+theorem below (hr : 0 < r) (x : ℝ) :
+    ∀ᶠ n : ℕ in atTop, (start r n x:ℝ)/n ≤ log n := by sorry
+theorem parameter (hr : 0 < r) (x : ℝ) :
+    Tendsto (fun n => coord r n 4 (start r n x)) atTop (𝓝 (exp (-x))) := by sorry
+theorem increasing (hr : 0 < r) {x y : ℝ} (h : x < y) :
+    ∀ᶠ n in atTop, start r n x < start r n y := by sorry
+theorem approach (hr : 0 < r) (x : Fin r → ℝ) (t : ℝ) (ε : RolleZeros.Frame)
+    (z : ∀ i ≤ r, Tendsto (fun n => ε i n (coord r n 4 (start r n t))) atTop (𝓝 0)) :
+    Tendsto (fun n => model r ε n (RoundCounts.normalized (FactorProduct.product x).coeff n r)
+      (coord r n 4 (start r n t))) atTop (𝓝 (StrictSigns.value x t)) := by sorry
+theorem transfer (hr : 0 < r) (x : Fin r → ℝ) (a b : ℝ)
+    (neg : StrictSigns.value x a * StrictSigns.value x b < 0)
+    (ε : RolleZeros.Frame)
+    (za : ∀ i ≤ r, Tendsto (fun n => ε i n (coord r n 4 (start r n a))) atTop (𝓝 0))
+    (zb : ∀ i ≤ r, Tendsto (fun n => ε i n (coord r n 4 (start r n b))) atTop (𝓝 0)) :
+    ∀ᶠ n : ℕ in atTop, ∀ s : ℕ → ℝ,
+      (∀ t ∈ ({a,b} : Set ℝ), ∃ v : ℝ, 0 < v ∧
+        model r ε n (RoundCounts.normalized (FactorProduct.product x).coeff n r)
+          (coord r n 4 (start r n t)) = v*s (start r n t)) →
+      s (start r n a) * s (start r n b) < 0 := by sorry
+end
+end Coupon.Endpoint
+namespace Coupon.Attainment
+open Filter Real WindowGrid ScaleLimits DrawGrid StrictSigns Endpoint
+open scoped Topology Classical
+noncomputable section
+variable {r : ℕ}
+theorem at_grid (hr : 0 < r) (x : Fin r → ℝ) (hx : StrictMono x)
+    (s : ℕ → ℕ → ℝ) (signs : ∀ a b : ℝ, value x a * value x b < 0 →
+      ∀ᶠ n in atTop, Even n → s n (start r n a)*s n (start r n b) < 0)
+    (bound : ∀ t : ℝ, ∀ᶠ n in atTop, Even n →
+      ∃ S : Finset ℕ, S.card ≤ r ∧ ∀ b, b ∈ S ↔ t ≤ center r n b ∧ Reversal (s n) b)
+    {η : ℝ} (p : 0 < η) :
+    ∀ᶠ n in atTop, Even n → ∃ d : Fin r → ℕ, LastDraw.Last (s n) d ∧
+      ∀ i, |center r n (d i) - x i| < η := by sorry
+theorem endpoint_signs (hr : 0 < r) (x : Fin r → ℝ) (s : ℕ → ℕ → ℝ)
+    (ε : RolleZeros.Frame)
+    (err : ∀ t : ℝ, ∀ i ≤ r, Tendsto (fun n => ε i n (coord r n 4 (start r n t))) atTop (𝓝 0))
+    (rel : ∀ t : ℝ, ∀ᶠ n in atTop, Even n → ∃ v : ℝ, 0 < v ∧
+      model r ε n (RoundCounts.normalized (FactorProduct.product x).coeff n r)
+        (coord r n 4 (start r n t)) = v*s n (start r n t)) :
+    ∀ a b : ℝ, value x a * value x b < 0 →
+      ∀ᶠ n in atTop, Even n → s n (start r n a)*s n (start r n b) < 0 := by sorry
+end
+end Coupon.Attainment
+namespace Coupon.TwoRoots
+open Filter Real FactorProduct RoundCounts
+open scoped Topology Classical
+noncomputable section
+def x (i : Fin 2) := if i = 0 then -log 8 else -log 2
+def p := (product x).coeff
+def size (m : ℕ) := (8*m)^2
+theorem order : StrictMono x := by sorry
+theorem budget : (∑ i, x i) < -log (4+2*(↑(2:ℕ):ℝ)) := by sorry
+theorem factors (w : ℝ) :
+    RolleZeros.poly 2 p w = (1-w/8)*(1-w/2) := by sorry
+theorem coefficients : p 0 = 1 ∧ p 1 = -5/8 ∧ p 2 = 1/16 := by sorry
+theorem growth : Tendsto size atTop atTop := by sorry
+theorem integers (m : ℕ) (hm : 0 < m) :
+    entries p (size m) 2 0 = 1 ∧ entries p (size m) 2 1 = -5*(m:ℤ) ∧
+      entries p (size m) 2 2 = 4*(m:ℤ)^2 := by sorry
+theorem specification :
+    ∀ᶠ m in atTop, ∃ g h, Late.valid (size m) g ∧ Late.valid (size m) h ∧
+      Late.delta g h 4 = 1 ∧ Late.delta g h 6 = -5*(m:ℤ) ∧ Late.delta g h 8 = 4*(m:ℤ)^2 := by sorry
+theorem square_form (m : ℕ) :
+    Real.sqrt (size m) = 8*(m:ℝ) ∧
+    ((-5*(m:ℤ):ℤ):ℝ) = -5*Real.sqrt (size m)/8 ∧
+    ((4*(m:ℤ)^2:ℤ):ℝ) = (size m:ℝ)/16 := by sorry
+theorem scale_limit {d : ℕ → ℕ} {x : ℝ}
+    (h : Tendsto (fun m => WindowGrid.center 2 (size m) (d m)) atTop (𝓝 x)) :
+    Tendsto (fun m => (d m:ℝ)/((size m:ℝ)*log (size m)/4)) atTop (𝓝 1) := by sorry
+end
+end Coupon.TwoRoots
+namespace Coupon.Families
+open Filter Real WindowGrid ScaleLimits LastDraw DrawGrid
+open scoped Topology Classical
+noncomputable section
+abbrev Law := List ℕ → ℕ → ℝ
+def diff (P : Law) (g h : List ℕ) (d : ℕ) := P g d - P h d
+def fits (r n : ℕ) (x : Fin r → ℝ) (g h : List ℕ) :=
+  Late.valid n g ∧ Late.valid n h ∧ Late.delta g h 4 = 1 ∧
+    (∀ j < 4, g.count j = h.count j) ∧
+    ∀ i ≤ r, Late.delta g h (4+2*i) = RoundCounts.entries (FactorProduct.product x).coeff n r i
+def attainable (P : Law) (r n : ℕ) (x : Fin r → ℝ) :=
+  ∃ g h, Late.valid n g ∧ Late.valid n h ∧ ∃ d : Fin r → ℕ,
+    Last (diff P g h) d ∧ ∀ i, x i = center r n (d i)
+def count (P : Law) (r : ℕ) :=
+  ∀ t : ℝ, ∀ᶠ n : ℕ in atTop, ∀ g h, Late.valid n g → Late.valid n h →
+    ∃ S : Finset ℕ, S.card ≤ r ∧ ∀ d, d ∈ S ↔ t ≤ center r n d ∧ Reversal (diff P g h) d
+def basis (P : Law) (r : ℕ) :=
+  ∀ (x : Fin r → ℝ) (g h : ℕ → List ℕ),
+    (∀ᶠ n : ℕ in atTop, Even n → fits r n x (g n) (h n)) →
+    ∃ ε : RolleZeros.Frame,
+      (∀ t : ℝ, ∀ i ≤ r, Tendsto (fun n => ε i n (coord r n 4 (start r n t))) atTop (𝓝 0)) ∧
+      (∀ t : ℝ, ∀ᶠ n in atTop, Even n → ∃ v : ℝ, 0 < v ∧
+        model r ε n (RoundCounts.normalized (FactorProduct.product x).coeff n r)
+          (coord r n 4 (start r n t)) = v*diff P (g n) (h n) (start r n t))
+variable {r : ℕ} {P : Law}
+theorem sequence (hr : 0 < r) (x : Fin r → ℝ) (hx : ∑ i, x i < -log (4+2*(r:ℝ))) :
+    ∃ g h : ℕ → List ℕ, ∀ᶠ n in atTop, Even n → fits r n x (g n) (h n) := by sorry
+def coordinates (P : Law) (r n : ℕ) (g h : List ℕ) (y : Fin r → ℝ) :=
+  ∃ d : Fin r → ℕ, Last (diff P g h) d ∧ ∀ i, y i = center r n (d i)
+theorem given (hr : 0 < r) (c : count P r) (b : basis P r)
+    (x : Fin r → ℝ) (hx : StrictMono x) (g h : ℕ → List ℕ)
+    (m : ∀ᶠ n in atTop, Even n → fits r n x (g n) (h n)) :
+    Diagonal.Approaches (fun n => coordinates P r n (g n) (h n)) x := by sorry
+theorem strict (hr : 0 < r) (c : count P r) (b : basis P r)
+    (x : Fin r → ℝ) (hx : StrictMono x) (budget : ∑ i, x i < -log (4+2*(r:ℝ))) :
+    Diagonal.Approaches (attainable P r) x := by sorry
+theorem boundary (hr : 0 < r) (c : count P r) (b : basis P r)
+    (x : Fin r → ℝ) (hx : Monotone x) (budget : ∑ i, x i ≤ -log (4+2*(r:ℝ))) :
+    ∃ y : ℕ → Fin r → ℝ, (∀ᶠ n in atTop, Even n → attainable P r n (y n)) ∧
+      ∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i)) := by sorry
+end
+end Coupon.Families
+namespace Coupon.PairLimit
+open Real Filter Families TwoRoots WindowGrid LastDraw
+open scoped Topology Classical
+noncomputable section
+theorem even_size (m : ℕ) : Even (size m) := by sorry
+theorem pair (P : Law) (c : count P 2) (b : basis P 2) :
+    ∃ (g h : ℕ → List ℕ) (d : ℕ → Fin 2 → ℕ),
+      (∀ᶠ m in atTop, Late.valid (size m) (g m) ∧ Late.valid (size m) (h m) ∧
+        Late.delta (g m) (h m) 4 = 1 ∧ Late.delta (g m) (h m) 6 = -5*(m:ℤ) ∧
+        Late.delta (g m) (h m) 8 = 4*(m:ℤ)^2 ∧ Last (diff P (g m) (h m)) (d m)) ∧
+      (∀ i, Tendsto (fun m => center 2 (size m) (d m i)) atTop (𝓝 (x i))) ∧
+      ∀ i, Tendsto (fun m => (d m i:ℝ)/((size m:ℝ)*log (size m)/4)) atTop (𝓝 1) := by sorry
+end
+end Coupon.PairLimit
