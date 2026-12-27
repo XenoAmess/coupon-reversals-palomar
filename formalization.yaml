@@ -2,7 +2,7 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Weighted sums over subsets of unmatched cycles and the long first difference bound on the density grid. For all sufficiently large n the absolute difference between the two successful word counts divided by the leading paired kernel is at least n^(-11) at some integer draw in the window.
+    Uniform logarithmic bound on the number of reversals of the actual draw probabilities on any fixed compact density interval above one half for the short first discrepancy branch k <= L log n. Includes explicit control of the saddle integral, its inverse, the logarithmic interpolation and exact grid signs.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -21,7 +21,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 19 declarations listed in theorems.json. The independent
+    All 18 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -41,4 +41,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    This establishes real coefficient detection for the long branch. It does not verify the remaining complex uniform growth and interpolation bounds.
+    Only the short first discrepancy regime is concluded here. A distinct normalization is required when the first discrepancy exceeds this logarithmic scale.
