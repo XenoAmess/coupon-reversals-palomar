@@ -2,7 +2,7 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Uniform complex interpolation for individual normalized paired kernels. The real grid values are exact coefficient ratios. A fixed geometric factor controls the displacement from the first differing length. The constants are independent of size and the cycle lists.
+    Sharp order of the maximum number of reversals in a fixed density interval above one half. The proof establishes a uniform logarithmic upper bound, and a matching lower bound with equal numbers of cycles and any fixed girth requirement. The maximum over all admissible cycle lists is attained for all sufficiently large even sizes.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -21,7 +21,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 22 declarations listed in theorems.json. The independent
+    All 8 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -41,4 +41,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    These analytic estimates are for individual paired terms. Summing the signed contributions and applying the zero count to the long regime is a separate step.
+    This batch concludes Theorem 2. It does not assert the estimates for the moving terminal window in Theorem 3.
