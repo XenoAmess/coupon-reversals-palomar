@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Logarithmic integration along the convex saddle, both full contour endpoints and exponential error after weighting by each bounded mode.
+Uniform Gaussian averaging, holomorphic cycle-log expansion, pointwise insertion and tail bounds, and the original inner arc of width n to the power -2/5.
 
-The final uniform statement fixes K and the maximum mode and takes the order N large. It assumes log N at most K times H and H at most 1 plus log N. The remaining insertion analysis is separate.
+The pointwise assertions and the abstract averaging inequality are separate from the subsequent specialization to weighted integrals. The expansion uses the original, unshifted cycle models and the first unequal even length.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
