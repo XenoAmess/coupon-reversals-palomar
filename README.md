@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Certified signed-digit evaluation of two graph polynomials. All seven finite instances with exact coefficient signs and integer differences around the specified draws.
+Complete sign schedules and exact change counts for the four central examples and the three square examples. Strict inequalities hold at every draw in each stated band.
 
-Finite witnesses and exact graph counts. Strict signs at the intervening draws are a separate verification target.
+The seven instances concern actual integer draw counts. Display coordinates rounded in the scripts are not used to decide signs.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

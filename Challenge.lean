@@ -652,71 +652,20 @@ def signal (g h : List ℕ) (d : ℕ) :=
 def walk (y : ℕ) : ℕ → ℕ × ℕ
   | 0 => (0,1)
   | n+1 => let p := walk y n; (y*p.1+p.2,y*p.1)
-theorem doubled (y n : ℕ) : walk y (2*n) = square y (walk y n) := by sorry
-theorem ladder (y d n : ℕ) (h : n ≤ d) : power y d n = walk y n := by sorry
-theorem trace_eq (y n : ℕ) : (trace y n : ℤ) = Coupon.cycle (y:ℤ) n := by sorry
-theorem product_eq (y : ℕ) (g : List ℕ) :
-    (atNat y g : ℤ) = Coupon.coverProduct (y:ℤ) g := by sorry
-theorem evaluated (p : ℤ[X]) (y : ℤ) (g : List ℕ) :
-    (Coupon.coverProduct p g).eval y = Coupon.coverProduct (p.eval y) g := by sorry
 end
 end Coupon.PackCode
 namespace Coupon.PackDigits
 open PackCode Finset
 noncomputable section
 def block (b n : ℕ) (f : ℕ → ℕ) := ∑ i ∈ range n, f i * b^i
-theorem limited (b n : ℕ) (f : ℕ → ℕ) (h : ∀ i < n, f i < b) :
-    block b n f < b^n := by sorry
-theorem split (b n m : ℕ) (f : ℕ → ℕ) :
-    block b (n+m) f = block b n f + b^n * block b m (fun i => f (n+i)) := by sorry
-theorem recover (k d n : ℕ) (f : ℕ → ℕ)
-    (pos : 0 < n) (dep : n ≤ d) (h : ∀ i < n, f i < 2^k) :
-    unpack k d n (block (2^k) n f) = (List.range n).map f := by sorry
-theorem offset (k n : ℕ) (p : 0 < k) :
-    bias k n = block (2^k) n (fun _ => 2^(k-1)) := by sorry
-theorem coeff_block (b n : ℕ) (f : ℕ → ℕ) :
-    (block b n f:ℤ) = ∑ i ∈ range n, (f i:ℤ)*(b:ℤ)^i := by sorry
-theorem signed (k n : ℕ) (p : 0 < k) (z : ℕ → ℤ)
-    (h : ∀ i < n, |z i| < (2:ℤ)^(k-1)) (u v : ℕ)
-    (e : (u:ℤ)-v = ∑ i ∈ range n, z i * ((2:ℤ)^k)^i) :
-    let f := fun i => (z i + (2:ℤ)^(k-1)).toNat
-    (u+bias k n-v = block (2^k) n f) ∧
-    (∀ i < n, f i < 2^k) ∧ (∀ i < n, (f i:ℤ)-2^(k-1) = z i) := by sorry
 end
 end Coupon.PackDigits
 namespace Coupon.PackBounds
 open PackCode PackDigits Polynomial GraphVariation
 noncomputable section
 def poly (g : List ℕ) (s : ℕ) := Coupon.coverProduct (X+C (-(s:ℤ))) g
-theorem cycle_le (r : ℕ) (hr : 0 < r) : Coupon.cycle (2:ℤ) r ≤ 4^r := by sorry
-theorem product_le (g : List ℕ) (h : ∀ i ∈ g, 0 < i) :
-    Coupon.coverProduct (2:ℤ) g ≤ 4^g.sum := by sorry
-theorem major (g : List ℕ) (h : ∀ i ∈ g, 0 < i) :
-    ∑ i ∈ Finset.range (g.sum+1), (m g i:ℤ) * 2^(g.sum-i) ≤ 4^g.sum := by sorry
-theorem expansion (g : List ℕ) (h : ∀ i ∈ g, 0 < i) (s j : ℕ) :
-    (poly g s).coeff j = ∑ i ∈ Finset.range (g.sum+1),
-        (m g i:ℤ) * ((g.sum-i).choose j:ℤ) * (-(s:ℤ))^(g.sum-i-j) := by sorry
-theorem bounded (g : List ℕ) (h : ∀ i ∈ g, 0 < i) (s j : ℕ) (hs : s ≤ 1) :
-    |(poly g s).coeff j| ≤ 4^g.sum := by sorry
-theorem degree (g : List ℕ) (h : ∀ i ∈ g, 0 < i) (s : ℕ) :
-    (poly g s).natDegree < g.sum+1 := by sorry
 def delta (g h : List ℕ) (s i : ℕ) : ℤ :=
   (poly g s).coeff i - (poly h s).coeff i
-theorem difference (g h : List ℕ) (a : ∀ i ∈ g, 0 < i) (b : ∀ i ∈ h, 0 < i)
-    (e : g.sum = h.sum) (s i : ℕ) (hs : s ≤ 1) :
-    |delta g h s i| < (2:ℤ)^(2*(g.sum+1)+3-1) := by sorry
-theorem value (g : List ℕ) (a : ∀ i ∈ g, 0 < i) (s k : ℕ) (hs : s ≤ 1) :
-    (atNat ((1 <<< k)-s) g:ℤ) =
-    ∑ i ∈ Finset.range (g.sum+1), (poly g s).coeff i * ((2:ℤ)^k)^i := by sorry
-theorem correct (g h : List ℕ) (a : ∀ i ∈ g, 0 < i) (b : ∀ i ∈ h, 0 < i)
-    (e : g.sum = h.sum) (s : ℕ) (hs : s ≤ 1) :
-    ∃ f : ℕ → ℕ, packed g h s = (List.range (g.sum+1)).map f ∧
-      ∀ i < g.sum+1, (f i:ℤ) - ((1 <<< (2*(g.sum+1)+2) : ℕ):ℤ) = delta g h s i := by sorry
-theorem terms (a d : ℕ) (f : ℕ → ℕ) (n j : ℕ) :
-    sumPow a d j ((List.range' j n).map f) =
-      ∑ i ∈ Finset.range n, ((f (j+i):ℤ) - a) * ((j+i:ℕ):ℤ)^d := by sorry
-theorem actual (g h : List ℕ) (a : ∀ i ∈ g, 0 < i) (b : ∀ i ∈ h, 0 < i)
-    (e : g.sum = h.sum) (d : ℕ) : signal g h d = drawDiff g h d := by sorry
 end
 end Coupon.PackBounds
 namespace Coupon.PackSigns
@@ -733,12 +682,6 @@ def scans (n a b : ℕ) : ℕ → List ℕ → Bool
   | i, u::l =>
     compareAt n a b i ((u:ℤ) - ((1 <<< (2*(n+1)+2):ℕ):ℤ)) && scans n a b (i+1) l
 def test (g h : List ℕ) (a b : ℕ) := scans g.sum a b 0 (packed g h 0)
-theorem reads (n a b : ℕ) (f : ℕ → ℕ) (i d t : ℕ) (u : i ≤ t) (v : t < i+d)
-    (p : scans n a b i ((List.range' i d).map f) = true) :
-    profile n a b t ((f t:ℤ) - ((1 <<< (2*(n+1)+2):ℕ):ℤ)) := by sorry
-theorem verified (g h : List ℕ) (hg : admissible g) (hh : admissible h)
-    (e : g.sum = h.sum) (a b : ℕ) (p : test g h a b = true) (i : ℕ) :
-    profile g.sum a b i (reversedDiff g h i) := by sorry
 def centerG (n : ℕ) := [4,n-4]
 def centerH (n : ℕ) := List.replicate (n/6) 6
 def complete (n : ℕ) (l : List ℕ) := l ++ [n-l.sum]
@@ -755,22 +698,114 @@ def squareCheck (n v a b d e : ℕ) : Prop :=
   test g h a b = true ∧ 0 < signal g h (n/2) ∧
     0 < signal g h (d-1) ∧ signal g h d < 0 ∧
     signal g h (e-1) < 0 ∧ 0 < signal g h e
-theorem at60 : central 60 44 66 := by sorry
 end
 end Coupon.PackSigns
 namespace Coupon.PackedCenters
 open PackSigns
 noncomputable section
-theorem at120 : central 120 96 170 := by sorry
-theorem at240 : central 240 204 424 := by sorry
-theorem at480 : central 480 429 1019 := by sorry
 end
 end Coupon.PackedCenters
 namespace Coupon.PackedSquares
 open PackSigns
 noncomputable section
-theorem at256 : squareCheck 256 16 149 188 158 271 := by sorry
-theorem at576 : squareCheck 576 24 363 445 414 708 := by sorry
-theorem at1024 : squareCheck 1024 32 680 817 827 1392 := by sorry
 end
 end Coupon.PackedSquares
+namespace Coupon.StrictInterval
+open PackSigns DrawExample
+noncomputable section
+theorem no_peak (f : ℕ → ℤ) (n a b : ℕ) (p : ∀ i, profile n a b i (f i))
+    (x y z : ℕ) (xy : x < y) (yz : y < z)
+    (l : output f x < 0) (m : 0 < output f y) (r : output f z < 0) : False := by sorry
+def adjust (f : ℕ → ℤ) (k : ℕ) (m t : ℤ) (i : ℕ) :=
+  m*f i - (if i=k then t else 0)
+theorem keep (f : ℕ → ℤ) (n a b : ℕ) (p : ∀ i, profile n a b i (f i))
+    (hn : n/2+4 ≤ n) (m t : ℤ) (hm : 2 ≤ m) (ht : -1 ≤ t ∧ t ≤ 1) (i : ℕ) :
+    profile n a b i (adjust f (n/2) m t i) := by sorry
+theorem effect (f : ℕ → ℤ) (k : ℕ) (m t : ℤ) (d : ℕ) (h : k ≤ d) :
+    output (adjust f k m t) d = m*output f d - onto d k*t := by sorry
+theorem negative_between (f : ℕ → ℤ) (n a b : ℕ) (p : ∀ i, profile n a b i (f i))
+    (nk : 0 < n/2) (hn : n/2+4 ≤ n) (x y z : ℕ) (start : n/2 ≤ x) (xy : x ≤ y)
+    (yz : y ≤ z) (l : output f x < 0) (r : output f z < 0) : output f y < 0 := by sorry
+theorem positive_outside (f : ℕ → ℤ) (n a b : ℕ) (p : ∀ i, profile n a b i (f i))
+    (nk : 0 < n/2) (hn : n/2+4 ≤ n) (x y z : ℕ) (start : n/2 ≤ x) (xy : x < y)
+    (yz : y < z) (l : output f x ≤ 0) (m : 0 < output f y)
+    (r : output f z ≤ 0) : False := by sorry
+theorem silent (f : ℕ → ℤ) (n a b : ℕ) (p : ∀ i, profile n a b i (f i))
+    (d : ℕ) (hd : d < n/2) : output f d = 0 := by sorry
+def bands (k d e t : ℕ) (v : ℤ) : Prop :=
+  if t < k then v = 0 else if t < d then 0 < v else if t < e then v < 0 else 0 < v
+theorem all_draws (f : ℕ → ℤ) (n a b : ℕ) (p : ∀ i, profile n a b i (f i))
+    (nk : 0 < n/2) (hn : n/2+4 ≤ n) (d e : ℕ)
+    (hd : n/2 ≤ d) (de : d < e)
+    (lo : n/2 < d → 0 < output f (d-1)) (l : output f d < 0)
+    (r : output f (e-1) < 0) (hi : 0 < output f e) (t : ℕ) :
+    bands (n/2) d e t (output f t) := by sorry
+end
+end Coupon.StrictInterval
+namespace Coupon.ExactRuns
+open PackSigns GraphVariation Unions StrictInterval
+noncomputable section
+theorem cap (f : ℕ → ℤ) (n a b : ℕ) (p : ∀ i, profile n a b i (f i))
+    (r : ℕ) (s : Bool) (h : Alt f (r+1) s 0) :
+    r ≤ if a=n/2 then 1 else 2 := by sorry
+theorem bound (g h : List ℕ) (hg : admissible g) (hh : admissible h)
+    (e : g.sum = h.sum) (a b : ℕ) (p : ∀ i, profile g.sum a b i (reversedDiff g h i))
+    (r : ℕ) (v : atLeast (matchDiff g h) r) :
+    r ≤ if a=g.sum/2 then 1 else 2 := by sorry
+theorem counts (g h : List ℕ) (hg : admissible g) (hh : admissible h)
+    (e : g.sum = h.sum) (a b : ℕ) (p : ∀ i, profile g.sum a b i (reversedDiff g h i))
+    (r : ℕ) (hr : r = if a=g.sum/2 then 1 else 2)
+    (v : atLeast (drawDiff g h) r) :
+    changeCount (drawDiff g h) r ∧ changeCount (matchDiff g h) r := by sorry
+def Exact (g h : List ℕ) (n a b d e r : ℕ) : Prop :=
+  admissible g ∧ admissible h ∧ g.sum = n ∧ h.sum = n ∧
+  (∀ i, profile n a b i (reversedDiff g h i)) ∧
+  (∀ t, bands (n/2) d e t (drawDiff g h t)) ∧
+  changeCount (drawDiff g h) r ∧ changeCount (matchDiff g h) r
+theorem certify (g h : List ℕ) (n a b d e r : ℕ)
+    (hg : admissible g) (hh : admissible h) (gn : g.sum=n) (hn : h.sum=n)
+    (nk : 0 < n/2) (nn : n/2+4 ≤ n) (hd : n/2 ≤ d) (de : d < e)
+    (hr : r = if a=n/2 then 1 else 2) (ha : a=n/2 ↔ d=n/2)
+    (ok : test g h a b = true)
+    (low : n/2 < d → 0 < PackCode.signal g h (d-1))
+    (left : PackCode.signal g h d < 0)
+    (right : PackCode.signal g h (e-1) < 0) (high : 0 < PackCode.signal g h e) :
+    Exact g h n a b d e r := by sorry
+end
+end Coupon.ExactRuns
+namespace Coupon.NumericRows
+open PackSigns GraphVariation Unions StrictInterval ExactRuns
+noncomputable section
+def valid (g : List ℕ) := g.all (fun i => decide (i % 2 = 0 ∧ 4 ≤ i))
+theorem ok (g : List ℕ) (v : valid g = true) : admissible g := by sorry
+theorem boundary (g h : List ℕ) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (d i : ℕ) (hi : g.sum < i) :
+    row (reversedDiff g h) d i = 0 := by sorry
+theorem check_power (g h : List ℕ) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (d : ℕ) :
+    row (reversedDiff g h) d 0 = ∑ j ∈ Finset.range (g.sum+1),
+      ((BasisChange.shifted g).coeff j - (BasisChange.shifted h).coeff j) * (j:ℤ)^d := by sorry
+def Center (n b d : ℕ) :=
+  Exact (centerG n) (centerH n) n (n/2) b (n/2) d 1
+theorem center (n b d : ℕ) (h : central n b d)
+    (p : valid (centerG n) = true ∧ valid (centerH n) = true ∧
+      (centerG n).sum=n ∧ (centerH n).sum=n ∧ 0<n/2 ∧ n/2+4≤n ∧ n/2<d) :
+    Center n b d := by sorry
+def Square (n v a b d e : ℕ) :=
+  v*v=n ∧ v%8=0 ∧ 8 < n-(4 :: List.replicate (n/16) 8).sum ∧
+  8 < n-(List.replicate (5*v/8) 6).sum ∧
+  Exact (squareG n) (squareH n v) n a b d e 2
+theorem square (n v a b d e : ℕ) (h : squareCheck n v a b d e)
+    (p : valid (squareG n) = true ∧ valid (squareH n v) = true ∧
+      (squareG n).sum=n ∧ (squareH n v).sum=n ∧ 0<n/2 ∧ n/2+4≤n ∧ n/2<d ∧ d<e ∧
+      n/2<a ∧ v*v=n ∧ v%8=0 ∧ 8 < n-(4 :: List.replicate (n/16) 8).sum ∧
+      8 < n-(List.replicate (5*v/8) 6).sum) : Square n v a b d e := by sorry
+theorem case60 : Center 60 44 66 := by sorry
+theorem case120 : Center 120 96 170 := by sorry
+theorem case240 : Center 240 204 424 := by sorry
+theorem case480 : Center 480 429 1019 := by sorry
+theorem case256 : Square 256 16 149 188 158 271 := by sorry
+theorem case576 : Square 576 24 363 445 414 708 := by sorry
+theorem case1024 : Square 1024 32 680 817 827 1392 := by sorry
+end
+end Coupon.NumericRows

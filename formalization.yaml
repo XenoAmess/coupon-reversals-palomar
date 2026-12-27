@@ -2,7 +2,7 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Certified signed-digit evaluation of two graph polynomials. All seven finite instances with exact coefficient signs and integer differences around the specified draws.
+    Complete sign schedules and exact change counts for the four central examples and the three square examples. Strict inequalities hold at every draw in each stated band.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -21,7 +21,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 31 declarations listed in theorems.json. The independent
+    All 23 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -41,4 +41,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    Finite witnesses and exact graph counts. Strict signs at the intervening draws are a separate verification target.
+    The seven instances concern actual integer draw counts. Display coordinates rounded in the scripts are not used to decide signs.

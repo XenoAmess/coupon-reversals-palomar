@@ -6801,3 +6801,274 @@ theorem at1024 : squareCheck 1024 32 680 817 827 1392 := by
   decide +kernel
 end
 end Coupon.PackedSquares
+namespace Coupon.StrictInterval
+open PackSigns DrawExample
+noncomputable section
+theorem no_peak (f : ℕ → ℤ) (n a b : ℕ) (p : ∀ i, profile n a b i (f i))
+    (x y z : ℕ) (xy : x < y) (yz : y < z)
+    (l : output f x < 0) (m : 0 < output f y) (r : output f z < 0) : False := by
+  have h : Alt (output f) 3 false 0 :=
+    ⟨x, Nat.zero_le _, l, y, xy, m, z, yz, r, trivial⟩
+  obtain ⟨u, _, hu, v, uv, hv, w, vw, hw, _⟩ := variation _ _ _ h
+  change f u < 0 at hu
+  change 0 < f v at hv
+  change f w < 0 at hw
+  have neg (i : ℕ) (hi : f i < 0) :
+      n/2 ≤ i ∧ i+4 ≤ n ∧ a ≤ i ∧ i < b := by
+    have s := p i
+    unfold profile at s
+    split_ifs at s <;> omega
+  have s := p v
+  have c := neg u hu
+  have d := neg w hw
+  unfold profile at s
+  split_ifs at s <;> omega
+def adjust (f : ℕ → ℤ) (k : ℕ) (m t : ℤ) (i : ℕ) :=
+  m*f i - (if i=k then t else 0)
+theorem keep (f : ℕ → ℤ) (n a b : ℕ) (p : ∀ i, profile n a b i (f i))
+    (hn : n/2+4 ≤ n) (m t : ℤ) (hm : 2 ≤ m) (ht : -1 ≤ t ∧ t ≤ 1) (i : ℕ) :
+    profile n a b i (adjust f (n/2) m t i) := by
+  let h := p i
+  let e := if i=n/2 then t else 0
+  have et : -1 ≤ e ∧ e ≤ 1 := by unfold e; split <;> omega
+  have pos (x : ℤ) (hx : 0 < x) : 0 < m*x-e := by
+    have q := mul_le_mul_of_nonneg_left (show (1:ℤ) ≤ x by omega) (show 0 ≤ m by omega)
+    linarith
+  have neg (x : ℤ) (hx : x < 0) : m*x-e < 0 := by
+    have q := mul_le_mul_of_nonneg_left (show x ≤ -1 by omega) (show 0 ≤ m by omega)
+    linarith
+  change profile n a b i (m*f i-e)
+  unfold profile at h ⊢
+  split_ifs at h ⊢
+  · rw [h,mul_zero,show e=0 by exact ite_eq_right (by omega)]
+    rfl
+  · exact pos _ h
+  · exact neg _ h
+  · exact pos _ h
+theorem effect (f : ℕ → ℤ) (k : ℕ) (m t : ℤ) (d : ℕ) (h : k ≤ d) :
+    output (adjust f k m t) d = m*output f d - onto d k*t := by
+  rw [fibres, fibres, show adjust f k m t =
+    fun i => m*f i - (if i=k then t else 0) by rfl,
+    Words.dot_sub, dot_scaled, Words.dot_single, ite_eq_left (by omega)]
+theorem negative_between (f : ℕ → ℤ) (n a b : ℕ) (p : ∀ i, profile n a b i (f i))
+    (nk : 0 < n/2) (hn : n/2+4 ≤ n) (x y z : ℕ) (start : n/2 ≤ x) (xy : x ≤ y)
+    (yz : y ≤ z) (l : output f x < 0) (r : output f z < 0) : output f y < 0 := by
+  by_cases h : x=y
+  · exact h ▸ l
+  by_cases j : y=z
+  · exact j.symm ▸ r
+  by_contra bad
+  let m := onto x (n/2)+onto z (n/2)+2
+  have px := onto_pos x (n/2) nk start
+  have py := onto_pos y (n/2) nk (by omega)
+  have pz := onto_pos z (n/2) nk (by omega)
+  have hm : 2 ≤ m := by unfold m; omega
+  have neg (i : ℕ) (hi : n/2 ≤ i) (u : output f i < 0) (t : onto i (n/2) < m) :
+      output (adjust f (n/2) m (-1)) i < 0 := by
+    rw [effect _ _ _ _ _ hi]
+    linarith [mul_le_mul_of_nonneg_left (show output f i ≤ -1 by omega) (show 0 ≤ m by omega)]
+  apply no_peak _ n a b (keep f n a b p hn m (-1) hm (by decide)) x y z
+    (by omega) (by omega) (neg x start l (by unfold m; omega)) _
+    (neg z (by omega) r (by unfold m; omega))
+  rw [effect _ _ _ _ _ (by omega)]
+  linarith [mul_nonneg (show 0 ≤ m by omega) (show 0 ≤ output f y by omega)]
+theorem positive_outside (f : ℕ → ℤ) (n a b : ℕ) (p : ∀ i, profile n a b i (f i))
+    (nk : 0 < n/2) (hn : n/2+4 ≤ n) (x y z : ℕ) (start : n/2 ≤ x) (xy : x < y)
+    (yz : y < z) (l : output f x ≤ 0) (m : 0 < output f y)
+    (r : output f z ≤ 0) : False := by
+  let w := onto y (n/2)+2
+  have py := onto_pos y (n/2) nk (by omega)
+  have hw : 2 ≤ w := by unfold w; omega
+  have neg (i : ℕ) (hi : n/2 ≤ i) (t : output f i ≤ 0) :
+      output (adjust f (n/2) w 1) i < 0 := by
+    rw [effect _ _ _ _ _ hi,mul_one]
+    linarith [onto_pos i (n/2) nk hi,
+      mul_nonpos_of_nonneg_of_nonpos (show 0 ≤ w by omega) t]
+  apply no_peak _ n a b (keep f n a b p hn w 1 hw (by decide)) x y z
+    xy yz (neg x start l) _ (neg z (by omega) r)
+  rw [effect _ _ _ _ _ (by omega),mul_one]
+  have q : onto y (n/2) < w := by unfold w; omega
+  linarith [mul_le_mul_of_nonneg_left (show 1 ≤ output f y by omega) (show 0 ≤ w by omega)]
+theorem silent (f : ℕ → ℤ) (n a b : ℕ) (p : ∀ i, profile n a b i (f i))
+    (d : ℕ) (hd : d < n/2) : output f d = 0 := by
+  have q (i : ℕ) (hi : i ≤ n/2) : dot (onto d) f i = 0 := by
+    induction i with
+    | zero => rfl
+    | succ i ih =>
+      have z := p i
+      rw [profile,ite_eq_left (Or.inl (by omega))] at z
+      rw [dot,ih (by omega),z,mul_zero,add_zero]
+  rw [fibres]
+  exact q _ hd
+def bands (k d e t : ℕ) (v : ℤ) : Prop :=
+  if t < k then v = 0 else if t < d then 0 < v else if t < e then v < 0 else 0 < v
+theorem all_draws (f : ℕ → ℤ) (n a b : ℕ) (p : ∀ i, profile n a b i (f i))
+    (nk : 0 < n/2) (hn : n/2+4 ≤ n) (d e : ℕ)
+    (hd : n/2 ≤ d) (de : d < e)
+    (lo : n/2 < d → 0 < output f (d-1)) (l : output f d < 0)
+    (r : output f (e-1) < 0) (hi : 0 < output f e) (t : ℕ) :
+    bands (n/2) d e t (output f t) := by
+  unfold bands
+  split_ifs with z y x
+  · exact silent f n a b p t z
+  · have q := lo (by omega)
+    by_cases eq : t=d-1
+    · exact eq.symm ▸ q
+    by_contra bad
+    exact positive_outside f n a b p nk hn t (d-1) d (by omega)
+      (by omega) (by omega) (by omega) q l.le
+  · exact negative_between f n a b p nk hn d t (e-1) hd (by omega) (by omega) l r
+  · by_cases eq : t=e
+    · exact eq.symm ▸ hi
+    by_contra bad
+    exact positive_outside f n a b p nk hn d e t hd de (by omega) l.le hi (by omega)
+end
+end Coupon.StrictInterval
+namespace Coupon.ExactRuns
+open PackSigns GraphVariation Unions StrictInterval
+noncomputable section
+theorem cap (f : ℕ → ℤ) (n a b : ℕ) (p : ∀ i, profile n a b i (f i))
+    (r : ℕ) (s : Bool) (h : Alt f (r+1) s 0) :
+    r ≤ if a=n/2 then 1 else 2 := by
+  have neg (i : ℕ) (hi : Sign false (f i)) : a ≤ i ∧ i < b := by
+    have y := p i
+    change f i < 0 at hi
+    unfold profile at y
+    split_ifs at y <;> omega
+  have pos (i : ℕ) (hi : Sign true (f i)) : n/2 ≤ i ∧ (i < a ∨ b ≤ i) := by
+    have y := p i
+    change 0 < f i at hi
+    unfold profile at y
+    split_ifs at y <;> omega
+  split
+  · by_contra bad
+    obtain ⟨q,rfl⟩ : ∃ q, r=q+2 := ⟨r-2,by omega⟩
+    obtain ⟨i,_,hi,j,ij,hj,k,jk,hk,_⟩ := h
+    cases s
+    · have z := pos j hj
+      have w := neg k hk
+      omega
+    · have z := pos i hi
+      have w := neg j hj
+      omega
+  · by_contra bad
+    obtain ⟨q,rfl⟩ : ∃ q, r=q+3 := ⟨r-3,by omega⟩
+    obtain ⟨i,_,hi,j,ij,hj,k,jk,hk,l,kl,hl,_⟩ := h
+    cases s
+    · have x := neg i hi
+      have z := pos j hj
+      have w := neg k hk
+      omega
+    · have x := neg j hj
+      have z := pos k hk
+      have w := neg l hl
+      omega
+theorem bound (g h : List ℕ) (hg : admissible g) (hh : admissible h)
+    (e : g.sum = h.sum) (a b : ℕ) (p : ∀ i, profile g.sum a b i (reversedDiff g h i))
+    (r : ℕ) (v : atLeast (matchDiff g h) r) :
+    r ≤ if a=g.sum/2 then 1 else 2 := by
+  have e' (i : ℕ) : matchDiff g h i =
+      if i ≤ g.sum then reversedDiff g h (g.sum-i) else 0 := by
+    split
+    · rw [reversed_entry g h hg hh e,ite_eq_left (by omega),Nat.sub_sub_self (by omega)]
+    · exact matchDiff_cutoff g h hg hh e i (by omega)
+  rcases v with rfl | ⟨s,t⟩
+  · exact Nat.zero_le _
+  obtain ⟨u,q⟩ := reverse_acc e' (r+1) 0 0 s t trivial
+  exact cap _ _ _ _ p _ u q
+theorem counts (g h : List ℕ) (hg : admissible g) (hh : admissible h)
+    (e : g.sum = h.sum) (a b : ℕ) (p : ∀ i, profile g.sum a b i (reversedDiff g h i))
+    (r : ℕ) (hr : r = if a=g.sum/2 then 1 else 2)
+    (v : atLeast (drawDiff g h) r) :
+    changeCount (drawDiff g h) r ∧ changeCount (matchDiff g h) r := by
+  have upper : ∀ q, atLeast (matchDiff g h) q → q ≤ r := by
+    rw [hr]
+    exact bound g h hg hh e a b p
+  exact ⟨⟨v,fun q l => upper q (changes_transfer g h hg hh e q l)⟩,
+    changes_transfer g h hg hh e r v,upper⟩
+def Exact (g h : List ℕ) (n a b d e r : ℕ) : Prop :=
+  admissible g ∧ admissible h ∧ g.sum = n ∧ h.sum = n ∧
+  (∀ i, profile n a b i (reversedDiff g h i)) ∧
+  (∀ t, bands (n/2) d e t (drawDiff g h t)) ∧
+  changeCount (drawDiff g h) r ∧ changeCount (matchDiff g h) r
+theorem certify (g h : List ℕ) (n a b d e r : ℕ)
+    (hg : admissible g) (hh : admissible h) (gn : g.sum=n) (hn : h.sum=n)
+    (nk : 0 < n/2) (nn : n/2+4 ≤ n) (hd : n/2 ≤ d) (de : d < e)
+    (hr : r = if a=n/2 then 1 else 2) (ha : a=n/2 ↔ d=n/2)
+    (ok : test g h a b = true)
+    (low : n/2 < d → 0 < PackCode.signal g h (d-1))
+    (left : PackCode.signal g h d < 0)
+    (right : PackCode.signal g h (e-1) < 0) (high : 0 < PackCode.signal g h e) :
+    Exact g h n a b d e r := by
+  subst n
+  have he := hn.symm
+  have legal := verified g h hg hh he a b ok
+  have eq := PackBounds.actual g h (positive g hg) (positive h hh) he
+  simp only [eq] at low left right high
+  refine ⟨hg,hh,rfl,hn,legal,?_,counts g h hg hh he a b legal r hr ?_⟩
+  · rw [output_diff _ _ hg hh] at low left right high ⊢
+    exact all_draws _ _ _ _ legal nk nn _ _ hd de low left right high
+  · subst r
+    split
+    · exact Or.inr ⟨false,d,by omega,left,e,de,high,trivial⟩
+    · have l := low (by omega)
+      exact Or.inr ⟨true,d-1,by omega,l,d,by omega,left,e,de,high,trivial⟩
+end
+end Coupon.ExactRuns
+namespace Coupon.NumericRows
+open PackSigns GraphVariation Unions StrictInterval ExactRuns
+noncomputable section
+def valid (g : List ℕ) := g.all (fun i => decide (i % 2 = 0 ∧ 4 ≤ i))
+theorem ok (g : List ℕ) (v : valid g = true) : admissible g :=
+  fun i hi => of_decide_eq_true (List.all_eq_true.mp v i hi)
+theorem boundary (g h : List ℕ) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (d i : ℕ) (hi : g.sum < i) :
+    row (reversedDiff g h) d i = 0 := by
+  induction d generalizing i with
+  | zero => rw [row,reversed_entry g h hg hh he,ite_eq_right (by omega)]
+  | succ d ih => rw [row,step,ih _ hi,ih _ (by omega),mul_zero,mul_zero,add_zero]
+theorem check_power (g h : List ℕ) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (d : ℕ) :
+    row (reversedDiff g h) d 0 = ∑ j ∈ Finset.range (g.sum+1),
+      ((BasisChange.shifted g).coeff j - (BasisChange.shifted h).coeff j) * (j:ℤ)^d := by
+  rw [← BasisChange.difference g h (positive g hg) (positive h hh) he]
+  exact (congrFun (output_diff g h hg hh) d).symm
+def Center (n b d : ℕ) :=
+  Exact (centerG n) (centerH n) n (n/2) b (n/2) d 1
+theorem center (n b d : ℕ) (h : central n b d)
+    (p : valid (centerG n) = true ∧ valid (centerH n) = true ∧
+      (centerG n).sum=n ∧ (centerH n).sum=n ∧ 0<n/2 ∧ n/2+4≤n ∧ n/2<d) :
+    Center n b d := by
+  obtain ⟨v,w,g,t,l,u,r⟩ := p
+  obtain ⟨c,m,j,k⟩ := h
+  exact certify _ _ _ _ _ _ _ _ (ok _ v) (ok _ w) g t l u le_rfl r
+    (ite_eq_left rfl).symm Iff.rfl c (by intro; omega) m j k
+def Square (n v a b d e : ℕ) :=
+  v*v=n ∧ v%8=0 ∧ 8 < n-(4 :: List.replicate (n/16) 8).sum ∧
+  8 < n-(List.replicate (5*v/8) 6).sum ∧
+  Exact (squareG n) (squareH n v) n a b d e 2
+theorem square (n v a b d e : ℕ) (h : squareCheck n v a b d e)
+    (p : valid (squareG n) = true ∧ valid (squareH n v) = true ∧
+      (squareG n).sum=n ∧ (squareH n v).sum=n ∧ 0<n/2 ∧ n/2+4≤n ∧ n/2<d ∧ d<e ∧
+      n/2<a ∧ v*v=n ∧ v%8=0 ∧ 8 < n-(4 :: List.replicate (n/16) 8).sum ∧
+      8 < n-(List.replicate (5*v/8) 6).sum) : Square n v a b d e := by
+  obtain ⟨s,t,x,y,l,u,r,q,w,z,j,k,i⟩ := p
+  obtain ⟨c,_,m,f,g,big⟩ := h
+  exact ⟨z,j,k,i,certify _ _ _ _ _ _ _ _ (ok _ s) (ok _ t) x y l u r.le q
+    (ite_eq_right (by omega)).symm (by omega) c (fun _ => m) f g big⟩
+theorem case60 : Center 60 44 66 :=
+  center _ _ _ PackSigns.at60 (by decide +kernel)
+theorem case120 : Center 120 96 170 :=
+  center _ _ _ PackedCenters.at120 (by decide +kernel)
+theorem case240 : Center 240 204 424 :=
+  center _ _ _ PackedCenters.at240 (by decide +kernel)
+theorem case480 : Center 480 429 1019 :=
+  center _ _ _ PackedCenters.at480 (by decide +kernel)
+theorem case256 : Square 256 16 149 188 158 271 :=
+  square _ _ _ _ _ _ PackedSquares.at256 (by decide +kernel)
+theorem case576 : Square 576 24 363 445 414 708 :=
+  square _ _ _ _ _ _ PackedSquares.at576 (by decide +kernel)
+theorem case1024 : Square 1024 32 680 817 827 1392 :=
+  square _ _ _ _ _ _ PackedSquares.at1024 (by decide +kernel)
+end
+end Coupon.NumericRows
