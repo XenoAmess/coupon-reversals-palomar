@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Complete sign schedules and exact change counts for the four central examples and the three square examples. Strict inequalities hold at every draw in each stated band.
+Real analyticity of the late basis and its finite sums, early completion probabilities, limits of uniformity and differentiability of the convex saddle in its interpolation parameter.
 
-The seven instances concern actual integer draw counts. Display coordinates rounded in the scripts are not used to decide signs.
+The real analyticity lemma takes the local holomorphic bounds on the stated balls. The convex saddle uses the common half-line estimates. Integrals along this path are separate targets.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
