@@ -4,6 +4,7 @@ public import Mathlib.Analysis.Analytic.Uniqueness
 public import Mathlib.Analysis.Calculus.DSlope
 public import Mathlib.Analysis.Calculus.Deriv.MeanValue
 public import Mathlib.Analysis.Calculus.IteratedDeriv.Defs
+public import Mathlib.Analysis.Calculus.LocalExtr.Rolle
 public import Mathlib.Analysis.Calculus.ParametricIntegral
 public import Mathlib.Analysis.Complex.CauchyIntegral
 public import Mathlib.Analysis.Complex.RealDeriv
@@ -11,6 +12,7 @@ public import Mathlib.Analysis.Normed.Ring.InfiniteSum
 public import Mathlib.Analysis.SpecialFunctions.Exponential
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
+public import Mathlib.Analysis.SpecialFunctions.Sqrt
 public import Mathlib.Data.Fintype.CardEmbedding
 public import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
@@ -2282,6 +2284,821 @@ theorem comparison_from_integrals (hn : 0 < n) (hp : Represents P n p) (hq : Rep
     log_exp_ratio hn hp hq d x y hP hQ ha hb, exp_threshold_iff hn hp hq d x y hP hQ ha hb⟩
 end
 end Coupon.SeriesCoefficient
+namespace Coupon.RootParam
+open Real Set Filter Coupon.LogSwitch
+open scoped Topology ContDiff
+noncomputable def param (t : ℝ) : ℝ := X (exp t - 1)
+noncomputable def back (x : ℝ) : ℝ := (1 - √x)^2 / √x
+theorem sqrt_bounds {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : 0 < √x ∧ √x < 1 := by
+  exact ⟨Real.sqrt_pos.mpr hx.1, by simpa using Real.sqrt_lt_sqrt hx.1.le hx.2⟩
+theorem back_pos {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : 0 < back x := by
+  obtain ⟨hp, hl⟩ := sqrt_bounds hx
+  exact div_pos (pow_pos (sub_pos.mpr hl) 2) hp
+theorem back_strict : StrictAntiOn back (Ioo (0 : ℝ) 1) := by
+  intro x hx z hz h
+  obtain ⟨hp, hl⟩ := sqrt_bounds hx
+  have ha := Real.sqrt_lt_sqrt hx.1.le h
+  have hb := (sqrt_bounds hz).2
+  exact div_lt_div₀ ((sq_lt_sq₀ (sub_nonneg.mpr hb.le) (sub_nonneg.mpr hl.le)).mpr
+    (sub_lt_sub_left ha 1)) ha.le (sq_nonneg _) hp
+theorem X_mem {y : ℝ} (hy : 0 < y) : X y ∈ Ioo (0 : ℝ) 1 :=
+  (root_bounds hy).2.2
+theorem back_X {y : ℝ} (hy : 0 < y) : back (X y) = y :=
+  (root_relations hy).2.2.symm
+theorem X_back {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : X (back x) = x :=
+  back_strict.injOn (X_mem (back_pos hx)) hx (back_X (back_pos hx))
+theorem X_strict : StrictAntiOn X (Ioi (0 : ℝ)) := by
+  intro y hy z hz h
+  apply (back_strict.lt_iff_gt (X_mem hy) (X_mem hz)).mp
+  rwa [back_X hy, back_X hz]
+theorem X_image : X '' Ioi (0 : ℝ) = Ioo 0 1 := by
+  apply Set.Subset.antisymm
+  · rintro _ ⟨y, hy, rfl⟩
+    exact X_mem hy
+  · intro x hx
+    exact ⟨back x, back_pos hx, X_back hx⟩
+theorem exp_sub_pos {t : ℝ} (ht : 0 < t) : 0 < exp t - 1 :=
+  sub_pos.mpr (Real.one_lt_exp_iff.mpr ht)
+theorem param_mem {t : ℝ} (ht : 0 < t) : param t ∈ Ioo (0 : ℝ) 1 :=
+  X_mem (exp_sub_pos ht)
+theorem param_strict : StrictAntiOn param (Ioi (0 : ℝ)) := by
+  intro t ht s hs h
+  exact X_strict (exp_sub_pos ht) (exp_sub_pos hs) (sub_lt_sub_right (Real.exp_lt_exp.mpr h) 1)
+theorem param_preimage {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) :
+    0 < log (back x + 1) ∧ param (log (back x + 1)) = x := by
+  have hp := back_pos hx
+  refine ⟨Real.log_pos (by linarith), ?_⟩
+  rw [param, Real.exp_log (by linarith), add_sub_cancel_right, X_back hx]
+theorem param_image : param '' Ioi (0 : ℝ) = Ioo 0 1 := by
+  apply Set.Subset.antisymm
+  · rintro _ ⟨t, ht, rfl⟩
+    exact param_mem ht
+  · intro x hx
+    exact ⟨log (back x + 1), param_preimage hx⟩
+theorem sqrt_smooth {z : ℝ} (hz : 0 < z) : ContDiffAt ℝ ∞ Real.sqrt z := by
+  have h : ContDiffAt ℝ ∞ (fun a : ℝ => exp (log a / 2)) z :=
+    Real.contDiff_exp.contDiffAt.comp z
+      ((Real.contDiffAt_log.mpr hz.ne').div_const 2)
+  apply h.congr_of_eventuallyEq
+  filter_upwards [eventually_gt_nhds hz] with a ha
+  rw [Real.exp_half, Real.exp_log ha]
+theorem X_smooth {y : ℝ} (hy : 0 < y) : ContDiffAt ℝ ∞ X y := by
+  have hd : ContDiffAt ℝ ∞ (fun a : ℝ => a^2 + 4*a) y :=
+    (contDiffAt_id.pow 2).add (contDiffAt_const.mul contDiffAt_id)
+  have hs : ContDiffAt ℝ ∞ (fun a : ℝ => √(a^2 + 4*a)) y :=
+    (sqrt_smooth (by positivity)).comp y hd
+  have hu : ContDiffAt ℝ ∞ U y := (contDiffAt_id.add hs).div_const 2
+  have hv : ContDiffAt ℝ ∞ V y := (contDiffAt_id.sub hs).div_const 2
+  exact (hv.div hu (root_bounds hy).1.ne').pow 2
+theorem back_smooth {x : ℝ} (hx : 0 < x) : ContDiffAt ℝ ∞ back x := by
+  have hs := sqrt_smooth hx
+  exact ((contDiffAt_const.sub hs).pow 2).div hs (Real.sqrt_pos.mpr hx).ne'
+theorem param_smooth {t : ℝ} (ht : 0 < t) : ContDiffAt ℝ ∞ param t :=
+  (X_smooth (exp_sub_pos ht)).comp t (Real.contDiff_exp.contDiffAt.sub contDiffAt_const)
+theorem param_smoothOn : ContDiffOn ℝ ∞ param (Ioi (0 : ℝ)) :=
+  fun _ ht => (param_smooth ht).contDiffWithinAt
+theorem param_continuous : ContinuousOn param (Ioi (0 : ℝ)) :=
+  param_smoothOn.continuousOn
+theorem X_continuous : ContinuousOn X (Ioi (0 : ℝ)) :=
+  fun _ hy => (X_smooth hy).continuousAt.continuousWithinAt
+theorem inverse_derivative {y : ℝ} (hy : 0 < y) :
+    deriv back (X y) * deriv X y = 1 := by
+  have hb := (back_smooth (X_mem hy).1).differentiableAt (by simp)
+  have hx := (X_smooth hy).differentiableAt (by simp)
+  have h : (back ∘ X) =ᶠ[𝓝 y] id := by
+    filter_upwards [eventually_gt_nhds hy] with z hz
+    exact back_X hz
+  rw [← deriv_comp y hb hx, h.deriv_eq, deriv_id]
+theorem X_deriv_neg {y : ℝ} (hy : 0 < y) : deriv X y < 0 := by
+  have hd := X_strict.antitoneOn.derivWithin_nonpos (x := y)
+  rw [derivWithin_of_mem_nhds (Ioi_mem_nhds hy)] at hd
+  apply lt_of_le_of_ne hd
+  intro he
+  have hh := inverse_derivative hy
+  rw [he, mul_zero] at hh
+  exact zero_ne_one hh
+theorem param_deriv {t : ℝ} (ht : 0 < t) :
+    HasDerivAt param (deriv X (exp t - 1) * exp t) t := by
+  have hx := (X_smooth (exp_sub_pos ht)).differentiableAt (by simp)
+  exact hx.hasDerivAt.comp t ((Real.hasDerivAt_exp t).sub_const 1)
+theorem param_deriv_neg {t : ℝ} (ht : 0 < t) : deriv param t < 0 := by
+  rw [(param_deriv ht).deriv]
+  exact mul_neg_of_neg_of_pos (X_deriv_neg (exp_sub_pos ht)) (Real.exp_pos t)
+theorem param_deriv_ne {t : ℝ} (ht : 0 < t) : deriv param t ≠ 0 :=
+  (param_deriv_neg ht).ne
+theorem param_at_zero : Tendsto param (𝓝[>] (0 : ℝ)) (𝓝 1) := by
+  apply tendsto_order.mpr
+  constructor
+  · intro b hb
+    obtain ⟨u, hu, hu'⟩ := exists_between (max_lt (show (0 : ℝ) < 1 by norm_num) hb)
+    obtain ⟨t, ht, htu⟩ := (show Ioo (0 : ℝ) 1 ⊆ param '' Ioi 0 from param_image.ge)
+      (show u ∈ Ioo (0 : ℝ) 1 from ⟨(max_lt_iff.mp hu).1, hu'⟩)
+    have ht' : 0 < t := ht
+    filter_upwards [eventually_mem_nhdsWithin,
+      (eventually_lt_nhds ht').filter_mono nhdsWithin_le_nhds] with z hz hzt
+    exact lt_trans (max_lt_iff.mp hu).2 (htu ▸ param_strict hz ht hzt)
+  · intro b hb
+    filter_upwards [eventually_mem_nhdsWithin] with z hz
+    exact lt_trans (param_mem hz).2 hb
+theorem param_at_top : Tendsto param atTop (𝓝 0) := by
+  apply tendsto_order.mpr
+  constructor
+  · intro b hb
+    filter_upwards [eventually_gt_atTop (0 : ℝ)] with z hz
+    exact lt_trans hb (param_mem hz).1
+  · intro b hb
+    obtain ⟨u, hu, hu'⟩ := exists_between (lt_min hb (show (0 : ℝ) < 1 by norm_num))
+    obtain ⟨t, ht, htu⟩ := (show Ioo (0 : ℝ) 1 ⊆ param '' Ioi 0 from param_image.ge)
+      (show u ∈ Ioo (0 : ℝ) 1 from ⟨hu, (lt_min_iff.mp hu').2⟩)
+    filter_upwards [eventually_gt_atTop t] with z hz
+    have hp : 0 < z := lt_trans ht hz
+    exact lt_trans (htu ▸ param_strict ht hp hz) (lt_min_iff.mp hu').1
+end Coupon.RootParam
+namespace Coupon.RootSmall
+open Real Set Filter LogSwitch
+open scoped Topology Asymptotics
+noncomputable section
+def u (t : ℝ) := U (exp t - 1)
+def rho (t : ℝ) := -V (exp t - 1) / u t
+def gap (y : ℝ) := √(y^2 + 4*y)
+variable {t y : ℝ}
+theorem u_pos (ht : 0 < t) : 0 < u t := (root_bounds (SaddleReal.pos_y ht)).1
+theorem rho_eq (ht : 0 < t) : rho t = √(RootParam.param t) := by
+  obtain ⟨hu,hv,_⟩ := root_bounds (SaddleReal.pos_y ht)
+  rw [rho, u, RootParam.param, X, sqrt_sq_eq_abs, abs_of_neg
+    (div_neg_of_neg_of_pos hv hu), neg_div]
+theorem rho_bounds (ht : 0 < t) : 0 < rho t ∧ rho t < 1 := by
+  rw [rho_eq ht]
+  exact RootParam.sqrt_bounds (RootParam.param_mem ht)
+theorem rho_strict : StrictAntiOn rho (Ioi (0 : ℝ)) := by
+  intro t ht s hs h
+  rw [rho_eq ht, rho_eq hs]
+  exact sqrt_lt_sqrt (RootParam.param_mem hs).1.le (RootParam.param_strict ht hs h)
+theorem gap_pos (hy : 0 < y) : 0 < gap y := by unfold gap; positivity
+theorem gap_sq (hy : 0 < y) : gap y ^ 2 = y^2 + 4*y :=
+  sq_sqrt (by positivity)
+theorem U_deriv (hy : 0 < y) :
+    HasDerivAt U (U y / y * ((1 + y / gap y) / 2)) y := by
+  have d : HasDerivAt (fun x : ℝ => x^2 + 4*x) (2*y+4) y := by
+    simpa using! ((hasDerivAt_id' y).pow 2).add ((hasDerivAt_id' y).const_mul 4)
+  have e : U y / y * ((1 + y / gap y) / 2) = (1 + (2*y+4) / (2 * gap y)) / 2 := by
+    have hg := gap_pos hy
+    rw [show U y = (y + gap y) / 2 from rfl]
+    field_simp
+    nlinarith [gap_sq hy]
+  rw [e]
+  exact ((hasDerivAt_id' y).add (d.sqrt (show y^2 + 4*y ≠ 0 by positivity))).div_const 2
+theorem u_deriv (ht : 0 < t) :
+    HasDerivAt u (u t / (exp t - 1) * ((1 + (exp t - 1) / gap (exp t - 1)) / 2) * exp t) t :=
+  (U_deriv (SaddleReal.pos_y ht)).comp t ((hasDerivAt_exp t).sub_const 1)
+theorem root_identity (ht : 0 < t) :
+    t * deriv u t / u t = SaddleReal.packet t * ((1 + (exp t - 1) / gap (exp t - 1)) / 2) := by
+  have hu := u_pos ht
+  rw [(u_deriv ht).deriv, SaddleReal.packet]
+  field_simp
+theorem packet_one (ht : 0 < t) : 1 ≤ SaddleReal.packet t := by
+  rw [SaddleReal.packet, le_div_iff₀ (SaddleReal.pos_y ht)]
+  have e := mul_le_mul_of_nonneg_right (Real.add_one_le_exp (-t)) (exp_pos t).le
+  rw [← exp_add,neg_add_cancel,exp_zero] at e
+  linarith
+theorem gap_fraction (ht : 0 < t) :
+    (exp t - 1) / gap (exp t - 1) ≤ √t := by
+  have hy := SaddleReal.pos_y ht
+  have hg := gap_pos hy
+  have h := packet_one ht
+  rw [SaddleReal.packet, le_div_iff₀ hy, one_mul] at h
+  rw [Real.le_sqrt (by positivity) ht.le, div_pow, div_le_iff₀ (by positivity), gap_sq hy]
+  nlinarith [mul_le_mul_of_nonneg_right h hy.le, mul_pos ht hy]
+theorem root_estimate (ht : 0 < t) (h1 : t ≤ 1) :
+    1/2 ≤ t * deriv u t / u t ∧ t * deriv u t / u t ≤ 1/2 + 3/2 * √t := by
+  rw [root_identity ht]
+  have hq := div_nonneg (SaddleReal.pos_y ht).le (gap_pos (SaddleReal.pos_y ht)).le
+  have hp := packet_one ht
+  have he := gap_fraction ht
+  have hst : t ≤ √t := (Real.le_sqrt ht.le ht.le).mpr (by nlinarith)
+  constructor
+  · nlinarith [mul_nonneg (show 0 ≤ SaddleReal.packet t by linarith) hq]
+  · have h := mul_le_mul (SaddleFamily.packet_linear ht) he hq
+      (show 0 ≤ 1+t by positivity)
+    nlinarith [SaddleFamily.packet_linear ht,
+      mul_le_mul_of_nonneg_right h1 (Real.sqrt_nonneg t)]
+theorem root_bigO :
+    (fun t : ℝ => t * deriv u t / u t - 1/2) =O[𝓝[>] 0] Real.sqrt := by
+  refine Asymptotics.isBigO_iff.mpr ⟨3/2, ?_⟩
+  filter_upwards [self_mem_nhdsWithin,
+    mem_nhdsWithin_of_mem_nhds (gt_mem_nhds (show (0:ℝ) < 1 by norm_num))] with t ht ht'
+  obtain ⟨a,b⟩ := root_estimate ht (le_of_lt ht')
+  rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg (sub_nonneg.mpr a),
+    abs_of_nonneg (Real.sqrt_nonneg t)]
+  linarith
+theorem y_factor (ht : 0 < t) : exp t - 1 = u t ^ 2 * rho t := by
+  have hp : u t * V (exp t - 1) = -(exp t - 1) :=
+    (root_relations (SaddleReal.pos_y ht)).2.1
+  have hu := u_pos ht
+  rw [rho, pow_two, mul_assoc, mul_div_cancel₀ _ hu.ne', mul_neg, hp, neg_neg]
+theorem cycle_factor (ht : 0 < t) {j : ℕ} (hj : j % 2 = 0) :
+    cycle (exp t - 1) j = u t ^ j * (1 + rho t ^ j) := by
+  have hy := SaddleReal.pos_y ht
+  have h : rho t ^ 2 = (V (exp t - 1) / u t)^2 := by rw [rho,neg_div,neg_sq]
+  rw [cycle_trace, trace_roots hy, show j = 2 * (j/2) by omega]
+  change u t ^ (2*(j/2)) + V (exp t-1) ^ (2*(j/2)) = _
+  rw [even_factor (u_pos ht) h, pow_mul (rho t)]
+def correction (l : ℕ) (g : List ℕ) (q : ℝ) :=
+  q^l * (g.map fun j => 1 + q^j).prod
+theorem correction_cons (l j : ℕ) (g : List ℕ) (q : ℝ) :
+    correction l (j::g) q = (1 + q^j) * correction l g q := by
+  simp only [correction, List.map_cons, List.prod_cons]
+  ring
+theorem correction_pos (l : ℕ) (g : List ℕ) {q : ℝ} (hq : 0 < q) :
+    0 < correction l g q := by
+  induction g with
+  | nil => simpa [correction] using pow_pos hq l
+  | cons j g ih =>
+    rw [correction_cons]
+    exact mul_pos (by positivity) ih
+theorem correction_mono (l : ℕ) (g : List ℕ) :
+    MonotoneOn (correction l g) (Ioi (0 : ℝ)) := by
+  intro q hq r hr h
+  induction g with
+  | nil => simpa [correction] using pow_le_pow_left₀ (le_of_lt hq) h l
+  | cons j g ih =>
+    rw [correction_cons, correction_cons]
+    exact mul_le_mul (add_le_add_right (pow_le_pow_left₀ (le_of_lt hq) h j) 1) ih
+      (correction_pos l g hq).le (add_nonneg zero_le_one (pow_nonneg (le_of_lt hr) j))
+theorem family_factor (l : ℕ) (g : List ℕ) (hg : SaddleFamily.even g) (ht : 0 < t) :
+    (exp t - 1)^l * coverProduct (exp t - 1) g =
+      u t ^ (2*l + g.sum) * correction l g (rho t) := by
+  induction g with
+  | nil =>
+    simp only [correction, List.map_nil, List.prod_nil, List.sum_nil, Nat.add_zero,
+      coverProduct, mul_one]
+    rw [y_factor ht, mul_pow, pow_mul]
+  | cons j g ih =>
+    have e := ih (fun k hk => hg k (List.mem_cons_of_mem j hk))
+    change (exp t - 1)^l * (cycle (exp t-1) j * coverProduct (exp t-1) g) = _
+    rw [cycle_factor ht (hg j List.mem_cons_self).1, mul_left_comm, e, correction_cons,
+      List.sum_cons, show 2*l + (j + g.sum) = j + (2*l + g.sum) by omega, pow_add]
+    ring
+theorem field_difference (l : ℕ) (g : List ℕ) (hg : SaddleFamily.even g)
+    {n : ℕ} (hn : 2*l + g.sum = n) (z : ℝ) :
+    SaddleFamily.field l g z - n * log (u (exp z)) =
+      log (correction l g (rho (exp z))) := by
+  have ht := exp_pos z
+  unfold SaddleFamily.field
+  dsimp only
+  rw [family_factor l g hg ht, hn,
+    Real.log_mul (pow_pos (u_pos ht) n).ne' (correction_pos l g (rho_bounds ht).1).ne',
+    log_pow, add_sub_cancel_left]
+theorem difference_anti (l : ℕ) (g : List ℕ) (hg : SaddleFamily.even g)
+    {n : ℕ} (hn : 2*l + g.sum = n) :
+    Antitone (SaddleFamily.field l g - fun z => (n:ℝ) * log (u (exp z))) := by
+  intro a b hab
+  rw [Pi.sub_apply, Pi.sub_apply, field_difference l g hg hn, field_difference l g hg hn]
+  have ha := (rho_bounds (exp_pos a)).1
+  have hb := (rho_bounds (exp_pos b)).1
+  exact log_le_log (correction_pos l g hb)
+    (correction_mono l g hb ha (rho_strict.antitoneOn (exp_pos a) (exp_pos b)
+      (exp_le_exp.mpr hab)))
+theorem leading_deriv (n : ℕ) (z : ℝ) :
+    HasDerivAt (fun x => (n:ℝ) * log (u (exp x)))
+      (n * (exp z * deriv u (exp z) / u (exp z))) z := by
+  have hu := (u_deriv (exp_pos z)).differentiableAt.hasDerivAt
+  have h := (hu.comp z (hasDerivAt_exp z)).log (u_pos (exp_pos z)).ne'
+  rw [mul_comm (exp z)]
+  exact h.const_mul (n:ℝ)
+theorem field_root_bound (l : ℕ) (g : List ℕ) (hg : SaddleFamily.even g)
+    {n : ℕ} (hn : 0 < n) (hn' : 2*l + g.sum = n) (ht : 0 < t) :
+    deriv (SaddleFamily.field l g) (log t) / n ≤ t * deriv u t / u t := by
+  have h := (difference_anti l g hg hn').deriv_nonpos (x := log t)
+  have hf : DifferentiableAt ℝ (SaddleFamily.field l g) (log t) := by
+    obtain ⟨P,_,_,_,e⟩ := SaddleFamily.data l g hg (by omega)
+    rw [← e]
+    exact (SaddleReal.psi_deriv P _).differentiableAt
+  have d := leading_deriv n (log t)
+  rw [deriv_sub hf d.differentiableAt, d.deriv, exp_log ht] at h
+  rw [div_le_iff₀ (by positivity), mul_comm _ (n:ℝ)]
+  exact sub_nonpos.mp h
+theorem field_estimate (l : ℕ) (g : List ℕ) (hg : SaddleFamily.even g)
+    {n : ℕ} (hn : 0 < n) (hn' : 2*l + g.sum = n) (ht : 0 < t) (h1 : t ≤ 1) :
+    1/2 ≤ deriv (SaddleFamily.field l g) (log t) / n ∧
+    deriv (SaddleFamily.field l g) (log t) / n ≤ 1/2 + 3/2 * √t := by
+  refine ⟨?_,(field_root_bound l g hg hn hn' ht).trans (root_estimate ht h1).2⟩
+  have h := ((SaddleFamily.real_axis l g hg hn hn').2.2.2 (log t)).1
+  rw [exp_log ht] at h
+  rw [le_div_iff₀ (by positivity)]
+  have e := mul_le_mul_of_nonneg_left (packet_one ht) (show 0 ≤ (n:ℝ) by positivity)
+  linarith
+theorem field_uniform :
+    ∀ᶠ t : ℝ in 𝓝[>] 0, ∀ (l : ℕ) (g : List ℕ), SaddleFamily.even g →
+      ∀ n : ℕ, 0 < n → 2*l + g.sum = n →
+      |deriv (SaddleFamily.field l g) (log t) / n - 1/2| ≤ 3/2 * √t := by
+  filter_upwards [self_mem_nhdsWithin,
+    mem_nhdsWithin_of_mem_nhds (gt_mem_nhds (show (0:ℝ) < 1 by norm_num))] with t ht ht'
+  intro l g hg n hn hn'
+  obtain ⟨a,b⟩ := field_estimate l g hg hn hn' ht (le_of_lt ht')
+  rw [abs_of_nonneg (sub_nonneg.mpr a)]
+  linarith
+theorem field_bigO (l : ℕ) (g : List ℕ) (hg : SaddleFamily.even g)
+    {n : ℕ} (hn : 0 < n) (hn' : 2*l + g.sum = n) :
+    (fun t : ℝ => deriv (SaddleFamily.field l g) (log t) / n - 1/2)
+      =O[𝓝[>] 0] Real.sqrt := by
+  refine Asymptotics.isBigO_iff.mpr ⟨3/2, ?_⟩
+  filter_upwards [field_uniform] with t h
+  rw [Real.norm_eq_abs, Real.norm_eq_abs, abs_of_nonneg (Real.sqrt_nonneg t)]
+  exact h l g hg n hn hn'
+theorem saddle_floor (l : ℕ) (g : List ℕ) (hg : SaddleFamily.even g)
+    {n : ℕ} (hn : 0 < n) (hn' : 2*l + g.sum = n) {a z : ℝ}
+    (ha : 1/2 < a) (hz : n * a ≤ deriv (SaddleFamily.field l g) z) :
+    0 < min 1 (((2*a-1)/3)^2) ∧ min 1 (((2*a-1)/3)^2) ≤ exp z := by
+  have ha' : 0 < (2*a-1)/3 := by linarith
+  refine ⟨lt_min zero_lt_one (sq_pos_of_pos ha'),?_⟩
+  by_cases h : exp z ≤ 1
+  · have e := (field_estimate l g hg hn hn' (exp_pos z) h).2
+    rw [log_exp] at e
+    have d : a ≤ deriv (SaddleFamily.field l g) z / n := by
+      rw [le_div_iff₀ (by positivity), mul_comm]
+      exact hz
+    exact min_le_of_right_le ((Real.le_sqrt ha'.le (exp_pos z).le).mp (by linarith))
+  · exact min_le_of_left_le (le_of_not_ge h)
+end
+end Coupon.RootSmall
+namespace Coupon.PoissonWindow
+open Real Set Filter RootSmall
+open scoped Topology
+noncomputable section
+variable {t a q : ℝ}
+theorem identities (ht : 0 < t) :
+    u t = exp t - rho t ∧ rho t * exp t = 1-rho t+(rho t)^2 := by
+  have su : u t + LogSwitch.V (exp t-1) = exp t - 1 :=
+    (LogSwitch.root_relations (SaddleReal.pos_y ht)).1
+  have v : rho t * u t = -LogSwitch.V (exp t-1) :=
+    div_mul_cancel₀ _ (u_pos ht).ne'
+  have p := y_factor ht
+  have a : u t * rho t = 1 - rho t := by
+    apply mul_left_cancel₀ (u_pos ht).ne'
+    linarith
+  have b : u t = exp t - rho t := by linarith
+  exact ⟨b,by rw [b] at a; linarith⟩
+theorem bounds (ht : 0 < t) :
+    rho t ≤ exp (-t) ∧ exp (-t)-rho t ≤ exp (-t)^2 ∧
+      exp (-t)*u t = 1 - exp (-t)*rho t := by
+  obtain ⟨a,b⟩ := identities ht
+  obtain ⟨p,l⟩ := rho_bounds ht
+  have e : exp (-t) * exp t = 1 := by rw [← exp_add];simp
+  have x : rho t ≤ exp (-t) := by
+    apply (mul_le_mul_iff_left₀ (exp_pos t)).mp
+    rw [b,e]
+    nlinarith
+  refine ⟨x,?_,by rw [a,mul_sub,e]⟩
+  have r : rho t = (1-rho t+(rho t)^2)*exp (-t) := by
+    rw [← b,mul_assoc,mul_comm (exp t),e,mul_one]
+  nlinarith [mul_le_mul_of_nonneg_right x (exp_pos (-t)).le,
+    mul_nonneg (sq_nonneg (rho t)) (exp_pos (-t)).le]
+theorem log_small (hb : a ≤ 1/2) :
+    |log (1-a)+a| ≤ 2*a^2 := by
+  have p : 0 < 1-a := by linarith
+  have l := log_le_sub_one_of_pos (inv_pos.mpr p)
+  rw [Real.log_inv] at l
+  have e : (1-a)⁻¹-1 ≤ a+2*a^2 := by
+    rw [sub_le_iff_le_add,inv_le_iff_one_le_mul₀ p]
+    nlinarith [mul_nonneg (sq_nonneg a) (show 0 ≤ 1-2*a by linarith)]
+  exact abs_le.mpr ⟨by linarith,by linarith [log_le_sub_one_of_pos p,sq_nonneg a]⟩
+theorem single (ht : 0 < t) (hq : exp (-t) ≤ 1/2) :
+    |log (exp (-t)*u t)+exp (-t)^2| ≤ 2*exp (-t)^3 := by
+  obtain ⟨x,y,z⟩ := bounds ht
+  have p := exp_pos (-t)
+  have r := (rho_bounds ht).1
+  have l := mul_le_mul_of_nonneg_left x p.le
+  have e : exp (-t)*rho t ≤ 1/2 := by nlinarith
+  have h := abs_le.mp (log_small e)
+  have g : (exp (-t)*rho t)^2 ≤ (exp (-t)^2)^2 :=
+    pow_le_pow_left₀ (mul_pos p r).le (by linarith) _
+  have g' := mul_le_mul_of_nonneg_left hq (pow_nonneg p.le 3)
+  rw [z]
+  exact abs_le.mpr ⟨by linarith [h.1,pow_pos p 3],
+    by linarith [h.2,mul_le_mul_of_nonneg_left y p.le,pow_pos p 3]⟩
+theorem factors (g : List ℕ) (hg : ∀ j ∈ g, 4 ≤ j) (hp : 0 < q) (hq : q ≤ 1) :
+    0 ≤ log (correction 0 g q) ∧ log (correction 0 g q) ≤ g.sum*q^4 := by
+  induction g with
+  | nil => simp [correction]
+  | cons j g ih =>
+    obtain ⟨l,u⟩ := ih (fun k hk => hg k (by simp [hk]))
+    have a : 4 ≤ j := hg j (by simp)
+    have e := pow_le_pow_of_le_one hp.le hq a
+    have z := mul_le_mul_of_nonneg_right
+      (show (1:ℝ) ≤ j by exact_mod_cast (show 1 ≤ j by omega)) (pow_nonneg hp.le 4)
+    rw [correction_cons,Real.log_mul (by positivity) (correction_pos _ _ hp).ne',
+      List.sum_cons,Nat.cast_add]
+    constructor
+    · exact add_nonneg (Real.log_nonneg (by linarith [pow_pos hp j])) l
+    · linarith [Real.log_le_sub_one_of_pos (show 0 < 1+q^j by positivity)]
+def poisson (g : List ℕ) (t : ℝ) := exp (-(g.sum:ℝ)*t) * LogSwitch.coverProduct (exp t-1) g
+theorem normalize {g : List ℕ} (hg : SaddleFamily.even g) (ht : 0 < t) :
+    poisson g t = (exp (-t)*u t)^g.sum * correction 0 g (rho t) := by
+  have h := family_factor 0 g hg ht
+  simp only [pow_zero,one_mul,Nat.mul_zero,Nat.zero_add] at h
+  rw [poisson,h,mul_pow,← Real.exp_natCast_mul,neg_mul,mul_neg,mul_assoc]
+theorem estimate {g : List ℕ} (hg : SaddleFamily.even g) (hl : ∀ j ∈ g, 4 ≤ j)
+    (ht : 0 < t) (hq : exp (-t) ≤ 1/2) :
+    0 < poisson g t ∧
+      |log (poisson g t) + g.sum*exp (-t)^2| ≤ 3*g.sum*exp (-t)^3 := by
+  have p := exp_pos (-t)
+  have r := (rho_bounds ht).1
+  have s := (rho_bounds ht).2
+  have q := (bounds ht).1
+  have v := correction_pos 0 g r
+  have w := u_pos ht
+  rw [normalize hg ht]
+  refine ⟨by positivity,?_⟩
+  rw [Real.log_mul (by positivity) v.ne',Real.log_pow]
+  have k := mul_le_mul_of_nonneg_left (single ht hq) (Nat.cast_nonneg (α := ℝ) g.sum)
+  rw [← abs_of_nonneg (Nat.cast_nonneg (α := ℝ) g.sum), ← abs_mul] at k
+  obtain ⟨lo,hi⟩ := factors g hl r s.le
+  have l : rho t^4 ≤ exp (-t)^3 :=
+    (pow_le_pow_left₀ r.le q 4).trans (pow_le_pow_of_le_one p.le (by linarith) (by decide))
+  have e := hi.trans (mul_le_mul_of_nonneg_left l (Nat.cast_nonneg _))
+  rw [abs_of_nonneg (Nat.cast_nonneg (α := ℝ) g.sum)] at k
+  have m : 0 ≤ (g.sum:ℝ)*exp (-t)^3 := by positivity
+  exact abs_le.mpr ⟨by linarith [(abs_le.mp k).1], by linarith [(abs_le.mp k).2]⟩
+theorem increase {x y : ℝ} (hx : x ≤ 0) (h : y ≤ x) : exp x - exp y ≤ x-y := by
+  have m := mul_le_mul_of_nonneg_left (Real.add_one_le_exp (y-x)) (exp_pos x).le
+  rw [← exp_add,show x+(y-x) = y by ring] at m
+  have k := mul_le_mul_of_nonneg_right (exp_le_one_iff.mpr hx) (sub_nonneg.mpr h)
+  linarith
+theorem approximate {g : List ℕ} (hg : SaddleFamily.even g) (hl : ∀ j ∈ g, 4 ≤ j)
+    (ht : 0 < t) (hq : exp (-t) ≤ 1/3) :
+    |poisson g t - exp (-(g.sum:ℝ)*exp (-t)^2)| ≤ 3*g.sum*exp (-t)^3 := by
+  obtain ⟨p,e⟩ := estimate hg hl ht (by linarith)
+  rw [← sub_neg_eq_add] at e
+  have l : (g.sum:ℝ)*exp (-t)^2 ≥ 0 := by positivity
+  have u : log (poisson g t) ≤ 0 := by
+    linarith [(abs_le.mp e).2,mul_le_mul_of_nonneg_left hq l]
+  rw [neg_mul,← exp_log p]
+  rcases le_total (log (poisson g t)) (-((g.sum:ℝ)*exp (-t)^2)) with h|h
+  · rw [abs_sub_comm,abs_of_nonneg (sub_nonneg.mpr (exp_le_exp.mpr h))]
+    exact (increase (neg_nonpos.mpr l) h).trans (by linarith [(abs_le.mp e).1])
+  · rw [abs_of_nonneg (sub_nonneg.mpr (exp_le_exp.mpr h))]
+    exact (increase u h).trans (abs_le.mp e).2
+end
+end Coupon.PoissonWindow
+namespace Coupon.RolleZeros
+open Filter Set
+open scoped Topology
+abbrev Domains := ℕ → Set ℝ
+abbrev Field := ℕ → ℝ → ℝ
+abbrev Frame := ℕ → Field
+def along (I : Domains) : Filter (ℕ × ℝ) :=
+  (atTop : Filter ℕ).bind fun n => (𝓟 (I n)).map (Prod.mk n)
+theorem along_iff (I : Domains) (p : ℕ × ℝ → Prop) :
+    (∀ᶠ t in along I, p t) ↔ ∀ᶠ n in atTop, ∀ x ∈ I n, p (n,x) := by
+  simp only [along, eventually_bind, eventually_map, eventually_principal]
+def Limit (I : Domains) (c : ℝ) (h : Field) :=
+  Tendsto (fun t : ℕ × ℝ => h t.1 t.2) (along I) (𝓝 c)
+def Euler (I : Domains) (h k : Field) :=
+  ∀ᶠ t in along I, HasDerivAt (h t.1) (k t.1 t.2 / t.2) t.2
+def Jet (I : Domains) : ℕ → ℝ → Field → Prop
+  | 0, c, h => Limit I c h
+  | m+1, c, h => Limit I c h ∧ ∃ k, Euler I h k ∧ Jet I m 0 k
+variable {I : Domains} {m : ℕ} {c d : ℝ} {h g : Field}
+theorem jet_limit (u : Jet I m c h) : Limit I c h := by
+  cases m with
+  | zero => exact u
+  | succ m => exact u.1
+theorem jet_trim (u : Jet I (m+1) c h) : Jet I m c h := by
+  induction m generalizing c h with
+  | zero => exact jet_limit u
+  | succ m ih =>
+    obtain ⟨l, k, e, v⟩ := u
+    exact ⟨l, k, e, ih v⟩
+theorem jet_const (I : Domains) (m : ℕ) (c : ℝ) :
+    Jet I m c (fun _ _ => c) := by
+  induction m generalizing c with
+  | zero => exact tendsto_const_nhds
+  | succ m ih =>
+    refine ⟨tendsto_const_nhds, fun _ _ => (0 : ℝ), ?_, ih 0⟩
+    exact Eventually.of_forall fun t => by simpa using hasDerivAt_const t.2 c
+theorem jet_add (u : Jet I m c h) (v : Jet I m d g) :
+    Jet I m (c+d) (fun n x => h n x + g n x) := by
+  induction m generalizing c d h g with
+  | zero => exact Tendsto.add (jet_limit u) (jet_limit v)
+  | succ m ih =>
+    obtain ⟨l, k, e, p⟩ := u
+    obtain ⟨l', k', e', p'⟩ := v
+    refine ⟨Tendsto.add l l', fun n x => k n x + k' n x, ?_, by simpa using ih p p'⟩
+    exact (e.and e').mono fun t a => by
+      rw [add_div]
+      exact a.1.add a.2
+theorem jet_mul (u : Jet I m c h) (v : Jet I m d g) :
+    Jet I m (c*d) (fun n x => h n x * g n x) := by
+  induction m generalizing c d h g with
+  | zero => exact Tendsto.mul (jet_limit u) (jet_limit v)
+  | succ m ih =>
+    have u' := jet_trim u
+    have v' := jet_trim v
+    obtain ⟨l, k, e, p⟩ := u
+    obtain ⟨l', k', e', p'⟩ := v
+    refine ⟨Tendsto.mul l l', fun n x => k n x * g n x + h n x * k' n x,
+      ?_, by simpa using jet_add (ih p v') (ih u' p')⟩
+    exact (e.and e').mono fun t a => by
+      rw [show (k t.1 t.2 * g t.1 t.2 + h t.1 t.2 * k' t.1 t.2) / t.2 =
+        k t.1 t.2 / t.2 * g t.1 t.2 + h t.1 t.2 * (k' t.1 t.2 / t.2) by ring]
+      exact a.1.mul a.2
+theorem jet_div (u : Jet I m c h) (v : Jet I m d g) (hd : d ≠ 0) :
+    Jet I m (c/d) (fun n x => h n x / g n x) := by
+  induction m generalizing c d h g with
+  | zero => exact Tendsto.div (jet_limit u) (jet_limit v) hd
+  | succ m ih =>
+    have u' := jet_trim u
+    have v' := jet_trim v
+    obtain ⟨l, k, e, p⟩ := u
+    obtain ⟨l', k', e', p'⟩ := v
+    refine ⟨Tendsto.div l l' hd,
+      fun n x => k n x / g n x + (-1) * ((h n x / g n x) * (k' n x / g n x)), ?_, ?_⟩
+    · have nz := Tendsto.eventually_ne l' hd
+      exact ((e.and e').and nz).mono fun t a => by
+        rw [show (k t.1 t.2 / g t.1 t.2 + (-1) * ((h t.1 t.2 / g t.1 t.2) *
+          (k' t.1 t.2 / g t.1 t.2))) / t.2 =
+          (k t.1 t.2 / t.2 * g t.1 t.2 - h t.1 t.2 * (k' t.1 t.2 / t.2)) /
+          g t.1 t.2 ^ 2 by
+            have hn : g t.1 t.2 ≠ 0 := a.2
+            simp only [div_eq_mul_inv]
+            field_simp
+            ring]
+        exact a.1.1.div a.1.2 a.2
+    · simpa using jet_add (ih p v' hd)
+        (jet_mul (jet_const I m (-1)) (jet_mul (ih u' v' hd) (ih p' v' hd)))
+def Good (I : Domains) (r : ℕ) (H : Frame) :=
+  ∀ j ≤ r, Jet I r 1 (H j)
+noncomputable def mix (r : ℕ) (H : Frame) (c : ℕ → ℝ) (n : ℕ) (x : ℝ) :=
+  ∑ j ∈ Finset.range (r+1), c j * x^j * H j n x
+noncomputable def next (a : ℕ → ℝ) (j : ℕ) := ((j+1 : ℕ) : ℝ) * a (j+1)
+noncomputable def normalized (r : ℕ) (H : Frame) (c : ℕ → ℝ) (n : ℕ) (x : ℝ) :=
+  (∑ j ∈ Finset.range (r+1), c (j+1) * x^(j+1) * (H (j+1) n x / H 0 n x)) + c 0
+theorem normalized_zero {r n : ℕ} {H : Frame} {a : ℕ → ℝ} {x : ℝ}
+    (hne : H 0 n x ≠ 0) (hz : mix (r+1) H a n x = 0) :
+    normalized r H a n x = 0 := by
+  unfold mix at hz
+  rw [Finset.sum_range_succ'] at hz
+  have h := congrArg (fun y => y / H 0 n x) hz
+  simp only [add_div, zero_div, pow_zero, mul_one,
+    mul_div_cancel_right₀ _ hne] at h
+  simpa only [normalized, div_eq_mul_inv, Finset.sum_mul, mul_assoc] using h
+theorem term_derivative {x : ℝ} (hx : 0 < x) (j : ℕ) (c k : ℝ) (f : ℝ → ℝ)
+    (hf : HasDerivAt f (k/x) x) :
+    HasDerivAt (fun y => c * y^(j+1) * f y)
+      (((j+1 : ℕ) : ℝ) * c * x^j * (f x + k / ((j+1 : ℕ) : ℝ))) x := by
+  have hp := ((hasDerivAt_id' x).pow (j+1)).const_mul c
+  have he : c * (↑(j+1) * x ^ (j+1-1) * 1) * f x + c * x ^ (j+1) * (k / x) =
+      ((j+1 : ℕ) : ℝ) * c * x^j * (f x + k / ((j+1 : ℕ) : ℝ)) := by
+    rw [pow_succ, Nat.add_sub_cancel]
+    have hj : ((j+1 : ℕ) : ℝ) ≠ 0 := by positivity
+    field_simp
+  rw [← he]
+  exact hp.mul hf
+theorem descent {r : ℕ} {H : Frame} (hp : ∀ n, ∀ x ∈ I n, 0 < x)
+    (u : Good I (r+1) H) :
+    ∃ G : Frame, Good I r G ∧
+      ∀ᶠ n in atTop, ∀ x ∈ I n, H 0 n x ≠ 0 ∧ ∀ a : ℕ → ℝ,
+        HasDerivAt (normalized r H a n) (mix r G (next a) n x) x := by
+  have jets (j : ℕ) : ∃ k : Field, j ≤ r →
+      Euler I (fun n x => H (j+1) n x / H 0 n x) k ∧ Jet I r 0 k := by
+    by_cases hj : j ≤ r
+    · have v := jet_div (u (j+1) (by omega)) (u 0 (by omega)) one_ne_zero
+      obtain ⟨k, e⟩ := v.2
+      exact ⟨k, fun _ => e⟩
+    · exact ⟨fun _ _ => 0, fun h => False.elim (hj h)⟩
+  choose K hk using jets
+  let G : Frame := fun j n x => H (j+1) n x / H 0 n x + K j n x / ((j+1 : ℕ) : ℝ)
+  refine ⟨G, ?_, ?_⟩
+  · intro j hj
+    have v := jet_trim (jet_div (u (j+1) (by omega)) (u 0 (by omega)) one_ne_zero)
+    have p := jet_div (hk j hj).2 (jet_const I r ((j+1 : ℕ) : ℝ)) (by positivity)
+    simpa [G] using jet_add v p
+  · have all : ∀ᶠ t in along I, ∀ j ∈ Finset.range (r+1),
+        HasDerivAt (fun x => H (j+1) t.1 x / H 0 t.1 x) (K j t.1 t.2 / t.2) t.2 := by
+      rw [eventually_all_finset]
+      exact fun j hj => (hk j (by simpa using Finset.mem_range.mp hj)).1
+    have nz := Tendsto.eventually_ne (jet_limit (u 0 (by omega))) one_ne_zero
+    apply ((along_iff I _).mp (nz.and all)).mono
+    intro n hn x hx
+    refine ⟨(hn x hx).1, fun a => ?_⟩
+    unfold normalized mix
+    apply HasDerivAt.add_const
+    apply HasDerivAt.fun_sum
+    intro j hj
+    exact term_derivative (hp n x hx) j (a (j+1)) (K j n x)
+      (fun y => H (j+1) n y / H 0 n y) ((hn x hx).2 j hj)
+def Roots (J : Set ℝ) (f : ℝ → ℝ) (p : ℕ) (x : ℕ → ℝ) : Prop :=
+  (∀ i < p, x i ∈ J ∧ f (x i) = 0) ∧ ∀ i, i+1 < p → x i < x (i+1)
+def Between (p : ℕ) (x y : ℕ → ℝ) := ∀ i < p, y i ∈ Ioo (x i) (x (i+1))
+theorem rolle_step {p : ℕ} {J : Set ℝ} {f F g : ℝ → ℝ} {x : ℕ → ℝ}
+    (hc : J.OrdConnected) (hx : Roots J f (p+1) x)
+    (hz : ∀ t ∈ J, f t = 0 → F t = 0)
+    (hd : ∀ t ∈ J, HasDerivAt F (g t) t) :
+    ∃ y, Roots J g p y ∧ Between p x y := by
+  have sub (i : ℕ) (hi : i < p) : Icc (x i) (x (i+1)) ⊆ J :=
+    hc.out (hx.1 i (by omega)).1 (hx.1 (i+1) (by omega)).1
+  have gap (i : ℕ) : ∃ t, i < p → t ∈ Ioo (x i) (x (i+1)) ∧ g t = 0 := by
+    by_cases hi : i < p
+    · have h1 := hx.1 i (by omega)
+      have h2 := hx.1 (i+1) (by omega)
+      obtain ⟨t, ht, htg⟩ := exists_hasDerivAt_eq_zero (f := F) (f' := g)
+        (hx.2 i (by omega))
+        (fun z h => (hd z (sub i hi h)).continuousAt.continuousWithinAt)
+        ((hz _ h1.1 h1.2).trans (hz _ h2.1 h2.2).symm)
+        (fun z h => hd z (sub i hi (Ioo_subset_Icc_self h)))
+      exact ⟨t, fun _ => ⟨ht, htg⟩⟩
+    · exact ⟨0, fun h => False.elim (hi h)⟩
+  choose y hy using gap
+  refine ⟨y, ⟨?_, ?_⟩, fun i hi => (hy i hi).1⟩
+  · exact fun i hi => ⟨sub i hi (Ioo_subset_Icc_self (hy i hi).1), (hy i hi).2⟩
+  · exact fun i hi => lt_trans (hy i (by omega)).1.2 (hy (i+1) hi).1.1
+theorem mix_step {r p n : ℕ} {H G : Frame} {x : ℕ → ℝ} {a : ℕ → ℝ}
+    (hc : (I n).OrdConnected) (hx : Roots (I n) (mix (r+1) H a n) (p+1) x)
+    (hd : ∀ t ∈ I n, H 0 n t ≠ 0 ∧ ∀ b : ℕ → ℝ,
+      HasDerivAt (normalized r H b n) (mix r G (next b) n t) t) :
+    ∃ y, Roots (I n) (mix r G (next a) n) p y ∧ Between p x y :=
+  rolle_step hc hx (fun t ht z => normalized_zero (hd t ht).1 z)
+    (fun t ht => (hd t ht).2 a)
+theorem zero_bound {r : ℕ} {H : Frame} (hc : ∀ n, (I n).OrdConnected)
+    (hp : ∀ n, ∀ x ∈ I n, 0 < x) (u : Good I r H) :
+    ∀ᶠ n in atTop, ∀ a x, Roots (I n) (mix r H a n) (r+2) x → ∀ i ≤ r, a i = 0 := by
+  induction r generalizing H with
+  | zero =>
+    have nz := Tendsto.eventually_ne (jet_limit (u 0 (by omega))) one_ne_zero
+    apply ((along_iff I _).mp nz).mono
+    intro n hn a x hx i hi
+    obtain ⟨hm, hz⟩ := hx.1 0 (by omega)
+    have hnz : H 0 n (x 0) ≠ 0 := hn _ hm
+    simpa [mix, show i = 0 by omega, hnz] using hz
+  | succ r ih =>
+    obtain ⟨G, hG, hd⟩ := descent hp u
+    apply (hd.and (ih hG)).mono
+    intro n hn a x hx
+    obtain ⟨y, hy, _⟩ := mix_step (hc n) hx hn.1
+    have tail (j : ℕ) (hj : j ≤ r) : a (j+1) = 0 := by
+      have h := hn.2 _ y hy j hj
+      exact (mul_eq_zero.mp h).resolve_left (by positivity)
+    intro i hi
+    cases i with
+    | succ j => exact tail j (by omega)
+    | zero =>
+      obtain ⟨hm, hz⟩ := hx.1 0 (by omega)
+      have eq := normalized_zero (hn.1 _ hm).1 hz
+      unfold normalized at eq
+      rw [Finset.sum_eq_zero (fun j hj => by
+        rw [tail j (by simpa using Finset.mem_range.mp hj), zero_mul, zero_mul]), zero_add] at eq
+      exact eq
+def Cluster (I : Domains) (F : Field) (p : ℕ) (z : ℝ) :=
+  ∃ x : ℕ → ℕ → ℝ, (∀ᶠ n in atTop, Roots (I n) (F n) p (x n)) ∧
+    ∀ i < p, Tendsto (fun n => x n i) atTop (𝓝 z)
+noncomputable def poly (r : ℕ) (c : ℕ → ℝ) (x : ℝ) :=
+  ∑ j ∈ Finset.range (r+1), c j * x^j
+theorem poly_deriv (r : ℕ) (a : ℕ → ℝ) :
+    deriv (poly (r+1) a) = poly r (next a) := by
+  have h : poly (r+1) a = fun x =>
+      (∑ j ∈ Finset.range (r+1), a (j+1) * x^(j+1)) + a 0 := by
+    funext x
+    unfold poly
+    rw [Finset.sum_range_succ']
+    simp
+  rw [h]
+  funext x
+  apply HasDerivAt.deriv
+  unfold poly
+  apply HasDerivAt.add_const
+  apply HasDerivAt.fun_sum
+  intro j _
+  have e : next a j * x^j = a (j+1) * (↑(j+1) * x^(j+1-1)) := by
+    simp only [next, Nat.add_sub_cancel]
+    ring
+  rw [e]
+  exact (hasDerivAt_pow (j+1) x).const_mul _
+theorem sample_limit {z : ℝ} {F : Field} (h : Limit I z F) {x : ℕ → ℝ}
+    (hx : ∀ᶠ n in atTop, x n ∈ I n) : Tendsto (fun n => F n (x n)) atTop (𝓝 z) := by
+  rw [tendsto_def]
+  intro U hU
+  have he : ∀ᶠ p in along I, F p.1 p.2 ∈ U := h hU
+  exact (hx.and ((along_iff I _).mp he)).mono fun n hn => hn.2 _ hn.1
+theorem cluster_root {r p : ℕ} {H : Frame} {a : ℕ → ℕ → ℝ} {b : ℕ → ℝ} {z : ℝ}
+    (u : Good I r H) (ha : ∀ i ≤ r, Tendsto (fun n => a n i) atTop (𝓝 (b i)))
+    (cl : Cluster I (fun n => mix r H (a n) n) (p+1) z) : poly r b z = 0 := by
+  obtain ⟨x, hx, hl⟩ := cl
+  have h0 := hx.mono fun n hn => hn.1 0 (by omega)
+  have hmix : Tendsto (fun n => mix r H (a n) n (x n 0)) atTop (𝓝 (poly r b z)) := by
+    apply tendsto_finsetSum
+    intro i hi
+    have le : i ≤ r := by simpa using Finset.mem_range.mp hi
+    have hf := sample_limit (jet_limit (u i le)) (x := fun n => x n 0)
+      (h0.mono fun _ hn => hn.1)
+    simpa using ((ha i le).mul ((hl 0 (by omega)).pow i)).mul hf
+  have hz : Tendsto (fun n => mix r H (a n) n (x n 0)) atTop (𝓝 (0 : ℝ)) :=
+    tendsto_const_nhds.congr' (h0.mono fun _ hn => hn.2.symm)
+  exact tendsto_nhds_unique hmix hz
+theorem cluster_step {r p : ℕ} {H : Frame} {a : ℕ → ℕ → ℝ} {z : ℝ}
+    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ x ∈ I n, 0 < x)
+    (u : Good I (r+1) H) (cl : Cluster I (fun n => mix (r+1) H (a n) n) (p+1) z) :
+    ∃ G, Good I r G ∧ Cluster I (fun n => mix r G (next (a n)) n) p z := by
+  obtain ⟨x, hx, hl⟩ := cl
+  obtain ⟨G, hG, hd⟩ := descent hp u
+  have pick (n : ℕ) : ∃ y, (Roots (I n) (mix (r+1) H (a n) n) (p+1) (x n) ∧
+      ∀ t ∈ I n, H 0 n t ≠ 0 ∧ ∀ c : ℕ → ℝ,
+        HasDerivAt (normalized r H c n) (mix r G (next c) n t) t) →
+      Roots (I n) (mix r G (next (a n)) n) p y ∧ Between p (x n) y := by
+    classical
+    by_cases h : Roots (I n) (mix (r+1) H (a n) n) (p+1) (x n) ∧
+      ∀ t ∈ I n, H 0 n t ≠ 0 ∧ ∀ c : ℕ → ℝ,
+        HasDerivAt (normalized r H c n) (mix r G (next c) n t) t
+    · obtain ⟨y, hy⟩ := mix_step (hc n) h.1 h.2
+      exact ⟨y, fun _ => hy⟩
+    · exact ⟨fun _ => 0, fun u => False.elim (h u)⟩
+  choose y hy using pick
+  have he := (hx.and hd).mono fun n hn => hy n hn
+  refine ⟨G, hG, y, he.mono (fun _ h => h.1), ?_⟩
+  intro i hi
+  exact tendsto_of_tendsto_of_tendsto_of_le_of_le'
+    (hl i (by omega)) (hl (i+1) (by omega))
+    (he.mono fun n hn => (hn.2 i hi).1.le) (he.mono fun n hn => (hn.2 i hi).2.le)
+theorem iterated_zero (j : ℕ) :
+    (deriv^[j]) (fun _ : ℝ => (0 : ℝ)) = (fun _ : ℝ => (0 : ℝ)) := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    rw [Function.iterate_succ_apply', ih]
+    funext x
+    exact deriv_const x 0
+theorem cluster_multiplicity {r p : ℕ} {H : Frame} {a : ℕ → ℕ → ℝ} {b : ℕ → ℝ} {z : ℝ}
+    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ x ∈ I n, 0 < x)
+    (u : Good I r H) (ha : ∀ i ≤ r, Tendsto (fun n => a n i) atTop (𝓝 (b i)))
+    (cl : Cluster I (fun n => mix r H (a n) n) p z) :
+    ∀ j < p, ((deriv^[j]) (poly r b)) z = 0 := by
+  intro j
+  induction j generalizing r p H a b with
+  | zero =>
+    cases p with
+    | zero => omega
+    | succ p => exact fun _ => cluster_root u ha cl
+  | succ j ih =>
+    intro hj
+    rw [Function.iterate_succ_apply]
+    cases r with
+    | zero =>
+      have he : deriv (poly 0 b) = fun _ : ℝ => (0 : ℝ) := by
+        have h0 : poly 0 b = fun _ : ℝ => b 0 := by funext t; simp [poly]
+        rw [h0]
+        funext x
+        exact deriv_const x _
+      rw [he, iterated_zero]
+    | succ r =>
+      cases p with
+      | zero => omega
+      | succ p =>
+        obtain ⟨G, hG, cG⟩ := cluster_step hc hp u cl
+        rw [poly_deriv]
+        apply ih hG _ cG (by omega)
+        intro i hi
+        exact tendsto_const_nhds.mul (ha (i+1) (by omega))
+noncomputable def eulerD (f : Field) : Field := fun n x => x * deriv (f n) x
+def Small (I : Domains) (r : ℕ) (f : Field) :=
+  (∀ j ≤ r, Limit I 0 ((eulerD^[j]) f)) ∧
+  (∀ j < r, ∀ᶠ t in along I, DifferentiableAt ℝ (((eulerD^[j]) f) t.1) t.2)
+theorem jet_of_small (hp : ∀ n, ∀ x ∈ I n, 0 < x) (u : Small I m h) :
+    Jet I m 0 h := by
+  induction m generalizing h with
+  | zero => exact u.1 0 (by omega)
+  | succ m ih =>
+    refine ⟨u.1 0 (by omega), eulerD h, ?_, ih ?_⟩
+    · have hpos : ∀ᶠ t in along I, 0 < t.2 :=
+        (along_iff I _).mpr (Eventually.of_forall hp)
+      refine ((u.2 0 (by omega)).and hpos).mono fun t ht => ?_
+      have der : DifferentiableAt ℝ (h t.1) t.2 := ht.1
+      rw [eulerD, mul_div_cancel_left₀ _ ht.2.ne']
+      exact der.hasDerivAt
+    · constructor
+      · intro j hj
+        rw [← Function.iterate_succ_apply]
+        exact u.1 (j+1) (by omega)
+      · intro j hj
+        rw [← Function.iterate_succ_apply]
+        exact u.2 (j+1) (by omega)
+theorem good_errors {r : ℕ} {ε : Frame} (hp : ∀ n, ∀ x ∈ I n, 0 < x)
+    (small : ∀ i ≤ r, Small I r (ε i)) :
+    Good I r (fun i n x => 1 + ε i n x) := by
+  intro i hi
+  simpa using jet_add (jet_const I r 1) (jet_of_small hp (small i hi))
+theorem perturbed_monomials {r : ℕ} {ε : Frame}
+    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ x ∈ I n, 0 < x)
+    (small : ∀ i ≤ r, Small I r (ε i)) :
+    (∀ᶠ n in atTop, ∀ (a x : ℕ → ℝ), Roots (I n)
+      (fun y => ∑ i ∈ Finset.range (r+1), a i * y^i * (1 + ε i n y)) (r+2) x →
+        ∀ i ≤ r, a i = 0) ∧
+    (∀ (p : ℕ) (z : ℝ) (a : ℕ → ℕ → ℝ) (b : ℕ → ℝ),
+      (∀ i ≤ r, Tendsto (fun n => a n i) atTop (𝓝 (b i))) →
+      Cluster I (fun n y => ∑ i ∈ Finset.range (r+1), a n i * y^i * (1 + ε i n y)) p z →
+      ∀ j < p, ((deriv^[j]) (poly r b)) z = 0) := by
+  have hg := good_errors hp small
+  exact ⟨zero_bound hc hp hg, fun _ _ _ _ ha cl => cluster_multiplicity hc hp hg ha cl⟩
+end Coupon.RolleZeros
 namespace Coupon
 def Sign (s : Bool) (x : Int) : Prop := if s then 0 < x else x < 0
 def Alt (f : Nat → Int) : Nat → Bool → Nat → Prop
@@ -6104,3 +6921,297 @@ theorem squeeze_words (B : ℝ) {ε : ℝ} (he : 0 < ε) :
   simpa only [expand] using hm
 end
 end Coupon.WordMoment
+namespace Coupon.OmissionLimit
+open Real Finset Filter Isolated Components WordMoment
+open scoped Classical Topology
+noncomputable section
+def center (n d : ℕ) : ℝ := 2*(d:ℝ)/n-log n
+def miss (n d k : ℕ) : ℝ := (1-((k:ℝ)/n))^d
+def err (n d j : ℕ) : ℝ := 2*(2*(j:ℝ))^2 * (d:ℝ) / (n:ℝ)^2
+theorem identity_exp {n : ℕ} (hn : 0 < n) (d j : ℕ) :
+    (n:ℝ)^j * exp (-(d:ℝ)*(2*j/n)) = exp (-center n d)^j := by
+  have p : (0:ℝ) < n := by exact_mod_cast hn
+  have q : (n:ℝ)^j = exp ((j:ℝ)*log n) := by rw [exp_natCast_mul,exp_log p]
+  rw [q,← Real.exp_add, ← Real.exp_natCast_mul,center]
+  congr 1
+  ring
+theorem basic {n k : ℕ} (hn : 0 < n) (hk : k ≤ n) (d : ℕ) :
+    0 ≤ miss n d k ∧ miss n d k ≤ exp (-(d:ℝ)*(k/n)) := by
+  have p : (0:ℝ) < n := by exact_mod_cast hn
+  have u : (k:ℝ)/n ≤ 1 := (div_le_one p).mpr (by exact_mod_cast hk)
+  have l : 1-((k:ℝ)/n) ≤ exp (-((k:ℝ)/n)) := by
+    linarith [Real.add_one_le_exp (-((k:ℝ)/n))]
+  refine ⟨pow_nonneg (sub_nonneg.mpr u) _,?_⟩
+  rw [show -(d:ℝ)*(k/n) = (d:ℝ)*(-((k:ℝ)/n)) by ring, Real.exp_natCast_mul]
+  exact pow_le_pow_left₀ (sub_nonneg.mpr u) l _
+theorem close {n j : ℕ} (hn : 0 < n) (hj : 4*j ≤ n) (d : ℕ) :
+    exp (-center n d)^j * (1-err n d j) ≤ (n:ℝ)^j * miss n d (2*j) := by
+  have p : (0:ℝ) < n := by exact_mod_cast hn
+  have a : 2*(j:ℝ)/n ≤ 1/2 := by
+    rw [div_le_iff₀ p]
+    have u : (4:ℝ)*j ≤ n := by exact_mod_cast hj
+    linarith
+  have l := (abs_le.mp (PoissonWindow.log_small a)).1
+  have pos : 0 < 1-2*(j:ℝ)/n := by linarith
+  have h : -(d:ℝ)*(2*j/n) - err n d j ≤ (d:ℝ)*log (1-2*j/n) := by
+    unfold err
+    convert mul_le_mul_of_nonneg_left
+      (show -(2*(j:ℝ)/n)-2*(2*(j:ℝ)/n)^2 ≤ log (1-2*j/n) by linarith)
+      (Nat.cast_nonneg (α := ℝ) d) using 1
+    ring
+  rw [← identity_exp hn, mul_assoc]
+  apply mul_le_mul_of_nonneg_left _ (by positivity)
+  unfold miss
+  rw [Nat.cast_mul,Nat.cast_ofNat, ← Real.exp_log pos, ← Real.exp_natCast_mul]
+  calc
+    _ ≤ exp (-(d:ℝ)*(2*j/n)) * exp (-err n d j) := by
+      exact mul_le_mul_of_nonneg_left (by linarith [Real.add_one_le_exp (-err n d j)])
+        (exp_pos _).le
+    _ ≤ _ := by rw [← exp_add,← sub_eq_add_neg]; exact exp_le_exp.mpr h
+theorem square_bound {n k : ℕ} (hn : 0 < n) (hk : k ≤ n) (d : ℕ) :
+    (n:ℝ)^k * miss n d k ^ 2 ≤ exp (-center n d)^k := by
+  obtain ⟨u,v⟩ := basic hn hk d
+  rw [← identity_exp hn d k]
+  apply mul_le_mul_of_nonneg_left _ (by positivity)
+  convert pow_le_pow_left₀ u v 2 using 1
+  rw [sq,← Real.exp_add]
+  congr 1
+  ring
+theorem sparse {n j p b : ℕ} (hn : 0 < n) (hj : 2*j ≤ n) (d : ℕ)
+    (gap : p+2*b < j) {B : ℝ} (h : |center n d| ≤ B) :
+    (n:ℝ)^(p+b) * miss n d (j+p) ≤ exp B^j / √n := by
+  have hn1 : (1:ℝ) ≤ n := by exact_mod_cast hn
+  have hp := Real.sqrt_pos.mpr (show 0 < (n:ℝ) by positivity)
+  rw [le_div_iff₀ hp]
+  apply le_of_sq_le_sq _ (by positivity)
+  rw [mul_pow,Real.sq_sqrt (by positivity),mul_pow,← pow_mul,← pow_mul]
+  have u := square_bound hn (show j+p ≤ n by omega) d
+  calc
+    _ = (n:ℝ)^((p+b)*2+1) * miss n d (j+p)^2 := by rw [pow_succ]; ring
+    _ ≤ (n:ℝ)^(j+p) * miss n d (j+p)^2 :=
+      mul_le_mul_of_nonneg_right (pow_le_pow_right₀ hn1 (by omega)) (sq_nonneg _)
+    _ ≤ exp (-center n d)^(j+p) := u
+    _ ≤ exp B^(j+p) := pow_le_pow_left₀ (exp_pos _).le
+      (exp_le_exp.mpr (by linarith [(abs_le.mp h).1])) _
+    _ ≤ _ := pow_le_pow_right₀ (Real.one_le_exp (by linarith [abs_nonneg (center n d)])) (by omega)
+theorem dense {n j : ℕ} (hn : 0 < n) (hj : 4*j ≤ n) (d s : ℕ)
+    (hs : s ≤ n^j) (lo : n^j ≤ s + 2*j^2*n^(j-1)) {B : ℝ} (h : |center n d| ≤ B) :
+    |(s:ℝ)*miss n d (2*j) - exp (-center n d)^j| ≤
+      (err n d j + 2*(j:ℝ)^2/n)*exp B^j := by
+  have hn' : (0:ℝ) < n := by positivity
+  let e := exp (-center n d)^j
+  let a := miss n d (2*j)
+  have eb : e ≤ exp B^j := by
+    apply pow_le_pow_left₀ (exp_pos _).le
+    exact exp_le_exp.mpr (by linarith [(abs_le.mp h).1])
+  have u := basic hn (show 2*j ≤ n by omega) d
+  have top : (n:ℝ)^j*a ≤ e := by
+    unfold e
+    rw [← identity_exp hn]
+    apply mul_le_mul_of_nonneg_left _ (by positivity)
+    simpa using u.2
+  have less : (s:ℝ)*a ≤ e :=
+    (mul_le_mul_of_nonneg_right (by exact_mod_cast hs : (s:ℝ) ≤ (n:ℝ)^j) u.1).trans top
+  have dif : ((n:ℝ)^j-s)*a ≤ (2*(j:ℝ)^2/n)*e := by
+    apply le_trans _ (mul_le_mul_of_nonneg_left top (by positivity))
+    rw [← mul_assoc]
+    apply mul_le_mul_of_nonneg_right _ u.1
+    cases j with
+    | zero => simp at lo; simp; exact_mod_cast lo
+    | succ j =>
+      rw [pow_succ,← mul_assoc,div_mul_eq_mul_div]
+      have z : (n:ℝ)^(j+1) ≤ (s:ℝ) + 2*(↑(j+1:ℕ):ℝ)^2*n^j := by
+        exact_mod_cast lo
+      rw [pow_succ] at z
+      field_simp
+      linarith
+  have lw : e * (1-err n d j) ≤ (n:ℝ)^j*a := close hn hj d
+  rw [abs_of_nonpos (sub_nonpos.mpr less)]
+  apply le_trans _ (mul_le_mul_of_nonneg_left eb
+    (show 0 ≤ err n d j + 2*(j:ℝ)^2/n by unfold err;positivity))
+  change -((s:ℝ)*a-e) ≤ _
+  linarith
+end
+end Coupon.OmissionLimit
+namespace Coupon.MomentLimit
+open Finset Filter Real Components Isolated WordMoment OmissionLimit
+open scoped Classical Topology
+noncomputable section
+def remainder (g : List ℕ) (j : ℕ) := distinct g.sum j \ separated (after g) j
+theorem stratum (g : List ℕ) (hn : 0 < g.sum) (d j p b : ℕ) (hj : j+p ≤ g.sum)
+    {B : ℝ} (h : |center g.sum d| ≤ B) :
+    (g.sum:ℝ)^(j+p) * (∑ x ∈ strata (after g) j p b, probability g d x)^2 ≤
+      ((patterns j:ℝ) * g.sum^(p+b))^2 * exp B^(j+p) := by
+  let S := strata (after g) j p b
+  have e (x : Fin j → Fin g.sum) (hx : x ∈ S) :
+      probability g d x = miss g.sum d (j+p) := by
+    obtain ⟨u,v,_⟩ := (mem_filter.mp hx).2
+    rw [exact_omit _ hn,incident _ (Isolated.injective g) _ u,v,miss]
+  rw [sum_congr rfl e,sum_const,nsmul_eq_mul,mul_pow,mul_left_comm]
+  have bound : (S.card:ℝ) ≤ (patterns j:ℝ) * (g.sum:ℝ)^(p+b) := by
+    exact_mod_cast population (after g) (Isolated.injective g) j p b
+  exact mul_le_mul (pow_le_pow_left₀ (by positivity) bound _)
+    ((square_bound hn hj d).trans (pow_le_pow_left₀ (exp_pos _).le
+      (exp_le_exp.mpr (by linarith [(abs_le.mp h).1])) _)) (by positivity) (by positivity)
+theorem clustered (g : List ℕ) (hg : Unions.admissible g) (hn : 0 < g.sum)
+    (d j : ℕ) (hj : 2*j ≤ g.sum) {B : ℝ} (h : |center g.sum d| ≤ B) :
+    (∑ x ∈ remainder g j, probability g d x) ≤
+      (patterns j:ℝ) * (exp B ^ j / √(g.sum:ℝ)) := by
+  rw [← sum_fiberwise _ (edge (after g))]
+  have eq : (patterns j:ℝ) * (exp B ^ j / √(g.sum:ℝ)) =
+      ∑ _ : Fin j → Fin j → Prop, (exp B ^ j / √(g.sum:ℝ)) := by simp [patterns]
+  rw [eq]
+  apply sum_le_sum
+  intro R _
+  let s := (remainder g j).filter (fun x => edge (after g) x = R)
+  change (∑ x ∈ s, probability g d x) ≤ _
+  by_cases hv : s.Nonempty
+  · have data (x : Fin j → Fin g.sum) (hx : x ∈ s) :
+        Function.Injective x ∧ ¬ avoid (after g) x ∧ edge (after g) x = R := by
+      obtain ⟨m,e⟩ := mem_filter.mp hx
+      obtain ⟨i,b⟩ := mem_sdiff.mp m
+      exact ⟨(mem_filter.mp i).2,fun t => b (mem_filter.mpr ⟨mem_univ _,t⟩),e⟩
+    obtain ⟨x,hx⟩ := hv
+    obtain ⟨a,b,c⟩ := data x hx
+    have u := gap g hg x a b
+    rw [c] at u
+    have sz : s.card ≤ g.sum^((paths R).card+(cycles R).card) := by
+      apply le_trans _ (Components.count _ (Isolated.injective g) R)
+      apply card_le_card
+      intro y hy
+      obtain ⟨v,_,w⟩ := data y hy
+      exact mem_filter.mpr ⟨mem_univ _,v,w⟩
+    have e (y : Fin j → Fin g.sum) (hy : y ∈ s) :
+        probability g d y = miss g.sum d (j+(paths R).card) := by
+      obtain ⟨v,_,w⟩ := data y hy
+      rw [exact_omit _ hn,incident _ (Isolated.injective g) _ v,w,miss]
+    rw [sum_congr rfl e,sum_const,nsmul_eq_mul]
+    apply le_trans _ (sparse hn hj d u h)
+    apply mul_le_mul_of_nonneg_right (by exact_mod_cast sz)
+    exact (basic hn (by omega) d).1
+  · rw [not_nonempty_iff_eq_empty.mp hv,sum_empty]
+    positivity
+def envelope (B : ℝ) (n j : ℕ) :=
+  ((2*(2*(j:ℝ))^2*(log n/(n:ℝ)) + 2*(j:ℝ)^2/n)*exp B^j) +
+    (patterns j:ℝ) * (exp B ^ j / √(n:ℝ))
+theorem estimate (g : List ℕ) (hg : Unions.admissible g) (hn : 0 < g.sum)
+    (d j : ℕ) (hj : 4*j ≤ g.sum) {B : ℝ} (h : |center g.sum d| ≤ B)
+    (hb : B ≤ log g.sum) :
+    |(∑ x ∈ distinct g.sum j, probability g d x) - exp (-center g.sum d)^j| ≤
+      envelope B g.sum j := by
+  have a : separated (after g) j ⊆ distinct g.sum j := by
+    intro x hx
+    exact mem_filter.mpr ⟨mem_univ _,fun i k e => by_contra fun z =>
+      ((mem_filter.mp hx).2 i k z).1 e⟩
+  have good : (∑ x ∈ separated (after g) j, probability g d x) =
+      ((separated (after g) j).card:ℝ)*miss g.sum d (2*j) := by
+    have e (x : Fin j → Fin g.sum) (hx : x ∈ separated (after g) j) :
+        probability g d x = miss g.sum d (2*j) := by
+      rw [Isolated.joint g hg hn _ _ (mem_filter.mp hx).2,miss]
+      push_cast
+      rfl
+    rw [sum_congr rfl e,sum_const,nsmul_eq_mul]
+  have bad := clustered g hg hn d j (by omega) h
+  have pos : 0 ≤ ∑ x ∈ remainder g j, probability g d x := by
+    apply sum_nonneg
+    intro x _
+    unfold probability
+    positivity
+  obtain ⟨v,w⟩ := Isolated.bound (after g) j
+  have p : (0:ℝ) < g.sum := by positivity
+  have dl : (d:ℝ)/g.sum ≤ log g.sum := by
+    unfold center at h
+    rw [mul_div_assoc] at h
+    linarith [(abs_le.mp h).2]
+  have l : err g.sum d j ≤ 2*(2*(j:ℝ))^2*(log g.sum/(g.sum:ℝ)) := by
+    rw [err,pow_two (g.sum:ℝ),mul_div_assoc,← div_div]
+    exact mul_le_mul_of_nonneg_left (div_le_div_of_nonneg_right dl p.le) (by positivity)
+  have m := dense hn hj d _ v w h
+  rw [← sum_sdiff a,good,add_comm,add_sub_right_comm]
+  apply (abs_add_le _ _).trans
+  unfold remainder at pos bad
+  rw [abs_of_nonneg pos]
+  exact add_le_add (m.trans (mul_le_mul_of_nonneg_right (add_le_add_left l _) (by positivity))) bad
+theorem tends (B : ℝ) (j : ℕ) : Tendsto (fun n : ℕ => envelope B n j) atTop (𝓝 0) := by
+  have n : Tendsto (fun n : ℕ => (n:ℝ)) atTop atTop := tendsto_natCast_atTop_atTop
+  have a : Tendsto (fun n : ℕ => log n/(n:ℝ)) atTop (𝓝 0) :=
+    Real.isLittleO_log_id_atTop.tendsto_div_nhds_zero.comp n
+  have v := (((a.const_mul (2*(2*(j:ℝ))^2)).add
+    ((tendsto_const_nhds (x := 2*(j:ℝ)^2)).div_atTop n)).mul_const (exp B ^ j)).add
+    (((tendsto_const_nhds (x := exp B ^ j)).div_atTop
+      (Real.tendsto_sqrt_atTop.comp n)).const_mul (patterns j:ℝ))
+  simpa [envelope,Function.comp_def] using v
+theorem moments (B : ℝ) (j : ℕ) {ε : ℝ} (he : 0 < ε) :
+    ∀ᶠ n : ℕ in atTop, ∀ g : List ℕ, Unions.admissible g → g.sum = n → ∀ d : ℕ,
+      |center n d| ≤ B →
+      |Bonferroni.moment (weight g.sum d) (X g d) j - exp (-center n d)^j| < ε := by
+  have l : Tendsto (fun n : ℕ => log n) atTop atTop :=
+    Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop
+  filter_upwards [eventually_gt_atTop 0,eventually_ge_atTop (4*j),
+    l.eventually (eventually_ge_atTop B),(tends B j).eventually (gt_mem_nhds he)] with n hn hj hb hv
+  intro g hg e d h
+  subst n
+  rw [expand]
+  exact (estimate g hg hn d j hj h hb).trans_lt hv
+theorem uniform (B : ℝ) {ε : ℝ} (he : 0 < ε) :
+    ∀ᶠ n : ℕ in atTop, ∀ g : List ℕ, Unions.admissible g → g.sum = n →
+      ∀ d : ℕ, |2*(d:ℝ)/n-log n| ≤ B →
+        |ProbabilityBridge.probability g d - exp (-exp (-(2*(d:ℝ)/n-log n)))| < ε := by
+  obtain ⟨r,δ,hδ,h⟩ := squeeze_words (exp B) he
+  have e : ∀ᶠ n : ℕ in atTop, ∀ j ∈ range (2*r+2), ∀ g : List ℕ,
+      Unions.admissible g → g.sum = n → ∀ d : ℕ, |center n d| ≤ B →
+      |Bonferroni.moment (weight g.sum d) (X g d) j - exp (-center n d)^j| < δ :=
+    (eventually_all_finset _).2 fun j _ => moments B j hδ
+  filter_upwards [e] with n hn
+  intro g hg eq d hc
+  apply h g d (exp (-center n d))
+  · rw [abs_of_pos (exp_pos _),exp_le_exp]
+    exact neg_le.mp ((abs_le.mp hc).1)
+  intro j hj
+  rw [← expand]
+  exact (hn j (mem_range.mpr (by omega)) g hg eq d hc).le
+end
+end Coupon.MomentLimit
+namespace Coupon.SharpRolle
+open Filter Set RolleZeros
+open scoped Topology
+noncomputable section
+variable {I : Domains}
+theorem sharp {r : ℕ} {H : Frame} (hc : ∀ n, (I n).OrdConnected)
+    (hp : ∀ n, ∀ x ∈ I n, 0 < x) (u : Good I r H) :
+    ∀ᶠ n in atTop, ∀ a x, Roots (I n) (mix r H a n) (r+1) x → ∀ i ≤ r, a i = 0 := by
+  induction r generalizing H with
+  | zero =>
+    have nz := Tendsto.eventually_ne (jet_limit (u 0 (by omega))) one_ne_zero
+    apply ((along_iff I _).mp nz).mono
+    intro n hn a x hx i hi
+    obtain ⟨hm, hz⟩ := hx.1 0 (by omega)
+    have hnz : H 0 n (x 0) ≠ 0 := hn _ hm
+    simpa [mix, show i = 0 by omega, hnz] using hz
+  | succ r ih =>
+    obtain ⟨G, hG, hd⟩ := descent hp u
+    apply (hd.and (ih hG)).mono
+    intro n hn a x hx
+    obtain ⟨y, hy, _⟩ := mix_step (hc n) hx hn.1
+    have tail (j : ℕ) (hj : j ≤ r) : a (j+1) = 0 := by
+      have h := hn.2 _ y hy j hj
+      exact (mul_eq_zero.mp h).resolve_left (by positivity)
+    intro i hi
+    cases i with
+    | succ j => exact tail j (by omega)
+    | zero =>
+      obtain ⟨hm, hz⟩ := hx.1 0 (by omega)
+      have eq := normalized_zero (hn.1 _ hm).1 hz
+      unfold normalized at eq
+      rw [Finset.sum_eq_zero (fun j hj => by
+        rw [tail j (by simpa using Finset.mem_range.mp hj), zero_mul, zero_mul]), zero_add] at eq
+      exact eq
+theorem bound {r : ℕ} {ε : Frame}
+    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ x ∈ I n, 0 < x)
+    (small : ∀ i ≤ r, Small I r (ε i)) :
+    ∀ᶠ n in atTop, ∀ (a x : ℕ → ℝ), Roots (I n)
+      (fun y => ∑ i ∈ Finset.range (r+1), a i * y^i * (1 + ε i n y)) (r+1) x →
+        ∀ i ≤ r, a i = 0 :=
+  sharp hc hp (good_errors hp small)
+end
+end Coupon.SharpRolle

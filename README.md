@@ -2,9 +2,13 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Section 7.3. Injective tuples, connected components, incident edge counts, omission probabilities, factorial moment expansion and consecutive Bonferroni bounds on the original sample space.
+Sharp form of Lemma 9 excluding r+1 distinct zeros.
+    Section 7.3. Uniform factorial moment estimates in
+    the typical completion window and a proof by inclusion-exclusion
+    of the limiting completion probability for the original words.
 
-Finite combinatorics and a uniform implication from finitely many factorial moment estimates. Convergence of the individual moments is not asserted in this unit.
+The common limiting term does not control the signs
+    of the differences between graphs.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
