@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-The seven exact differences in the 164-vertex example scaled by 83 factorial. Basis conversion for every coefficient and power-sum equality with actual successful words at every draw count.
+One-draw marginal, coefficientwise transfer, all-terminal disconnection and a uniform vanishing error for the deletion rate.
 
-The larger finite instances in the reproduction scripts are separate verification targets.
+The vanishing error holds for each fixed real offset and every admissible denominator simultaneously.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

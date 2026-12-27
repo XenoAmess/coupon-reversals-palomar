@@ -2,7 +2,7 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    The seven exact differences in the 164-vertex example scaled by 83 factorial. Basis conversion for every coefficient and power-sum equality with actual successful words at every draw count.
+    One-draw marginal, coefficientwise transfer, all-terminal disconnection and a uniform vanishing error for the deletion rate.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -21,7 +21,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 17 declarations listed in theorems.json. The independent
+    All 7 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -41,4 +41,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    The larger finite instances in the reproduction scripts are separate verification targets.
+    The vanishing error holds for each fixed real offset and every admissible denominator simultaneously.

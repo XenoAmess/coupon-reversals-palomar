@@ -1,6 +1,4 @@
 module
-public import Mathlib.Algebra.Order.Ring.Int
-public import Mathlib.Algebra.Polynomial.Roots
 public import Mathlib.Analysis.Analytic.OfScalars
 public import Mathlib.Analysis.Analytic.Uniqueness
 public import Mathlib.Analysis.Calculus.DSlope
@@ -13,7 +11,6 @@ public import Mathlib.Analysis.Normed.Ring.InfiniteSum
 public import Mathlib.Analysis.SpecialFunctions.Exponential
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
-public import Mathlib.Data.Nat.Factorial.Basic
 public import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
 public import Mathlib.Tactic.FieldSimp
@@ -406,50 +403,6 @@ def atLeast (f : Nat → Int) (r : Nat) : Prop := r = 0 ∨ ∃ s, Alt f (r+1) s
 def changeCount (f : Nat → Int) (r : Nat) : Prop :=
   atLeast f r ∧ ∀ q, atLeast f q → q ≤ r
 end Coupon.GraphVariation
-namespace Coupon.Deletion
-variable {α : Type}
-def block (heads : List α) (tails : List (List α)) : List (List α) :=
-  heads.flatMap fun a => tails.map (List.cons a)
-def words (A : List α) : Nat → List (List α)
-  | 0 => [[]]
-  | s+1 => block A (words A s)
-def count (A : List α) (ok : List α → Bool) (s : Nat) : Nat :=
-  (words A s).countP ok
-def SupportOnly (ok : List α → Bool) : Prop :=
-  ∀ u v : List α, (∀ a, a ∈ u ↔ a ∈ v) → ok u = ok v
-def cuts : List α → List (List α)
-  | [] => []
-  | a :: w => w :: (cuts w).map (List.cons a)
-def sameSupport [DecidableEq α] (w v : List α) : Bool :=
-  w.all (fun a => v.contains a) && v.all (fun a => w.contains a)
-def covers [DecidableEq α] (clauses : List (List α)) (w : List α) : Bool :=
-  clauses.all fun C => C.any fun a => w.contains a
-def falling (d : Nat) : Nat → Nat
-  | 0 => 1
-  | k+1 => d * falling (d-1) k
-def sumTo (L : Nat) (f : Nat → Nat) : Nat :=
-  match L with
-  | 0 => 0
-  | i+1 => sumTo i f + f (i+1)
-def scaledTerm (L N z i : Nat) : Nat :=
-  falling L (L-i) * N^(L-i) * z^i
-def insertTerm (L d : Nat) (D : Nat → Nat) (a b : Nat) : Nat :=
-  falling L (L-a) * falling L (L-b) * falling d (a+b) * D (d-(a+b))
-def extend (A : List α) : List (Option α) := none :: A.map some
-def multiplicity : List (Option α) → Nat
-  | [] => 0
-  | none :: w => multiplicity w + 1
-  | some _ :: w => multiplicity w
-def strip : List (Option α) → List α
-  | [] => []
-  | none :: w => strip w
-  | some a :: w => a :: strip w
-def exactly (i : Nat) (ok : List α → Bool) (w : List (Option α)) : Bool :=
-  (multiplicity w == i) && ok (strip w)
-def required (ok : List α → Bool) (w : List (Option α)) : Bool :=
-  decide (0 < multiplicity w) && ok (strip w)
-def fac (i : Nat) := falling i i
-end Coupon.Deletion
 namespace Coupon.WordBridgeTest
 open WordSeries Unions Real
 noncomputable section
@@ -479,207 +432,33 @@ def coefficient (g : List ℕ) (d : ℕ) :=
   iteratedDeriv d (fun t : ℝ => LogSwitch.coverProduct (exp t-1) g) 0 / (d.factorial:ℝ)
 end
 end Coupon.ProbabilityBridge
-namespace Coupon
-open Lean.Grind
-variable {R : Type} [Lean.Grind.CommRing R]
-def cycle (y : R) : Nat → R
-  | 0 => 2
-  | 1 => y
-  | r+2 => y*(cycle y (r+1) + cycle y r)
-def pairs : List Nat → List (Nat × Nat)
-  | [] => [(0,0)]
-  | r::rs => (pairs rs).map (fun (i,j) => (r+i,j)) ++
-      (pairs rs).map (fun (i,j) => (i,r+j))
-def termSum (w : Nat × Nat → R) : List (Nat × Nat) → R
-  | [] => 0
-  | p::ps => w p + termSum w ps
-def coverProduct (y : R) : List Nat → R
-  | [] => 1
-  | r::rs => cycle y r * coverProduct y rs
-end Coupon
-namespace Coupon.TailCounts
-open Deletion TailWindow Real Filter Finset
+namespace Coupon.ModelAudit
+open Unions GraphVariation ProbabilityBridge TailWindow Real Filter
+open scoped Topology
 noncomputable section
-variable {α : Type} [DecidableEq α]
+theorem marginal (g : List ℕ) (hg : admissible g) (v : Fin g.sum) :
+    (((Finset.range g.sum).filter (fun x => left g v = x ∨ right g v = x)).card : ℝ)
+        / g.sum = 2 / (g.sum:ℝ) := by sorry
+theorem transfer (g h : List ℕ) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (hm : ∀ j ≤ g.sum/2, m g j ≤ m h j) (d : ℕ) :
+    probability g d ≤ probability h d := by sorry
+def linked (g : List ℕ) (keep : Finset ℕ) (u v : Fin g.sum) : Prop :=
+  ∃ x ∈ keep, incident g x u ∧ incident g x v
+def connected (g : List ℕ) (keep : Finset ℕ) : Prop :=
+  ∀ u v, Relation.ReflTransGen (linked g keep) u v
+theorem sides (n : ℕ) (g : List ℕ) (x : ℕ) (v : Fin (n::g).sum)
+    (hv : incident (n::g) x v) : x < n ↔ v.val < n := by sorry
+theorem disconnected (n : ℕ) (g : List ℕ) (hn : 0 < n) (hg : 0 < g.sum)
+    (keep : Finset ℕ) : ¬ connected (n::g) keep := by sorry
+open scoped Classical in
+theorem reliability (n : ℕ) (g : List ℕ) (hn : 0 < n) (hg : 0 < g.sum)
+    (mass : Finset ℕ → ℝ) :
+    (∑ keep ∈ (Finset.range (n::g).sum).powerset,
+      if connected (n::g) keep then mass keep else 0) = 0 := by sorry
+def loss (n : ℕ) := 2*(cut n:ℝ)/n
+theorem vanishing : Tendsto loss atTop (𝓝 0) := by sorry
+theorem sharp_rate (B : ℝ) :
+    ∀ᶠ n : ℕ in atTop, ∀ N : ℕ, n ≤ 2*N → N ≤ n →
+      (log n+B)/2-1-loss n ≤ rate n N B ∧ rate n N B ≤ log n+B := by sorry
 end
-end Coupon.TailCounts
-namespace Coupon.TailOnto
-open Deletion TailWindow Real Filter
-noncomputable section
-variable {α : Type}
-def codeLetter (f : α → ℕ) : Option α → ℕ
-  | none => 0
-  | some a => f a + 1
-def singletons (A : List ℕ) := A.map fun i => [i]
-def weight (d k : ℕ) : ℝ := (k.factorial : ℝ) * WordSeries.stirling d k
-end
-end Coupon.TailOnto
-namespace Coupon.TailTrace
-open TailWindow TailOnto Real Filter
-noncomputable section
-def tr (W : ℕ → ℝ) : ℕ → ℕ → ℝ
-  | 0, j => W j + W j
-  | 1, j => W (j+1)
-  | r+2, j => tr W (r+1) (j+1) + tr W r (j+1)
-def prod (W : ℕ → ℝ) : List ℕ → ℕ → ℝ
-  | [] => W
-  | r :: g => tr (prod W g) r
-def rest (g : List ℕ) (r : ℕ) := if r = 0 then g else r :: g
-def K (g : List ℕ) (j r d : ℕ) := prod (weight d) (rest g r) j
-end
-end Coupon.TailTrace
-namespace Coupon.TailKernel
-open TailTrace TailWindow TailOnto Real Filter
-noncomputable section
-def egf (W : ℕ → ℝ) (t v : ℝ) :=
-  HasSum (fun d : ℕ => W d * t^d / d.factorial) v
-def Bfun (g : List ℕ) (j r : ℕ) (t : ℝ) :=
-  let y := exp t - 1
-  coverProduct y g * y^j * (if r = 0 then 1 else Coupon.cycle y r)
-def kernel (g : List ℕ) (j r d : ℕ) :=
-  (d.factorial : ℝ) * (iteratedDeriv d (Bfun g j r) 0 / d.factorial)
-end
-end Coupon.TailKernel
-namespace Coupon.TailWords
-open TailKernel WordSeries WordBridgeTest Unions Real
-noncomputable section
-def blocks (g : List ℕ) (j r : ℕ) := List.replicate j 1 ++ TailTrace.rest g r
-def clauses (g : List ℕ) :=
-  (List.finRange g.sum).map fun v => [left g v, right g v]
-def hits (g : List ℕ) (P : ℕ → Prop) := Words.covered (left g) (right g) P
-open TailOnto
-def renumber := codeLetter (codeLetter (id : ℕ → ℕ))
-end
-end Coupon.TailWords
-namespace Coupon.TailSign
-open Finset Real Filter TailKernel TailWindow
-noncomputable section
-def sequence (g : List ℕ) (m k d i : ℕ) :=
-  kernel g (k+2*i) (m-2*(k+2*i)) d
-end
-end Coupon.TailSign
-namespace Coupon.TailSubsets
-open Finset Filter
-noncomputable section
-def choices (g : List ℕ) (j : ℕ) :=
-  (pairs g).countP (fun p => decide (p.2 = j))
-def diff (l r : List ℕ) (j : ℕ) := (choices l j:ℝ) - choices r j
-end
-end Coupon.TailSubsets
-namespace Coupon.TailPair
-open Finset TailSubsets
-noncomputable section
-def fold (m : ℕ) (F : ℕ → ℂ) (j : ℕ) :=
-  (if 2*j ≤ m then F j else 0) + (if 2*j < m then F (m-j) else 0)
-def part (l r : List ℕ) (u v : ℂ) (i : ℕ) :=
-  (diff l r i:ℂ) * (u^(l.sum-i)*v^i)
-end
-end Coupon.TailPair
-namespace Coupon.TailDifference
-open TailKernel TailSubsets TailPair Finset Unions Real Filter
-noncomputable section
-def good (g : List ℕ) (k : ℕ) := ∀ i ∈ g, k ≤ i ∧ i%2 = 0
-def sum (g l r : List ℕ) (k d : ℕ) :=
-  ∑ i ∈ Finset.range ((l.sum-2*k)/4+1),
-    diff l r (k+2*i) * TailSign.sequence g l.sum k d i
-def value (g l r : List ℕ) (t : ℝ) :=
-  let y := exp t-1
-  Coupon.coverProduct y g * (Coupon.coverProduct y l - Coupon.coverProduct y r)
-end
-end Coupon.TailDifference
-namespace Coupon
-def coeff : Nat → Nat → Nat
-  | 0, k => if k = 0 then 2 else 0
-  | 1, k => if k = 1 then 1 else 0
-  | _+2, 0 => 0
-  | r+2, k+1 => coeff (r+1) k + coeff r k
-def trimmed (r k : Nat) : Nat :=
-  if r = 0 then (if k = 0 then 1 else 0) else coeff r k
-end Coupon
-namespace Coupon.PolyKernel
-open Polynomial
-noncomputable section
-def cover (g : List ℕ) : ℝ[X] := Coupon.coverProduct X g
-def core (r : ℕ) : ℝ[X] := if r=0 then 1 else Coupon.cycle X r
-def line (g : List ℕ) (j r : ℕ) : ℝ[X] := X^j * (cover g * core r)
-def width (g : List ℕ) (j r : ℕ) := j + g.sum + r + 1
-end
-end Coupon.PolyKernel
-namespace Coupon.BasisChange
-open Polynomial
-noncomputable section
-def cover (g : List ℕ) := Coupon.coverProduct (X:ℤ[X]) g
-def shifted (g : List ℕ) := Coupon.coverProduct (X-1:ℤ[X]) g
-def signals (g : List ℕ) (d : ℕ) :=
-  ∑ j ∈ Finset.range (g.sum+1), (shifted g).coeff j * (j:ℤ)^d
-theorem cycle_eval (p : ℤ[X]) (y : ℝ) (r : ℕ) :
-    ((Coupon.cycle p r).map (Int.castRingHom ℝ)).eval y =
-      Coupon.cycle ((p.map (Int.castRingHom ℝ)).eval y) r := by sorry
-theorem product_eval (p : ℤ[X]) (y : ℝ) (g : List ℕ) :
-    ((Coupon.coverProduct p g).map (Int.castRingHom ℝ)).eval y =
-      Coupon.coverProduct ((p.map (Int.castRingHom ℝ)).eval y) g := by sorry
-theorem universal (p : ℤ[X]) (g : List ℕ) (h : ∀ j ∈ g, 0 < j) :
-    Coupon.coverProduct p g =
-    ∑ i ∈ Finset.range (g.sum+1), C (GraphVariation.m g i:ℤ) * p^(g.sum-i) := by sorry
-theorem entries (g : List ℕ) (h : ∀ j ∈ g, 0 < j) (j : ℕ) :
-    (cover g).coeff j = if j ≤ g.sum then (GraphVariation.m g (g.sum-j):ℤ) else 0 := by sorry
-theorem change (g : List ℕ) (h : ∀ i ∈ g, 0 < i) (j : ℕ) :
-    (shifted g).coeff j = ∑ i ∈ Finset.range (g.sum+1),
-      (GraphVariation.m g i:ℤ) * ((g.sum-i).choose j:ℤ) * (-1:ℤ)^(g.sum-i-j) := by sorry
-theorem degree (g : List ℕ) (h : ∀ i ∈ g, 0 < i) :
-    (shifted g).natDegree ≤ g.sum := by sorry
-theorem exponential (g : List ℕ) (h : ∀ i ∈ g, 0 < i) (t : ℝ) :
-    TailKernel.egf (fun d => (signals g d:ℝ)) t (Coupon.coverProduct (Real.exp t - 1) g) := by sorry
-theorem exact_words (g : List ℕ) (h : ∀ i ∈ g, 0 < i) (d : ℕ) :
-    signals g d = (Unions.successes g d:ℤ) := by sorry
-theorem difference (g l : List ℕ) (a : ∀ i ∈ g, 0 < i) (b : ∀ i ∈ l, 0 < i)
-    (e : g.sum=l.sum) (d : ℕ) :
-    (Unions.successes g d:ℤ) - Unions.successes l d =
-      ∑ j ∈ Finset.range (g.sum+1),
-        ((shifted g).coeff j - (shifted l).coeff j) * (j:ℤ)^d := by sorry
-end
-end Coupon.BasisChange
-namespace Coupon.ExactGrid
-open Example
-noncomputable section
-def table : List (ℕ × ℤ) :=
-  [(82,0),
-   (83,-4096),
-   (84,58060800),
-   (86,1219669557980160),
-   (87,-38329339415628255232),
-   (96,-10123208576410690550086098538333226229505759150080),
-   (97,41709427586205642111036671625319861348266369811742720)]
-theorem computation :
-    table.all (fun p => decide (output coeffDiff p.1 = ((83:ℕ).factorial:ℤ)*p.2)) = true := by sorry
-theorem exact_value (d : ℕ) (z : ℤ) (h : (d,z) ∈ table) :
-    DrawExample.diff d = ((83:ℕ).factorial:ℤ)*z ∧
-    ((83:ℕ).factorial:ℤ) ∣ DrawExample.diff d ∧
-    DrawExample.diff d / ((83:ℕ).factorial:ℤ) = z := by sorry
-end
-end Coupon.ExactGrid
-namespace Coupon.TableAudit
-open Polynomial BasisChange Unions
-noncomputable section
-theorem binomial (n i : ℕ) : CycleCount.binom n i = n.choose i := by sorry
-theorem factor (n i : ℕ) (b : 4 ≤ n) (a : i ≤ n/2) :
-    ((Example.ring n)[i]?).getD 0 = n * (n-i).choose i / (n-i) := by sorry
-theorem multiplication (g : List ℕ) (a : admissible g) (i : ℕ) :
-    (Example.matching g)[i]?.getD 0 = GraphVariation.m g i := by sorry
-theorem all_coefficients (g : List ℕ) (a : admissible g) (j : ℕ) :
-    (shifted g).coeff j = ∑ i ∈ Finset.range (g.sum/2+1),
-      ((Example.matching g)[i]?.getD 0:ℤ) *
-      ((g.sum-i).choose j:ℤ) * (-1:ℤ)^(g.sum-i-j) := by sorry
-theorem all_draws (g h : List ℕ) (a : admissible g) (b : admissible h) (s : g.sum=h.sum)
-    (d : ℕ) :
-    GraphVariation.drawDiff g h d =
-      ∑ j ∈ Finset.range (g.sum+1),
-        ((shifted g).coeff j - (shifted h).coeff j) * (j:ℤ)^d := by sorry
-theorem seven (d : ℕ) (z : ℤ) (h : (d,z) ∈ ExactGrid.table) :
-    DrawExample.diff d = ((83:ℕ).factorial:ℤ)*z ∧
-    ((83:ℕ).factorial:ℤ) ∣ DrawExample.diff d ∧
-    DrawExample.diff d / ((83:ℕ).factorial:ℤ) = z ∧
-    ∑ j ∈ Finset.range 165, ((shifted Example.G).coeff j - (shifted Example.H).coeff j) *
-      (j:ℤ)^d = ((83:ℕ).factorial:ℤ)*z := by sorry
-end
-end Coupon.TableAudit
+end Coupon.ModelAudit
