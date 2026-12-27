@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Bijection from pairs of shapes to the cancellation census, transport of counts to graphs and the missing-index bound with examples.
+Exact coefficient expansion of the difference, full adjacent kernel domination after multiplication by the common factor, matching counts and the two central cases.
 
-This verifies the finite totals. The polynomial identity and coefficient domination are separate targets.
+The finite totals and the enumeration bijection are separate proof targets in units 51 and 52.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

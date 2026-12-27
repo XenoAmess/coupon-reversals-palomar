@@ -2,7 +2,7 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Bijection from pairs of shapes to the cancellation census, transport of counts to graphs and the missing-index bound with examples.
+    Exact coefficient expansion of the difference, full adjacent kernel domination after multiplication by the common factor, matching counts and the two central cases.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -21,7 +21,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 44 declarations listed in theorems.json. The independent
+    All 15 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -41,4 +41,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    This verifies the finite totals. The polynomial identity and coefficient domination are separate targets.
+    The finite totals and the enumeration bijection are separate proof targets in units 51 and 52.
