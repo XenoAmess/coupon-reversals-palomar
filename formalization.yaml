@@ -2,7 +2,7 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Summation over cycle merges, final-cycle adjustment, scaled tails and exact real evaluation of the normalized difference.
+    Uniform holomorphic errors and the exact positive multiplier on every draw of the moving band for bounded first discrepancies.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -21,7 +21,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 28 declarations listed in theorems.json. The independent
+    All 6 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -41,4 +41,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    These statements prepare the short-discrepancy branch. The uniform smallness of the combined errors and transfer to all graphs are separate.
+    The short branch is proved by finite logarithmic telescoping of exact cycle merges. This is not a verification of additional claims about a continuous auxiliary path.

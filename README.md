@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Summation over cycle merges, final-cycle adjustment, scaled tails and exact real evaluation of the normalized difference.
+Uniform holomorphic errors and the exact positive multiplier on every draw of the moving band for bounded first discrepancies.
 
-These statements prepare the short-discrepancy branch. The uniform smallness of the combined errors and transfer to all graphs are separate.
+The short branch is proved by finite logarithmic telescoping of exact cycle merges. This is not a verification of additional claims about a continuous auxiliary path.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

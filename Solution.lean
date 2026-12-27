@@ -5750,3 +5750,228 @@ theorem value {y : ℝ} (h : ∀ i, coef A B k i * (surplus k F G T U i y / coef
     Complex.ofReal_im,zero_mul,sub_zero,Complex.add_re,Complex.one_re]
 end
 end Coupon.SplitGlue
+namespace Coupon.WindowGrid
+open Set DrawGrid RolleZeros Filter Real
+open scoped Topology Classical
+noncomputable section
+theorem cutoff {n : ℕ} (hn : 0 < n) (r d : ℕ) (a : ℝ) :
+    start r n a ≤ d ↔ a ≤ center r n d := by
+  rw [start,Nat.ceil_le,center,le_sub_iff_add_le,le_div_iff₀ (by positivity : (0:ℝ) < n)]
+  constructor <;> intro h <;> linarith
+end
+end Coupon.WindowGrid
+namespace Coupon.ScaleLimits
+open Real Filter WindowGrid DrawGrid RolleZeros
+open scoped Topology Classical
+noncomputable section
+variable {n r a b : ℕ} {k : ℝ}
+end
+end Coupon.ScaleLimits
+namespace Coupon.Families
+open Filter Real WindowGrid ScaleLimits DrawGrid
+open scoped Topology Classical
+noncomputable section
+variable {r : ℕ} {P : Law}
+end
+end Coupon.Families
+namespace Coupon.Sequential
+open Filter Real WindowGrid ScaleLimits DrawGrid RolleZeros Families
+open scoped Topology Classical
+noncomputable section
+variable {r n k : ℕ} {P : Law} {g h : List ℕ}
+end
+end Coupon.Sequential
+namespace Coupon.GraphBand
+open Real Filter Sequential Families RolleZeros ProbabilityBridge Unions WindowGrid ScaleLimits
+open scoped Topology Classical
+noncomputable section
+end
+end Coupon.GraphBand
+namespace Coupon.ArcBranch
+open Filter Real Set WindowGrid ScaleLimits RolleZeros Families ProbabilityBridge Sequential
+open scoped Topology Classical
+noncomputable section
+variable {c t x a u : ℝ} {n k r d : ℕ} {g h : List ℕ}
+theorem grid (p : 0 < n) (hd : d ∈ Icc (start r n a) (GraphBand.last n)) :
+    (d:ℝ)/n ∈ band (log n/r) (log n) a := by
+  have l := (cutoff p _ _ _).mp hd.1
+  unfold WindowGrid.center at l
+  have z : 1 ≤ (n:ℝ) := by exact_mod_cast p
+  have u : (d:ℝ) ≤ n*log n := (Nat.cast_le.mpr hd.2).trans
+    (Nat.floor_le (mul_nonneg (by positivity) (log_nonneg z)))
+  constructor
+  · rw [mul_div_assoc] at l
+    linarith
+  · rw [div_le_iff₀ (by positivity : (0:ℝ) < n),mul_comm]
+    exact u
+end
+end Coupon.ArcBranch
+namespace Coupon.SplitError
+open Real Metric Set Filter SplitForm SplitScale MovingFit
+open scoped Topology
+noncomputable section
+variable {a η D y : ℝ} {E : ℕ → ℕ → ℝ} {r n k i : ℕ}
+    {A B : List ℕ} {F G : ℕ → ℂ → ℂ} {T U : ℂ → ℂ} {z : ℂ}
+theorem small (a D : ℝ) (hr : 0 < r) (e : ∀ j, Tendsto (E j) atTop (𝓝 0)) (i : ℕ) :
+    Tendsto (size a D E r i) atTop (𝓝 0) := by
+  have d (j : ℕ) (_ : j ∈ Finset.range (limit r)) :
+      Tendsto (fun n => |E (mesh j i) n|) atTop (𝓝 0) := by simpa using (e (mesh j i)).abs
+  have v := (tendsto_finsetSum _ d).add ((vanish a D hr).abs.const_mul 2)
+  simp only [Finset.sum_const_zero,abs_zero,mul_zero,zero_add] at v
+  exact v
+theorem factor (hk : k < limit r) (hp : B.count k < A.count k)
+    (h : ‖F i z‖ ≤ ((A.diff B).count (mesh k i):ℝ)*|E (mesh k i) n|)
+    (g : ‖G i z‖ ≤ ((B.diff A).count (mesh k i):ℝ)*|E (mesh k i) n|)
+    (t : ‖Complex.exp z ^ k * T z‖ ≤ remainder a D r n)
+    (u : ‖Complex.exp z ^ k * U z‖ ≤ remainder a D r n) :
+    ‖SplitGlue.surplus k F G T U i z / SplitGlue.coef A B k i‖ ≤ size a D E r i n ∧
+    SplitGlue.coef A B k i * (SplitGlue.surplus k F G T U i z / SplitGlue.coef A B k i) =
+      SplitGlue.surplus k F G T U i z := by
+  apply SplitGlue.divide (by unfold size; positivity)
+  apply (SplitGlue.bound hp h g t u).trans
+  exact mul_le_mul_of_nonneg_left (add_le_add
+    (Finset.single_le_sum (f:=fun j => |E (mesh j i) n|) (fun j _ => abs_nonneg _)
+      (Finset.mem_range.mpr hk))
+    (mul_le_mul_of_nonneg_left (le_abs_self _) (by norm_num))) (norm_nonneg _)
+theorem uniform (a D : ℝ) (hr : 0 < r) (e : ∀ j, Tendsto (E j) atTop (𝓝 0)) (i : ℕ) :
+    ∃ M : ℕ → ℝ, Tendsto M atTop (𝓝 0) ∧
+    ∀ {n k : ℕ} {z t : ℂ}, ‖correction n k z‖ ≤ exp 10 →
+      ‖correction n k z-1‖ ≤ 2*drift r n → ‖t‖ ≤ size a D E r i n →
+      ‖correction n k z ^ (2*i) * (1+t) - 1‖ ≤ M n := by
+  obtain ⟨L,p,h⟩ := RootPower.power (2*i)
+  refine ⟨fun n => exp 10 ^ (2*i) * size a D E r i n + L*(2*drift r n),?_,?_⟩
+  · simpa only [mul_zero,add_zero] using
+      ((small a D hr e i).const_mul (exp 10 ^ (2*i))).add (((drift_limit r).const_mul 2).const_mul L)
+  intro n k z t g v b
+  rw [show correction n k z ^ (2*i)*(1+t)-1 =
+    correction n k z ^ (2*i)*t+(correction n k z ^ (2*i)-1) by ring]
+  apply (norm_add_le _ _).trans
+  rw [norm_mul,norm_pow]
+  exact add_le_add (mul_le_mul (pow_le_pow_left₀ (norm_nonneg _) g _) b (norm_nonneg _)
+    (by positivity)) ((h _ g).trans (mul_le_mul_of_nonneg_left v (by linarith)))
+theorem normalized (hn : 0 < n) (hr : 0 < r) (hk : k < limit r) (sk : 2*k ≤ n)
+    (ht : 12 ≤ MovingFit.floor a r n) (le : η ≤ 1/2) (ep : 0 < η) (pd : 0 ≤ D)
+    (dr : drift r n ≤ 1) (hp : B.count k < A.count k)
+    (lA : (A.diff B).length ≤ n) (lB : (B.diff A).length ≤ n)
+    {s t : ℕ → ℝ}
+    (hA : Form a η D E r n k (A.diff B) 1 s) (hB : Form a η D E r n k (B.diff A) 1 t)
+    {M : ℕ → ℕ → ℝ}
+    (control : ∀ i : ℕ, ∀ {n k : ℕ} {z t : ℂ}, ‖correction n k z‖ ≤ exp 10 →
+      ‖correction n k z-1‖ ≤ 2*drift r n → ‖t‖ ≤ size a D E r i n →
+      ‖correction n k z ^ (2*i) * (1+t) - 1‖ ≤ M i n) :
+    ∃ J : ℕ → ℂ → ℂ, (∀ i, ∀ y ∈ interval a r n, DifferentiableOn ℂ (J i) (ball (y:ℂ) η) ∧
+      ∀ z ∈ ball (y:ℂ) η, ‖J i z‖ ≤ M i n) ∧
+    ∀ d : ℕ, (d:ℝ)/n ∈ interval a r n →
+      (∑ i ∈ Finset.range (r+1), (Late.delta A B (mesh k i):ℝ) *
+        exp (-(i:ℝ)*(2*FarSaddle.speed n k)*((d:ℝ)/n)) *
+        (1+(J i (((d:ℝ)/n:ℝ):ℂ)).re)) = exp ((d:ℝ)/n)^k * (s d - t d) := by
+  obtain ⟨F,T,f,x⟩ := hA
+  obtain ⟨G,U,g,v⟩ := hB
+  have p (y : ℝ) (hy : y ∈ interval a r n) (z : ℂ) (hz : z ∈ ball (y:ℂ) η) (i : ℕ) :
+      ‖SplitGlue.surplus k F G T U i z / SplitGlue.coef A B k i‖ ≤ size a D E r i n ∧
+      SplitGlue.coef A B k i * (SplitGlue.surplus k F G T U i z / SplitGlue.coef A B k i) =
+        SplitGlue.surplus k F G T U i z := by
+    have hs := (lower hn (by omega : 2*0 ≤ n) ht le hy hz).2
+    rw [SplitAtom.speed hn,one_mul] at hs
+    exact factor hk hp (((f y hy).1 i).2 z hz) (((g y hy).1 i).2 z hz)
+      (tail hn hr hk hs pd lA ((f y hy).2.2 z hz)) (tail hn hr hk hs pd lB ((g y hy).2.2 z hz))
+  refine ⟨SplitGlue.shift A B n k F G T U,?_,?_⟩
+  · intro i y hy
+    refine ⟨SplitGlue.hol ((f y hy).1 i).1 ((g y hy).1 i).1 (f y hy).2.1 (g y hy).2.1,?_⟩
+    intro z hz
+    obtain ⟨b,q⟩ := adjust hn hk sk ht le hy hz dr
+    exact control i b q (p y hy z hz i).1
+  intro d hd
+  have h := SplitGlue.value (fun i => (p _ hd _ (mem_ball_self ep) i).2) n r
+  rw [x d hd,v d hd] at h
+  exact h
+end
+end Coupon.SplitError
+namespace Coupon.SplitData
+open Real Set Filter Metric Sequential MovingFit SplitAtom SplitKernel SplitChain SplitScale
+open Unions ProbabilityBridge TailKernel
+open scoped Topology
+noncomputable section
+variable {r n k : ℕ} {a : ℝ}
+theorem rows (hr : 0 < r) (a : ℝ) :
+    ∃ (η : ℝ) (M : ℕ → ℕ → ℝ), 0 < η ∧ (∀ i, Tendsto (M i) atTop (𝓝 0)) ∧
+    ∀ᶠ n : ℕ in atTop, ∀ (A B : List ℕ) (k : ℕ), First n k A B → k < 4*r+4 →
+    ∃ F : ℕ → ℂ → ℂ, (∀ i, ∀ y ∈ interval a r n, DifferentiableOn ℂ (F i) (ball (y:ℂ) η) ∧
+      ∀ z ∈ ball (y:ℂ) η, ‖F i z‖ ≤ M i n) ∧
+    ∀ d : ℕ, (d:ℝ)/n ∈ interval a r n →
+      ∃ t : ℝ, 0 < t ∧
+      (∑ i ∈ Finset.range (r+1), (Late.delta A B (k+2*i):ℝ) *
+        exp (-(i:ℝ)*(2*FarSaddle.speed n k)*((d:ℝ)/n)) *
+        (1+(F i (((d:ℝ)/n:ℝ):ℂ)).re)) = t * (probability A d - probability B d) := by
+  obtain ⟨η,D,E,ep,le,hd,he,h⟩ := SplitAtom.supply a hr
+  choose M lim ctrl using SplitError.uniform a D hr he
+  refine ⟨η,M,ep,lim,?_⟩
+  filter_upwards [h,(drift_limit r).eventually (ge_mem_nhds (by norm_num : (0:ℝ)<1)),
+    eventually_gt_atTop 0] with n hn dr np
+  intro A B k v short
+  obtain ⟨⟨ea,ca⟩,⟨eb,cb⟩,p,t,hc,hp⟩ := v
+  have ha : admissible A := fun i hi => (ca i hi).symm
+  have hb : admissible B := fun i hi => (cb i hi).symm
+  have hk : 0 < k := by omega
+  have hne := hp.ne'
+  let g := ContrastLists.common A B
+  let l := A.diff B
+  let q := B.diff A
+  obtain ⟨pa,pb⟩ := ContrastLists.split A B
+  have hg : admissible g := fun i hi => ha i (List.diff_subset _ _ hi)
+  have hl := TailFinish.lower A B k ha hc
+  have hq := TailFinish.lower B A k hb (fun i hi => (hc i hi).symm)
+  have e₁ : n = l.sum + g.sum := by
+    rw [← ea,pa.sum_eq,List.sum_append,add_comm]
+  have e₂ : q.sum = l.sum := by
+    have x : n = q.sum+g.sum := by rw [← eb,pb.sum_eq,List.sum_append,add_comm]
+    omega
+  have hs := LongSignal.enough A B k hk hne hl hq e₂
+  have ek := LongSignal.even_index A B k ha hb hne
+  have al := ContrastLists.length_bound l k hl
+  have br := ContrastLists.length_bound q k hq
+  have h₁ : l.length ≤ n := (Nat.le_mul_of_pos_left _ hk).trans (al.1.trans (by omega))
+  have h₂ : q.length ≤ n := (Nat.le_mul_of_pos_left _ hk).trans (br.1.trans (by omega))
+  change 2*k ≤ l.sum at hs
+  have fl := chain np hn.1 le hd hn.2 ek hg
+    (show admissible l from fun i hi => ha i (List.diff_subset _ _ hi))
+    (fun i hi => (hl i hi).1) (by omega) e₁
+  have fq := chain np hn.1 le hd hn.2 ek hg
+    (show admissible q from fun i hi => hb i (List.diff_subset _ _ hi))
+    (fun i hi => (hq i hi).1) (by omega) (by omega)
+  obtain ⟨J,hol,grid⟩ := SplitError.normalized np hr short t hn.1 le ep hd dr hp h₁ h₂ fl fq ctrl
+  refine ⟨J,hol,?_⟩
+  intro d dd
+  have nd := density np hn.1 dd
+  have aa := nonzero ha (by omega) (d:=d) (by omega)
+  have bb := nonzero hb (by omega) (d:=d) (by omega)
+  obtain ⟨u,up,ud⟩ := CompactShort.sign aa bb
+  rw [log_div aa.ne' bb.ne'] at ud
+  obtain ⟨v,vp,vd⟩ := KernelSum.scale A B ea eb np d (by norm_num : (0:ℝ)<1)
+  rw [div_one] at vd
+  let x := (d:ℝ)/n
+  refine ⟨exp x ^ k * (u*v),by positivity,?_⟩
+  have swA : A.Perm (l++g) := pa.trans List.perm_append_comm
+  have swB : B.Perm (q++g) := pb.trans List.perm_append_comm
+  have z := grid d dd
+  rw [← perm_score swA ha,← perm_score swB hb,e₂,sub_sub_sub_cancel_right,score,score,ud,vd] at z
+  exact z.trans (by unfold x;ring)
+theorem short (hr : 0 < r) : ArcBranch.Data r (fun k => k < 4*r+4) := by
+  intro a N K G H grow v cond
+  obtain ⟨η,M,ep,lim,fit⟩ := rows hr a
+  obtain ⟨b,h⟩ := eventually_atTop.1 (grow.eventually fit)
+  choose! F u using fun m (hm : b ≤ m) => h m hm (G m) (H m) (K m) (v m) (cond m)
+  refine ⟨fun i m => F m i,?_,?_⟩
+  · intro i _
+    refine ⟨η/2,M i ∘ N,by positivity,(lim i).comp grow,?_⟩
+    filter_upwards [eventually_ge_atTop b] with m hm
+    intro y hy
+    rw [mul_div_cancel₀ η (by norm_num : (2:ℝ) ≠ 0)]
+    exact (u m hm).1 i y hy
+  filter_upwards [eventually_ge_atTop b] with m hm
+  intro d hd
+  have z := v m
+  have np : 0 < N m := by have := z.2.2.1;have := z.2.2.2.1;omega
+  exact (u m hm).2 d (ArcBranch.grid np hd)
+end
+end Coupon.SplitData

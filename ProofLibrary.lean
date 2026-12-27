@@ -27,6 +27,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 public import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
+public import Mathlib.Analysis.SpecialFunctions.Pow.Real
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
 public import Mathlib.Data.Nat.Choose.Sum
@@ -9726,3 +9727,87 @@ variable {r n k i : ℕ} {A B : List ℕ} {F G : ℕ → ℂ → ℂ} {T U : ℂ
     {z : ℂ} {H X : ℝ}
 end
 end Coupon.SplitGlue
+namespace Coupon.WindowGrid
+open Set DrawGrid RolleZeros Filter Real
+open scoped Topology Classical
+noncomputable section
+def center (r n d : ℕ) := 2*(d:ℝ)/n - log n / r
+def start (r n : ℕ) (a : ℝ) := ⌈(a + log n / r)*n/2⌉₊
+end
+end Coupon.WindowGrid
+namespace Coupon.ScaleLimits
+open Real Filter WindowGrid DrawGrid RolleZeros
+open scoped Topology Classical
+noncomputable section
+def tau (n : ℕ) (k : ℝ) := (n:ℝ)/(n-k)
+variable {n r a b : ℕ} {k : ℝ}
+end
+end Coupon.ScaleLimits
+namespace Coupon.Families
+open Filter Real WindowGrid ScaleLimits DrawGrid
+open scoped Topology Classical
+noncomputable section
+abbrev Law := List ℕ → ℕ → ℝ
+def diff (P : Law) (g h : List ℕ) (d : ℕ) := P g d - P h d
+variable {r : ℕ} {P : Law}
+end
+end Coupon.Families
+namespace Coupon.Sequential
+open Filter Real WindowGrid ScaleLimits DrawGrid RolleZeros Families
+open scoped Topology Classical
+noncomputable section
+def First (n k : ℕ) (g h : List ℕ) :=
+  Late.valid n g ∧ Late.valid n h ∧ 4 ≤ k ∧ 2*k ≤ n ∧
+    (∀ j < k, g.count j = h.count j) ∧ h.count k < g.count k
+variable {r n k : ℕ} {P : Law} {g h : List ℕ}
+end
+end Coupon.Sequential
+namespace Coupon.GraphBand
+open Real Filter Sequential Families RolleZeros ProbabilityBridge Unions WindowGrid ScaleLimits
+open scoped Topology Classical
+noncomputable section
+def last (n : ℕ) := ⌊(n:ℝ)*log n⌋₊
+end
+end Coupon.GraphBand
+namespace Coupon.ArcBranch
+open Filter Real Set WindowGrid ScaleLimits RolleZeros Families ProbabilityBridge Sequential
+open scoped Topology Classical
+noncomputable section
+def band (c u a : ℝ) := Icc ((a+c)/2) u
+variable {c t x a u : ℝ} {n k r d : ℕ} {g h : List ℕ}
+abbrev Errors := ℕ → ℕ → ℂ → ℂ
+def value (F : Errors) (m r n k : ℕ) (g h : List ℕ) (α : ℝ) :=
+  ∑ i ∈ Finset.range (r+1), (Late.delta g h (k+2*i):ℝ) * exp (-(i:ℝ)*(2*tau n k)*α) *
+    (1+(F i m α).re)
+def Tube (r : ℕ) (a : ℝ) (N : ℕ → ℕ) (f : ℕ → ℂ → ℂ) :=
+  ∃ (δ : ℝ) (M : ℕ → ℝ), 0 < δ ∧ Tendsto M atTop (𝓝 0) ∧
+    ∀ᶠ m in atTop, ∀ y ∈ band (log (N m)/r) (log (N m)) a,
+      DifferentiableOn ℂ (f m) (Metric.ball (y:ℂ) (2*δ)) ∧
+      ∀ z ∈ Metric.ball (y:ℂ) (2*δ), ‖f m z‖ ≤ M m
+def Data (r : ℕ) (P : ℕ → Prop) :=
+  ∀ (a : ℝ) (N K : ℕ → ℕ) (G H : ℕ → List ℕ), Tendsto N atTop atTop →
+    (∀ m, First (N m) (K m) (G m) (H m)) → (∀ m, P (K m)) →
+    ∃ F : Errors, (∀ i ≤ r, Tube r a N (F i)) ∧
+    ∀ᶠ m in atTop, ∀ d ∈ Icc (start r (N m) a) (GraphBand.last (N m)),
+      ∃ t : ℝ, 0 < t ∧ value F m r (N m) (K m) (G m) (H m) ((d:ℝ)/N m) =
+        t*diff probability (G m) (H m) d
+end
+end Coupon.ArcBranch
+namespace Coupon.SplitError
+open Real Metric Set Filter SplitForm SplitScale MovingFit
+open scoped Topology
+noncomputable section
+variable {a η D y : ℝ} {E : ℕ → ℕ → ℝ} {r n k i : ℕ}
+    {A B : List ℕ} {F G : ℕ → ℂ → ℂ} {T U : ℂ → ℂ} {z : ℂ}
+def size (a D : ℝ) (E : ℕ → ℕ → ℝ) (r i n : ℕ) :=
+  (∑ j ∈ Finset.range (limit r), |E (mesh j i) n|) + 2*|remainder a D r n|
+end
+end Coupon.SplitError
+namespace Coupon.SplitData
+open Real Set Filter Metric Sequential MovingFit SplitAtom SplitKernel SplitChain SplitScale
+open Unions ProbabilityBridge TailKernel
+open scoped Topology
+noncomputable section
+variable {r n k : ℕ} {a : ℝ}
+end
+end Coupon.SplitData
