@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Real analyticity of the late basis and its finite sums, early completion probabilities, limits of uniformity and differentiability of the convex saddle in its interpolation parameter.
+Uniform local Gaussian estimate at the moving saddle, quantitative nonvanishing and exponentially small endpoint motion. Exact differentiation under the integral with the two moving boundary terms.
 
-The real analyticity lemma takes the local holomorphic bounds on the stated balls. The convex saddle uses the common half-line estimates. Integrals along this path are separate targets.
+The quantitative hypotheses include the lower and upper width conditions and an explicit lower threshold on n. The last derivative concerns the integral, before applying the logarithm. The logarithm branch and the insertion estimates are separate steps.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
