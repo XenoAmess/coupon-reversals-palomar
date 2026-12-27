@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Noncancellation on a fixed interval for even cycle lists of the same size. The Cauchy integral gives an error bounded by M / 7^p at zero. Factorial spacing bounds the sum of the absolute Lagrange weights by (4 exp 1)^(p-1). For the actual products the two lower bounds hold at a common real tilt between log 13 and log 33.
+Uniform two-sided exponential tails on the detection interval, strict positivity throughout the integer density grid, and an inverse-power lower bound at one draw for every short first difference. The last conclusion is for the logarithmic ratio of the actual success probabilities.
 
-This unit treats generating functions on the positive real axis. The uniform coefficient tails and the complex interpolation estimates needed to finish the upper bound are separate obligations.
+This handles real-variable coefficient detection for the short branch. The normalized signed sum for long first differences and the complex interpolation bounds still require separate verification.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
