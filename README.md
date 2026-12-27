@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Uniform paired kernels on the moving band, holomorphic tail corrections and the exact positive multiplier on the draw grid for every long first discrepancy.
+Exact successful-word count under a two-cycle merge and a holomorphic logarithmic increment with uniform geometric decay and relative approximation.
 
-The short discrepancy branch of the late-window theorem is not part of this unit. No claim of complete coverage of the preprint.
+Single-step estimates on the moving band. Summation over the full graph and the short-discrepancy interpolation are separate steps.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
