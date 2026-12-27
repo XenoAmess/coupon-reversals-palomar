@@ -2,12 +2,13 @@
   "challenge_module": "Challenge",
   "solution_module": "Solution",
   "theorem_names": [
-    "Coupon.SplitError.small",
-    "Coupon.SplitError.factor",
-    "Coupon.SplitError.uniform",
-    "Coupon.SplitError.normalized",
-    "Coupon.SplitData.rows",
-    "Coupon.SplitData.short"
+    "Coupon.LateTheorem.interpolation",
+    "Coupon.LateTheorem.band",
+    "Coupon.LateTheorem.final_positions",
+    "Coupon.LateTheorem.direction",
+    "Coupon.LateTheorem.one",
+    "Coupon.LateTheorem.two",
+    "Coupon.LateTheorem.square_positions"
   ],
   "definition_names": [],
   "permitted_axioms": [

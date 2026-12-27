@@ -1,6 +1,409 @@
 module
 public import ProofLibrary
 @[expose] public section
+namespace Coupon.DrawExample
+open Example Unions
+theorem geometry_both :
+    admissible G ∧ admissible H ∧ G.sum = 164 ∧ H.sum = 164 ∧
+    G.length = 11 ∧ H.length = 11 := by
+  obtain ⟨hg, hh, lg, lh, he⟩ := geometry
+  have h : admissible (G ++ H) := by
+    intro n hn
+    have hn' := List.all_eq_true.mp he n hn
+    simpa using hn'
+  exact ⟨fun n hn => h n (List.mem_append_left _ hn),
+    fun n hn => h n (List.mem_append_right _ hn), hg, hh, lg, lh⟩
+theorem equal_space (d : Nat) :
+    List.range G.sum = alphabet ∧ List.range H.sum = alphabet ∧
+    (Words.words alphabet d).Nodup ∧ (Words.words alphabet d).length = 164^d ∧
+    0 < 164^d := by
+  obtain ⟨_, _, hg, hh, _, _⟩ := geometry_both
+  unfold alphabet
+  rw [hg, hh, Words.length_words, List.length_range]
+  exact ⟨rfl, rfl, Words.nodup_words List.nodup_range _, rfl, Nat.pow_pos (by decide)⟩
+theorem base_supports (g : List Nat) (hg : g.sum = 164) :
+    base g = supports g := by rw [base, supports, hg]
+theorem real_output (d : Nat) : diff d = output coeffDiff d := by
+  obtain ⟨ag, ah, hg, hh, _, _⟩ := geometry_both
+  rw [diff, successes_dot G ag, successes_dot H ah, fibres, ← Words.dot_sub]
+  rw [← base_supports G hg, ← base_supports H hh]
+  rfl
+theorem real_witnesses :
+    diff 83 < 0 ∧ 0 < diff 84 ∧ diff 87 < 0 ∧ 0 < diff 97 := by
+  simp only [real_output]
+  exact four_witnesses
+theorem real_alternation :
+    Alt diff 4 false 0 ∧ (∀ s, ¬ Alt diff 5 s 0) := by
+  rw [show diff = output coeffDiff from funext real_output]
+  exact exact_alternation
+theorem real_prefix (d : Nat) (hd : d < 98) :
+    (if diff d < 0 then (-1:Int) else if 0 < diff d then 1 else 0) =
+      (if d < 83 then 0 else if d = 83 then -1
+       else if d < 87 then 1 else if d < 97 then -1 else 1) := by
+  rw [real_output]
+  exact exact_prefix ⟨d, hd⟩
+theorem onto_nonneg (d i : Nat) : 0 ≤ onto d i := by
+  induction d generalizing i with
+  | zero => simp only [onto]; split <;> omega
+  | succ d ih =>
+    rw [onto, advance]
+    exact Int.mul_nonneg (by omega) (Int.add_nonneg (ih i) (ih _))
+theorem onto_pos (d i : Nat) (hi : 0 < i) (hd : i ≤ d) : 0 < onto d i := by
+  induction d generalizing i with
+  | zero => omega
+  | succ d ih =>
+    rw [onto, advance]
+    apply Int.mul_pos (by omega)
+    by_cases h : i ≤ d
+    · exact Int.add_pos_of_pos_of_nonneg (ih i hi h) (onto_nonneg _ _)
+    · apply Int.add_pos_of_nonneg_of_pos (onto_nonneg _ _)
+      cases d with
+      | zero =>
+        rw [show i-1 = 0 by omega]
+        decide
+      | succ d => exact ih _ (by omega) (by omega)
+theorem dot_scaled (a b : Nat → Int) (m : Int) (n : Nat) :
+    dot a (fun i => m * b i) n = m * dot a b n := by
+  induction n with
+  | zero => simp [dot]
+  | succ n ih =>
+    rw [dot, ih, dot, Int.mul_add, ← Int.mul_assoc, Int.mul_comm (a n) m, Int.mul_assoc]
+theorem lower_output (b : Nat → Int) (m : Int) (d : Nat) (hd : 83 ≤ d) :
+    output (lower b m) d = m * output b d - onto d 83 := by
+  rw [fibres, fibres, lower_as_sub, Words.dot_sub, dot_scaled,
+      Words.dot_single, ite_eq_left (by omega), Int.mul_one]
+  where
+    lower_as_sub : lower b m =
+        fun i => m * b i - (if i = 83 then 1 else 0) := rfl
+theorem lower_pattern (b : Nat → Int) (hb : ∀ i, pattern i (b i))
+    (m : Int) (hm : 0 < m) (i : Nat) : pattern i (lower b m i) := by
+  obtain ⟨hn, hp⟩ := hb i
+  constructor
+  · intro h
+    by_cases hi : i = 83
+    · exact Or.inl hi
+    · rw [lower, ite_eq_right hi, Int.sub_zero] at h
+      apply hn
+      exact Int.lt_of_not_ge (fun he => (Int.not_le.mpr h)
+        (Int.mul_nonneg (Int.le_of_lt hm) he))
+  · intro h
+    apply hp
+    apply Int.lt_of_not_ge
+    intro he
+    have h' := Int.mul_nonpos_of_nonneg_of_nonpos (Int.le_of_lt hm) he
+    rw [lower] at h
+    split at h <;> omega
+theorem pattern_sign {s : Bool} {i : Nat} {x : Int} (p : pattern i x) (h : Sign s x) :
+    (s = false ∧ (i = 83 ∨ (86 ≤ i ∧ i ≤ 92))) ∨
+    (s = true ∧ ((84 ≤ i ∧ i ≤ 85) ∨ (93 ≤ i ∧ i ≤ 160))) := by
+  cases s
+  · exact Or.inl ⟨rfl, p.1 h⟩
+  · exact Or.inr ⟨rfl, p.2 h⟩
+theorem pattern_bound (b : Nat → Int) (hb : ∀ i, pattern i (b i)) :
+    ¬ Alt (output b) 5 false 0 := by
+  intro h
+  obtain ⟨i, _, hi, j, ij, hj, k, jk, hk, l, kl, hl, m, lm, hm, _⟩ := variation _ _ _ h
+  have a := pattern_sign (hb i) hi
+  have c := pattern_sign (hb j) hj
+  have d := pattern_sign (hb k) hk
+  have e := pattern_sign (hb l) hl
+  have f := pattern_sign (hb m) hm
+  simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true, Bool.true_eq_false,
+    false_and, true_and, or_false, false_or] at a c d e f
+  omega
+theorem lower_pos (b : Nat → Int) (m : Int) (d : Nat) (hd : 83 ≤ d)
+    (hm : onto d 83 < m) (h : 0 < output b d) : 0 < output (lower b m) d := by
+  rw [lower_output b m d hd]
+  have ho := onto_nonneg d 83
+  have hx := Int.mul_le_mul_of_nonneg_left (show 1 ≤ output b d by omega)
+    (show 0 ≤ m by omega)
+  rw [Int.mul_one] at hx
+  omega
+theorem lower_neg (b : Nat → Int) (m : Int) (d : Nat) (hd : 83 ≤ d)
+    (hm : 0 < m) (h : output b d ≤ 0) : output (lower b m) d < 0 := by
+  rw [lower_output b m d hd]
+  have ho := onto_pos d 83 (by decide) hd
+  have hx := Int.mul_nonpos_of_nonneg_of_nonpos (Int.le_of_lt hm) h
+  omega
+theorem tail_positive (b : Nat → Int) (hb : ∀ i, pattern i (b i))
+    (hw : output b 83 < 0 ∧ 0 < output b 84 ∧ output b 87 < 0 ∧ 0 < output b 97)
+    (d : Nat) (hd : 97 ≤ d) : 0 < output b d := by
+  obtain ⟨h₁, h₂, h₃, h₄⟩ := hw
+  by_cases he : d = 97
+  · exact he.symm ▸ h₄
+  apply Int.lt_of_not_ge
+  intro hn
+  let m := onto 84 83 + onto 97 83 + 1
+  have hm : 0 < m ∧ onto 84 83 < m ∧ onto 97 83 < m := by
+    have h₅ := onto_nonneg 84 83
+    have h₆ := onto_nonneg 97 83
+    unfold m
+    omega
+  apply pattern_bound _ (lower_pattern b hb m hm.1)
+  exact ⟨83, by decide, lower_neg b m 83 (by decide) hm.1 (Int.le_of_lt h₁),
+    84, by decide, lower_pos b m 84 (by decide) hm.2.1 h₂,
+    87, by decide, lower_neg b m 87 (by decide) hm.1 (Int.le_of_lt h₃),
+    97, by decide, lower_pos b m 97 (by decide) hm.2.2 h₄,
+    d, by omega, lower_neg b m d (by omega) hm.1 hn, trivial⟩
+theorem real_tail (d : Nat) (hd : 97 ≤ d) : 0 < diff d := by
+  rw [real_output]
+  exact tail_positive coeffDiff all_indices four_witnesses d hd
+theorem real_sign (d : Nat) :
+    (if diff d < 0 then (-1:Int) else if 0 < diff d then 1 else 0) =
+      (if d < 83 then 0 else if d = 83 then -1
+       else if d < 87 then 1 else if d < 97 then -1 else 1) := by
+  by_cases h : d < 98
+  · exact real_prefix d h
+  · have hp := real_tail d (by omega)
+    rw [ite_eq_right (by omega), ite_eq_left hp, ite_eq_right (by omega),
+        ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+theorem read_sign (d : Nat) (x : Int)
+    (h : (if x < 0 then (-1:Int) else if 0 < x then 1 else 0) =
+      (if d < 83 then 0 else if d = 83 then -1
+       else if d < 87 then 1 else if d < 97 then -1 else 1)) :
+    (x = 0 ↔ d < 83) ∧
+    (x < 0 ↔ d = 83 ∨ (87 ≤ d ∧ d < 97)) ∧
+    (0 < x ↔ (84 ≤ d ∧ d < 87) ∨ 97 ≤ d) := by
+  split at h <;> omega
+theorem counts_order (d : Nat) :
+    (successes G d = successes H d ↔ d < 83) ∧
+    (successes G d < successes H d ↔ d = 83 ∨ (87 ≤ d ∧ d < 97)) ∧
+    (successes H d < successes G d ↔ (84 ≤ d ∧ d < 87) ∨ 97 ≤ d) := by
+  have h := read_sign d _ (real_sign d)
+  unfold diff at h
+  omega
+theorem probability_order (d : Nat) :
+    let Dg := (Words.words (List.range G.sum) d).length
+    let Dh := (Words.words (List.range H.sum) d).length
+    Dg = 164^d ∧ Dh = 164^d ∧ 0 < Dg ∧ 0 < Dh ∧
+    (successes G d * Dh = successes H d * Dg ↔ d < 83) ∧
+    (successes G d * Dh < successes H d * Dg ↔ d = 83 ∨ (87 ≤ d ∧ d < 97)) ∧
+    (successes H d * Dg < successes G d * Dh ↔ (84 ≤ d ∧ d < 87) ∨ 97 ≤ d) := by
+  obtain ⟨hg, hh, _, hlen, hpos⟩ := equal_space d
+  dsimp only
+  rw [hg, hh, hlen]
+  refine ⟨rfl, rfl, hpos, hpos, ?_⟩
+  rw [Nat.mul_right_cancel_iff hpos, Nat.mul_lt_mul_right hpos, Nat.mul_lt_mul_right hpos]
+  exact counts_order d
+end Coupon.DrawExample
+namespace Coupon.GraphVariation
+open Unions
+theorem cutoff (g : List Nat) (hg : admissible g) (j : Nat) (hj : g.sum/2 < j) :
+    m g j = 0 := by
+  unfold m
+  rw [← matching_entry g (positive g hg)]
+  exact matching_cutoff g hg j hj
+theorem dot_truncate (a b : Nat → Int) (lo hi : Nat) (hle : lo ≤ hi)
+    (hz : ∀ i, lo ≤ i → b i = 0) : dot a b hi = dot a b lo := by
+  induction hi with
+  | zero => rw [show lo = 0 by omega]
+  | succ hi ih =>
+    by_cases h : lo = hi+1
+    · rw [h]
+    · rw [dot, hz hi (by omega), Int.mul_zero, Int.add_zero, ih (by omega)]
+theorem half_formula (g : List Nat) (hg : admissible g) (d : Nat) :
+    (successes g d : Int) =
+      dot (fun j => onto d (g.sum-j)) (fun j => (m g j : Int)) (g.sum/2+1) := by
+  rw [successes, Words.matching_formula List.nodup_range (left_mem g) (right_mem g),
+      List.length_range]
+  apply dot_truncate _ (fun j => (m g j : Int)) _ _ (by omega)
+  intro j hj
+  rw [cutoff g hg j (by omega)]
+  rfl
+theorem onto_stirling (d i : Nat) : onto d i = ((factorial i * stirling d i : Nat) : Int) := by
+  induction d generalizing i with
+  | zero => cases i <;> simp [onto, stirling, factorial]
+  | succ d ih =>
+    rw [onto, advance, ih, ih]
+    cases i with
+    | zero => simp [stirling]
+    | succ i =>
+      rw [Nat.add_sub_cancel, stirling, factorial]
+      simp only [Int.natCast_mul, Int.natCast_add, Int.natCast_one]
+      grind only
+theorem dot_as_sum (a b : Nat → Nat) (n : Nat) :
+    dot (fun i => (a i : Int)) (fun i => (b i : Int)) n =
+      (((List.range n).map (fun i => b i * a i)).sum : Nat) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [dot, ih, List.range_succ, List.map_append, List.sum_append, List.map_singleton,
+        List.sum_singleton, Int.natCast_add, Int.natCast_mul, Int.mul_comm (a n : Int)]
+theorem count_formula (g : List Nat) (hg : admissible g) (d : Nat) :
+    successes g d =
+      ((List.range (g.sum/2+1)).map
+        (fun j => m g j * factorial (g.sum-j) * stirling d (g.sum-j))).sum := by
+  apply Int.ofNat_inj.mp
+  rw [half_formula g hg]
+  simp only [onto_stirling, Nat.mul_assoc]
+  exact dot_as_sum (fun j => factorial (g.sum-j) * stirling d (g.sum-j)) (m g) _
+theorem output_diff (g h : List Nat) (hg : admissible g) (hh : admissible h) :
+    drawDiff g h = output (reversedDiff g h) := by
+  funext d
+  rw [drawDiff, successes_dot g hg, successes_dot h hh, fibres, ← Words.dot_sub]
+  rfl
+theorem reversed_entry (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (i : Nat) :
+    reversedDiff g h i = if i ≤ g.sum then matchDiff g h (g.sum-i) else 0 := by
+  rw [reversedDiff, supports_card g hg, supports_card h hh, ← he, matchDiff, m, m,
+      subset_masks, subset_masks]
+  split <;> simp
+theorem alt_weaken {f : Nat → Int} {r u v : Nat} {s : Bool}
+    (huv : u ≤ v) (a : Alt f r s v) : Alt f r s u := by
+  cases r with
+  | zero => trivial
+  | succ r =>
+    obtain ⟨i, hi, h, tail⟩ := a
+    exact ⟨i, Nat.le_trans huv hi, h, tail⟩
+theorem sign_ne {x : Int} {s : Bool} (h : Sign s x) : x ≠ 0 := by
+  cases s <;> simp [Sign] at h <;> omega
+theorem reverse_acc {a b : Nat → Int} {n : Nat}
+    (h : ∀ i, a i = if i ≤ n then b (n-i) else 0)
+    (r t lo : Nat) (s : Bool) (x : Alt a r s lo) (y : Alt b t (!s) (n+1-lo)) :
+    ∃ z, Alt b (r+t) z 0 := by
+  induction r generalizing t lo s with
+  | zero => rw [Nat.zero_add]; exact ⟨!s, alt_weaken (Nat.zero_le _) y⟩
+  | succ r ih =>
+    obtain ⟨i, hi, hs, rest⟩ := x
+    have hn : i ≤ n := by
+      apply Nat.le_of_not_gt
+      intro e
+      exact sign_ne hs ((h i).trans (ite_eq_right (by omega)))
+    rw [h i, ite_eq_left hn] at hs
+    have acc : Alt b (t+1) (!(!s)) (n+1-(i+1)) := by
+      rw [Bool.not_not]
+      exact ⟨n-i, by omega, hs, alt_weaken (by omega) y⟩
+    rw [show r+1+t = r+(t+1) by omega]
+    exact ih _ _ _ rest acc
+theorem variation_counts (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (r : Nat) (s : Bool) (a : Alt (drawDiff g h) r s 0) :
+    ∃ z, Alt (matchDiff g h) r z 0 := by
+  rw [output_diff g h hg hh] at a
+  have v := variation _ _ _ a
+  exact reverse_acc (reversed_entry g h hg hh he) r 0 0 s v trivial
+theorem matchDiff_cutoff (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (i : Nat) (hi : g.sum/2 < i) :
+    matchDiff g h i = 0 := by
+  rw [matchDiff, cutoff g hg _ hi, cutoff h hh _ (by omega), Int.sub_self]
+theorem alt_span {f : Nat → Int} {k n : Nat}
+    (hb : ∀ i, f i ≠ 0 → k ≤ i ∧ i ≤ n) (r lo : Nat) (s : Bool)
+    (a : Alt f (r+1) s lo) : max k lo + r ≤ n := by
+  induction r generalizing lo s with
+  | zero =>
+    obtain ⟨i, hi, hs, _⟩ := a
+    have h := hb i (sign_ne hs)
+    omega
+  | succ r ih =>
+    obtain ⟨i, hi, hs, tail⟩ := a
+    have h := hb i (sign_ne hs)
+    have t := ih _ _ tail
+    omega
+theorem discrepancy_interval (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (k : Nat) (ha : ∀ i, i < k → m g i = m h i)
+    (i : Nat) (hi : matchDiff g h i ≠ 0) : k ≤ i ∧ i ≤ g.sum/2 := by
+  constructor
+  · apply Nat.le_of_not_gt
+    intro hlt
+    exact hi (by rw [matchDiff, ha i hlt, Int.sub_self])
+  · exact Nat.le_of_not_gt fun hlt => hi (matchDiff_cutoff g h hg hh he i hlt)
+theorem initial_agreement (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (k : Nat) (ha : ∀ i, i < k → m g i = m h i)
+    (r : Nat) (s : Bool) (a : Alt (drawDiff g h) (r+1) s 0) : k+r ≤ g.sum/2 := by
+  obtain ⟨z, hz⟩ := variation_counts g h hg hh he _ s a
+  have ht := alt_span (discrepancy_interval g h hg hh he k ha) _ _ _ hz
+  omega
+theorem space (g : List Nat) (d : Nat) :
+    (Words.words (List.range g.sum) d).Nodup ∧ denominator g d = g.sum^d := by
+  refine ⟨Words.nodup_words List.nodup_range _, ?_⟩
+  rw [denominator, Words.length_words, List.length_range]
+theorem positive_space (g : List Nat) (hn : 0 < g.sum) (d : Nat) :
+    0 < denominator g d := by rw [(space g d).2]; exact Nat.pow_pos hn
+theorem cross_eq (g h : List Nat) (he : g.sum = h.sum) (d : Nat) :
+    cross g h d = drawDiff g h d * (denominator g d : Int) := by
+  have hd : denominator h d = denominator g d := by
+    rw [(space h d).2, (space g d).2, he]
+  rw [cross, hd, Int.natCast_mul, Int.natCast_mul, drawDiff, Int.sub_mul]
+theorem cross_sign (g h : List Nat) (he : g.sum = h.sum) (hn : 0 < g.sum)
+    (s : Bool) (d : Nat) : Sign s (cross g h d) ↔ Sign s (drawDiff g h d) := by
+  have hx := positive_space g hn d
+  have hp : (0 : Int) < (denominator g d : Int) := by omega
+  rw [cross_eq g h he]
+  cases s
+  · change drawDiff g h d * _ < 0 ↔ drawDiff g h d < 0
+    simpa only [Int.zero_mul] using
+      (Int.mul_lt_mul_right (b := drawDiff g h d) (c := 0) hp)
+  · change 0 < drawDiff g h d * _ ↔ 0 < drawDiff g h d
+    simpa only [Int.zero_mul] using
+      (Int.mul_lt_mul_right (b := 0) (c := drawDiff g h d) hp)
+theorem cross_alt (g h : List Nat) (he : g.sum = h.sum) (hn : 0 < g.sum)
+    (r : Nat) (s : Bool) (lo : Nat) :
+    Alt (cross g h) r s lo ↔ Alt (drawDiff g h) r s lo := by
+  induction r generalizing lo s with
+  | zero => rfl
+  | succ r ih => simp only [Alt, cross_sign g h he hn, ih]
+theorem variation_probabilities (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (hn : 0 < g.sum) (r : Nat) (s : Bool)
+    (a : Alt (cross g h) r s 0) : ∃ z, Alt (matchDiff g h) r z 0 :=
+  variation_counts g h hg hh he r s ((cross_alt g h he hn _ _ _).mp a)
+theorem count_unique (f : Nat → Int) (r q : Nat)
+    (hr : changeCount f r) (hq : changeCount f q) : r = q :=
+  Nat.le_antisymm (hq.2 r hr.1) (hr.2 q hq.1)
+theorem count_exists (f : Nat → Int) (n : Nat) (hb : ∀ r, atLeast f r → r ≤ n) :
+    ∃ r, changeCount f r := by
+  induction n with
+  | zero => exact ⟨0, Or.inl rfl, hb⟩
+  | succ n ih =>
+    by_cases h : atLeast f (n+1)
+    · exact ⟨n+1, h, hb⟩
+    · apply ih
+      intro r hr
+      have hl := hb _ hr
+      have he : r ≠ n+1 := by intro he; exact h (he ▸ hr)
+      omega
+theorem match_bound (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (k : Nat) (ha : ∀ i, i < k → m g i = m h i)
+    (r : Nat) (hr : atLeast (matchDiff g h) r) : r ≤ g.sum/2-k := by
+  rcases hr with rfl | ⟨s, h₁⟩
+  · exact Nat.zero_le _
+  have h₂ := alt_span (discrepancy_interval g h hg hh he k ha) _ _ _ h₁
+  omega
+theorem changes_transfer (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (r : Nat) (hr : atLeast (drawDiff g h) r) :
+    atLeast (matchDiff g h) r := by
+  rcases hr with rfl | ⟨s, h₁⟩
+  · exact Or.inl rfl
+  · exact Or.inr (variation_counts g h hg hh he _ s h₁)
+theorem variation_bound (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) :
+    ∃ r q, changeCount (drawDiff g h) r ∧ changeCount (matchDiff g h) q ∧
+      r ≤ q ∧ q ≤ g.sum/2 := by
+  have hb : ∀ q, atLeast (matchDiff g h) q → q ≤ g.sum/2 :=
+    match_bound g h hg hh he 0 (fun i hi => by omega)
+  obtain ⟨q, hq⟩ := count_exists _ _ hb
+  have hd (r : Nat) (hr : atLeast (drawDiff g h) r) : r ≤ q :=
+    hq.2 r (changes_transfer g h hg hh he r hr)
+  obtain ⟨r, hr⟩ := count_exists _ _ hd
+  exact ⟨r, q, hr, hq, hd _ hr.1, hb _ hq.1⟩
+theorem cross_count (g h : List Nat) (he : g.sum = h.sum) (hn : 0 < g.sum) (r : Nat) :
+    changeCount (cross g h) r ↔ changeCount (drawDiff g h) r := by
+  simp only [changeCount, atLeast, cross_alt g h he hn]
+theorem probability_bound (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (hn : 0 < g.sum) :
+    ∃ r q, changeCount (cross g h) r ∧ changeCount (drawDiff g h) r ∧
+      changeCount (matchDiff g h) q ∧ r ≤ q ∧ q ≤ g.sum/2 := by
+  obtain ⟨r, q, hr, hq, hle, hb⟩ := variation_bound g h hg hh he
+  exact ⟨r, q, (cross_count g h he hn _).mpr hr, hr, hq, hle, hb⟩
+theorem first_discrepancy (g h : List Nat) (hg : admissible g) (hh : admissible h)
+    (he : g.sum = h.sum) (hn : 0 < g.sum) (k : Nat)
+    (ha : ∀ i, i < k → m g i = m h i) (hk : m g k ≠ m h k) :
+    k ≤ g.sum/2 ∧ ∃ r q, changeCount (cross g h) r ∧ changeCount (drawDiff g h) r ∧
+      changeCount (matchDiff g h) q ∧ r ≤ q ∧ q ≤ g.sum/2-k ∧ r ≤ g.sum/2-k := by
+  have hne : matchDiff g h k ≠ 0 := by unfold matchDiff; omega
+  have hle := (discrepancy_interval g h hg hh he k ha k hne).2
+  obtain ⟨r, q, hc, hr, hq, hrq, _⟩ := probability_bound g h hg hh he hn
+  have hb := match_bound g h hg hh he k ha q hq.1
+  exact ⟨hle, r, q, hc, hr, hq, hrq, hb, Nat.le_trans hrq hb⟩
+end Coupon.GraphVariation
 namespace Coupon.Deletion
 variable {α : Type}
 theorem mem_words (A : List α) (s : Nat) (w : List α) :
@@ -5750,62 +6153,6 @@ theorem value {y : ℝ} (h : ∀ i, coef A B k i * (surplus k F G T U i y / coef
     Complex.ofReal_im,zero_mul,sub_zero,Complex.add_re,Complex.one_re]
 end
 end Coupon.SplitGlue
-namespace Coupon.WindowGrid
-open Set DrawGrid RolleZeros Filter Real
-open scoped Topology Classical
-noncomputable section
-theorem cutoff {n : ℕ} (hn : 0 < n) (r d : ℕ) (a : ℝ) :
-    start r n a ≤ d ↔ a ≤ center r n d := by
-  rw [start,Nat.ceil_le,center,le_sub_iff_add_le,le_div_iff₀ (by positivity : (0:ℝ) < n)]
-  constructor <;> intro h <;> linarith
-end
-end Coupon.WindowGrid
-namespace Coupon.ScaleLimits
-open Real Filter WindowGrid DrawGrid RolleZeros
-open scoped Topology Classical
-noncomputable section
-variable {n r a b : ℕ} {k : ℝ}
-end
-end Coupon.ScaleLimits
-namespace Coupon.Families
-open Filter Real WindowGrid ScaleLimits DrawGrid
-open scoped Topology Classical
-noncomputable section
-variable {r : ℕ} {P : Law}
-end
-end Coupon.Families
-namespace Coupon.Sequential
-open Filter Real WindowGrid ScaleLimits DrawGrid RolleZeros Families
-open scoped Topology Classical
-noncomputable section
-variable {r n k : ℕ} {P : Law} {g h : List ℕ}
-end
-end Coupon.Sequential
-namespace Coupon.GraphBand
-open Real Filter Sequential Families RolleZeros ProbabilityBridge Unions WindowGrid ScaleLimits
-open scoped Topology Classical
-noncomputable section
-end
-end Coupon.GraphBand
-namespace Coupon.ArcBranch
-open Filter Real Set WindowGrid ScaleLimits RolleZeros Families ProbabilityBridge Sequential
-open scoped Topology Classical
-noncomputable section
-variable {c t x a u : ℝ} {n k r d : ℕ} {g h : List ℕ}
-theorem grid (p : 0 < n) (hd : d ∈ Icc (start r n a) (GraphBand.last n)) :
-    (d:ℝ)/n ∈ band (log n/r) (log n) a := by
-  have l := (cutoff p _ _ _).mp hd.1
-  unfold WindowGrid.center at l
-  have z : 1 ≤ (n:ℝ) := by exact_mod_cast p
-  have u : (d:ℝ) ≤ n*log n := (Nat.cast_le.mpr hd.2).trans
-    (Nat.floor_le (mul_nonneg (by positivity) (log_nonneg z)))
-  constructor
-  · rw [mul_div_assoc] at l
-    linarith
-  · rw [div_le_iff₀ (by positivity : (0:ℝ) < n),mul_comm]
-    exact u
-end
-end Coupon.ArcBranch
 namespace Coupon.SplitError
 open Real Metric Set Filter SplitForm SplitScale MovingFit
 open scoped Topology
@@ -5887,6 +6234,2014 @@ theorem normalized (hn : 0 < n) (hr : 0 < r) (hk : k < limit r) (sk : 2*k ≤ n)
   exact h
 end
 end Coupon.SplitError
+namespace Coupon.WindowGrid
+open Set DrawGrid RolleZeros Filter Real
+open scoped Topology Classical
+noncomputable section
+theorem cutoff {n : ℕ} (hn : 0 < n) (r d : ℕ) (a : ℝ) :
+    start r n a ≤ d ↔ a ≤ center r n d := by
+  rw [start,Nat.ceil_le,center,le_sub_iff_add_le,le_div_iff₀ (by positivity : (0:ℝ) < n)]
+  constructor <;> intro h <;> linarith
+theorem enlarged {n r d : ℕ} (hn : 2*(r+1) ≤ n) {a : ℝ} (large : 1 ≤ a + log n / r)
+    (h : a ≤ center r n d) :
+    start r n (a-1) + (r+1) ≤ d := by
+  have p : 0 < n := by omega
+  have c : 2*((r:ℝ)+1) ≤ n := by exact_mod_cast hn
+  by_cases k : r+1 ≤ d
+  · suffices start r n (a-1) ≤ d-(r+1) by omega
+    rw [start,Nat.ceil_le,Nat.cast_sub k,Nat.cast_add,Nat.cast_one]
+    rw [← cutoff p,start,Nat.ceil_le] at h
+    linarith
+  · have lt : (d:ℝ) < (r:ℝ)+1 := by exact_mod_cast lt_of_not_ge k
+    rw [← cutoff p,start,Nat.ceil_le] at h
+    nlinarith [mul_le_mul_of_nonneg_right large (Nat.cast_nonneg (α := ℝ) n)]
+theorem spacing {s : ℕ → ℝ} {n r a b : ℕ} (hn : 0 < n) (h : Crossing s a b) (d : b ≤ a+(r+1)) :
+    0 < center r n b - center r n a ∧
+      center r n b - center r n a ≤ 2*((r:ℝ)+1)/n := by
+  rw [center,center,sub_sub_sub_cancel_right,← sub_div]
+  have p : (0:ℝ) < n := by positivity
+  have z : (a:ℝ) < b := by exact_mod_cast h.1
+  have v : (b:ℝ) ≤ a+((r:ℝ)+1) := by exact_mod_cast d
+  exact ⟨div_pos (by linarith) p,div_le_div_of_nonneg_right (by linarith) p.le⟩
+theorem analytic {I : Domains} {r : ℕ} {ε : Frame} (hr : 0 < r)
+    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ x ∈ I n, 0 < x)
+    (small : ∀ i ≤ r, Small I r (ε i)) :
+    ∀ᶠ n in atTop, ∀ A : ℕ → ℝ, A 0 ≠ 0 →
+      ContinuousOn (model r ε n A) (I n) ∧ AtMost (I n) (model r ε n A) r := by
+  have du : ∀ᶠ n in atTop, ∀ i ∈ Finset.range (r+1), ∀ y ∈ I n,
+      DifferentiableAt ℝ (ε i n) y := by
+    apply (eventually_all_finset _).mpr
+    intro i hi
+    exact (along_iff I _).mp ((small i (Nat.lt_succ_iff.mp (Finset.mem_range.mp hi))).2 0 hr)
+  filter_upwards [du,SharpRolle.bound hc hp small] with n hn h
+  intro A ha
+  refine ⟨?_,fun y hy => ha (h A y hy 0 (Nat.zero_le _))⟩
+  unfold model
+  apply continuousOn_finsetSum
+  intro i hi
+  apply ContinuousOn.mul ((continuous_const.mul (continuous_id.pow _)).continuousOn)
+  exact continuousOn_const.add (continuousOn_of_forall_continuousAt fun y hy =>
+    (hn i hi y hy).continuousAt)
+theorem threshold {r : ℕ} (hr : 0 < r) (a : ℝ) :
+    ∀ᶠ n : ℕ in atTop, 0 < n ∧ start r n (a-1) + (r+1) ≤ start r n a := by
+  have l : Tendsto (fun n : ℕ => log n) atTop atTop :=
+    Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop
+  filter_upwards [eventually_ge_atTop (2*(r+1)),l.eventually
+    (eventually_ge_atTop ((1-a)*(r:ℝ)))] with n hn h
+  have p : 0 < n := by omega
+  have q := (le_div_iff₀ (by positivity : (0:ℝ) < r)).mpr h
+  exact ⟨p,enlarged hn (by linarith) ((cutoff p _ _ _).mp le_rfl)⟩
+theorem window {I : Domains} {r : ℕ} {ε : Frame} (hr : 0 < r)
+    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ x ∈ I n, 0 < x)
+    (small : ∀ i ≤ r, Small I r (ε i)) (a : ℝ) :
+    ∀ᶠ n in atTop, ∀ (A s : ℕ → ℝ) (U : ℕ) (w : ℕ → ℝ), A 0 ≠ 0 →
+      StrictAntiOn w (Icc (start r n (a-1)) U) →
+      (∀ i ∈ Icc (start r n (a-1)) U, w i ∈ I n ∧
+        ∃ t : ℝ, 0 < t ∧ model r ε n A (w i) = t * s i) →
+      (∀ i, U ≤ i → 0 < s i) →
+      (∃ S : Finset ℕ, S.card ≤ r ∧ ∀ b, b ∈ S ↔ a ≤ center r n b ∧ Reversal s b) ∧
+      (∀ p (x : ℕ → ℕ), (∀ i < p, a ≤ center r n (x i) ∧ Reversal s (x i)) →
+        (∀ i, i+1 < p → x (i+1) < x i) →
+        ∃ y, Roots (I n) (model r ε n A) p y ∧ ∀ i < p, ∃ k, Crossing s k (x i) ∧
+          center r n (x i)-center r n k ≤ 2*((r:ℝ)+1)/n ∧ w (x i) < y i ∧ y i < w k) := by
+  filter_upwards [threshold hr a,analytic hr hc hp small] with n hn h
+  intro A s U w hA dec m tail
+  obtain ⟨cont,z⟩ := h A hA
+  have modl : Models s (I n) (model r ε n A) w (start r n (a-1)) U :=
+    ⟨hc n,cont,dec,m⟩
+  constructor
+  · obtain ⟨S,u,v⟩ := at_most_tail modl z tail _ hn.2
+    exact ⟨S,u,fun b => by rw [v,cutoff hn.1]⟩
+  · intro p x hx lt
+    obtain ⟨y,hy,q⟩ := from_end modl z tail p x (fun i hi =>
+      ⟨hn.2.trans ((cutoff hn.1 _ _ _).mpr (hx i hi).1),(hx i hi).2⟩) lt
+    refine ⟨y,hy,?_⟩
+    intro i hi
+    obtain ⟨k,v,d,b⟩ := q i hi
+    exact ⟨k,v,(spacing hn.1 v d).2,b⟩
+end
+end Coupon.WindowGrid
+namespace Coupon.LastDraw
+open DrawGrid WindowGrid Finset
+open scoped Classical
+noncomputable section
+theorem identify {s : ℕ → ℝ} {r : ℕ} (x : Fin r → ℕ) (lt : StrictMono x)
+    (rev : ∀ i, Reversal s (x i)) {B : ℕ} (lo : ∀ i, B ≤ x i)
+    (bound : ∃ S : Finset ℕ, S.card ≤ r ∧ ∀ b, b ∈ S ↔ B ≤ b ∧ Reversal s b) :
+    Last s x := by
+  obtain ⟨S,c,h⟩ := bound
+  have sub : univ.image x ⊆ S := by
+    intro d hd
+    obtain ⟨i,_,rfl⟩ := mem_image.mp hd
+    exact (h _).mpr ⟨lo i,rev i⟩
+  have e : univ.image x = S := eq_of_subset_of_card_le sub (by
+    rw [card_image_of_injective _ lt.injective,card_univ,Fintype.card_fin]
+    exact c)
+  refine ⟨lt,rev,?_⟩
+  intro d hd
+  by_cases low : B ≤ d
+  · have u := (h d).mpr ⟨low,hd⟩
+    rw [← e] at u
+    obtain ⟨i,_,hi⟩ := mem_image.mp u
+    exact Or.inr ⟨i,hi.symm⟩
+  · exact Or.inl fun i => (lt_of_not_ge low).trans_le (lo i)
+theorem intervals {s : ℕ → ℝ} {r B : ℕ} (l u : Fin r → ℕ)
+    (low : ∀ i, B ≤ l i) (pos : ∀ i, l i < u i)
+    (dis : ∀ i j, i < j → u i ≤ l j) (neg : ∀ i, s (l i)*s (u i) < 0)
+    (bound : ∃ S : Finset ℕ, S.card ≤ r ∧ ∀ b, b ∈ S ↔ B ≤ b ∧ Reversal s b) :
+    ∃ x : Fin r → ℕ, Last s x ∧ ∀ i, l i < x i ∧ x i ≤ u i := by
+  choose a x ha using fun i => detect (pos i) (neg i)
+  have mem (i : Fin r) : l i < x i ∧ x i ≤ u i :=
+    ⟨(ha i).1.trans_lt (ha i).2.1.1,(ha i).2.2⟩
+  refine ⟨x,identify x ?_ (fun i => ⟨a i,(ha i).2.1⟩)
+    (fun i => (low i).trans (mem i).1.le) bound,mem⟩
+  intro i j h
+  exact (mem i).2.trans_lt ((dis i j h).trans_lt (mem j).1)
+theorem later {s : ℕ → ℝ} {b U : ℕ} (tail : ∀ d, U ≤ d → 0 < s d)
+    (h : Reversal s b) (last : ∀ d, b < d → ¬ Reversal s d) : 0 < s b := by
+  obtain ⟨a,h⟩ := h
+  rcases lt_or_gt_of_ne (ends h).2 with neg|pos
+  · have big := tail (U+b+1) (by omega)
+    obtain ⟨_,d,l,u,_⟩ := detect (show b < U+b+1 by omega) (mul_neg_of_neg_of_pos neg big)
+    exact (last d (l.trans_lt u.1) ⟨_,u⟩).elim
+  · exact pos
+theorem negated {s : ℕ → ℝ} (b : ℕ) : Reversal (fun d => -s d) b ↔ Reversal s b := by
+  simp [Reversal,Crossing]
+end
+end Coupon.LastDraw
+namespace Coupon.GridLimits
+open Set Finset Real Filter RolleZeros WindowGrid
+open scoped Topology Classical
+noncomputable section
+variable {r : ℕ} {I : Domains} {φ : ℕ → ℕ}
+theorem reindex (hφ : Tendsto φ atTop atTop) :
+    Tendsto (fun t : ℕ × ℝ => (φ t.1,t.2)) (along (I ∘ φ)) (along I) := by
+  rw [tendsto_def]
+  intro s h
+  have e : ∀ᶠ n in atTop, ∀ y ∈ I n, (n,y) ∈ s :=
+    (along_iff I (fun t => t ∈ s)).mp h
+  exact (along_iff (I ∘ φ) (fun t => (φ t.1,t.2) ∈ s)).mpr (hφ.eventually e)
+theorem euler (h : RolleZeros.Field) (φ : ℕ → ℕ) (j : ℕ) :
+    (eulerD^[j]) (h ∘ φ) = ((eulerD^[j]) h) ∘ φ := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    rw [Function.iterate_succ_apply',Function.iterate_succ_apply',ih]
+    rfl
+theorem restrict {h : RolleZeros.Field} (small : Small I r h) (hφ : Tendsto φ atTop atTop) :
+    Small (I ∘ φ) r (h ∘ φ) := by
+  constructor
+  · intro j hj
+    rw [euler]
+    exact (small.1 j hj).comp (reindex hφ)
+  · intro j hj
+    rw [euler]
+    exact (reindex hφ).eventually (small.2 j hj)
+theorem maximum (a : ℕ → ℝ) (r : ℕ) :
+    ∃ M, (∃ i ≤ r, |a i| = M) ∧ ∀ i ≤ r, |a i| ≤ M := by
+  obtain ⟨i,hi,h⟩ := exists_max_image (range (r+1)) (fun i => |a i|) (by simp)
+  exact ⟨|a i|,⟨i,Nat.lt_succ_iff.mp (mem_range.mp hi),rfl⟩,fun k hk =>
+    h k (mem_range.mpr (Nat.lt_succ_iff.mpr hk))⟩
+theorem select (a u : ℕ → ℕ → ℝ) (M : ℕ → ℝ) (B : ℝ)
+    (pos : ∀ n, 1 ≤ M n) (high : ∀ n, ∀ i ≤ r, |a n i| ≤ M n)
+    (bound : ∀ᶠ n in atTop, ∀ i < r, u n i ∈ Icc 0 B) :
+    ∃ (φ : ℕ → ℕ) (b : ℕ → ℝ) (z : Fin r → ℝ), StrictMono φ ∧
+      (∀ i ≤ r, Tendsto (fun n => a (φ n) i / M (φ n)) atTop (𝓝 (b i))) ∧
+      (∀ i : Fin r, Tendsto (fun n => u (φ n) i.val) atTop (𝓝 (z i))) := by
+  let v (n : ℕ) : (Fin (r+1) → ℝ) × (Fin r → ℝ) :=
+    (fun i => a n i.val / M n, fun i => u n i.val)
+  let K := Icc (fun _ : Fin (r+1) => (-1:ℝ)) (fun _ => (1:ℝ)) ×ˢ
+    Icc (fun _ : Fin r => (0:ℝ)) (fun _ => B)
+  have sub : ∀ᶠ n in atTop, v n ∈ K := by
+    filter_upwards [bound] with n h
+    have p : 0 < M n := lt_of_lt_of_le zero_lt_one (pos n)
+    have e (i : Fin (r+1)) : |a n i.val / M n| ≤ 1 := by
+      rw [abs_div,abs_of_pos p,div_le_one p]
+      exact high n i.val (Nat.lt_succ_iff.mp i.isLt)
+    exact ⟨⟨fun i => (abs_le.mp (e i)).1,fun i => (abs_le.mp (e i)).2⟩,
+      ⟨fun i => (h _ i.isLt).1, fun i => (h _ i.isLt).2⟩⟩
+  have comp : IsCompact K := isCompact_Icc.prod isCompact_Icc
+  obtain ⟨y,_,φ,hφ,t⟩ := comp.tendsto_subseq' sub.frequently
+  let b := fun i : ℕ => if h : i ≤ r then y.1 ⟨i,by omega⟩ else 0
+  have f : Tendsto (fun n => (v (φ n)).1) atTop (𝓝 y.1) := (continuous_fst.tendsto y).comp t
+  have g : Tendsto (fun n => (v (φ n)).2) atTop (𝓝 y.2) := (continuous_snd.tendsto y).comp t
+  refine ⟨φ,b,y.2,hφ,?_,fun i => tendsto_pi_nhds.mp g i⟩
+  intro i hi
+  rw [show b i = y.1 ⟨i,Nat.lt_succ_iff.mpr hi⟩ by simp [b,hi]]
+  exact tendsto_pi_nhds.mp f ⟨i,Nat.lt_succ_iff.mpr hi⟩
+theorem compact {ε : Frame} {a u : ℕ → ℕ → ℝ} {k : ℕ → ℝ} {B : ℝ}
+    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ y ∈ I n, 0 < y)
+    (bounded : ∀ n, ∀ y ∈ I n, y ≤ B)
+    (small : ∀ i ≤ r, Small I r (ε i))
+    (lower : ∀ n, 1 ≤ |a n 0|) (short : ∀ n, 4 ≤ k n)
+    (upper : ∀ n, (k n + 2*r)*|a n r| ≤ 1)
+    (roots : ∀ᶠ n in atTop, Roots (I n) (model r ε n (a n)) r (u n)) :
+    ∃ (φ : ℕ → ℕ) (z : Fin r → ℝ) (C : ℝ), StrictMono φ ∧
+      (∀ i : Fin r, Tendsto (fun n => u (φ n) i.val) atTop (𝓝 (z i))) ∧
+      (∀ i, 0 < z i) ∧ 4 + 2*(r:ℝ) ≤ ∏ i, z i ∧
+      ∀ᶠ n in atTop, k (φ n) ≤ C ∧ ∀ i ≤ r, |a (φ n) i| ≤ C := by
+  choose M hM using fun n => maximum (a n) r
+  have p (n : ℕ) : 1 ≤ M n := (lower n).trans ((hM n).2 0 (Nat.zero_le _))
+  have box : ∀ᶠ n in atTop, ∀ i < r, u n i ∈ Icc 0 B := by
+    filter_upwards [roots] with n h
+    intro i hi
+    exact ⟨(hp n _ (h.1 i hi).1).le,bounded n _ (h.1 i hi).1⟩
+  obtain ⟨φ,b,z,inc,v,w⟩ := select a u M B p (fun n => (hM n).2) box
+  let η : Frame := fun i n => ε i (φ n)
+  have sm (i : ℕ) (hi : i ≤ r) : Small (I ∘ φ) r (η i) :=
+    restrict (small i hi) inc.tendsto_atTop
+  have rz : ∀ᶠ n in atTop, Roots ((I ∘ φ) n)
+      (mix r (fun i n y => 1 + η i n y) (fun i => a (φ n) i / M (φ n)) n) r (u (φ n)) := by
+    filter_upwards [inc.tendsto_atTop.eventually roots] with n h
+    exact LimitPolynomial.scale_roots (r := r) (n := φ n) (H := fun i n y => 1 + ε i n y)
+      (a := a (φ n)) (M (φ n)) h
+  obtain ⟨lead,_,nz,eq,bd,ev⟩ := LimitPolynomial.normalized_limits (I := I ∘ φ) (a := a ∘ φ)
+    (u := u ∘ φ) (M := M ∘ φ) (k := k ∘ φ) (z := z) (fun n => hc (φ n))
+    (fun n => hp (φ n)) sm (fun n => p (φ n)) (fun n => (hM (φ n)).1)
+    (fun n => lower (φ n)) (fun n => short (φ n)) (fun n => upper (φ n)) v rz w
+  have pos (i : Fin r) : 0 < z i :=
+    lt_of_le_of_ne (ge_of_tendsto (w i) ((inc.tendsto_atTop.eventually box).mono
+      fun n h => (h _ i.isLt).1)) (nz i).symm
+  refine ⟨φ,z,2 / |b r|,inc,w,pos,?_,?_⟩
+  · simp only [abs_of_pos (pos _)] at eq
+    apply (mul_le_mul_iff_right₀ (abs_pos.mpr lead)).mp
+    rw [eq,mul_comm]
+    exact bd
+  · filter_upwards [ev] with n h
+    exact ⟨h.2,fun i hi => ((hM (φ n)).2 i hi).trans h.1⟩
+end
+end Coupon.GridLimits
+namespace Coupon.ScaleLimits
+open Real Filter WindowGrid DrawGrid GridLimits RolleZeros
+open scoped Topology Classical
+noncomputable section
+variable {n r a b : ℕ} {k : ℝ}
+theorem value (hn : 0 < n) (r : ℕ) (k : ℝ) (d : ℕ) :
+    coord r n k d = (n:ℝ)^((1:ℝ)/r)*exp (-2*tau n k*((d:ℝ)/n)) := by
+  rw [coord,Real.rpow_def_of_pos (by positivity : (0:ℝ) < n),← exp_add]
+  congr 1
+  ring
+theorem ratio (hn : 0 < n) (hk : 0 ≤ k) (h : 2*k ≤ n) :
+    1 ≤ tau n k ∧ tau n k ≤ 2 := by
+  have p : 0 < (n:ℝ) - k := by linarith [show (0:ℝ) < n by positivity]
+  rw [tau,le_div_iff₀ p,div_le_iff₀ p]
+  constructor <;> linarith
+theorem anti (hn : 0 < n) (hk : 0 ≤ k) (h : 2*k ≤ n) (r : ℕ) :
+    StrictAnti (coord r n k) := by
+  intro d e lt
+  have u := (ratio hn hk h).1
+  have pos : 0 < 2 * tau n k := by linarith
+  rw [coord,coord,exp_lt_exp,sub_lt_sub_iff_left]
+  exact mul_lt_mul_of_pos_left (div_lt_div_of_pos_right (by exact_mod_cast lt) (by positivity)) pos
+theorem upper (hn : 0 < n) (hk : 0 ≤ k) (h : 2*k ≤ n)
+    {x : ℝ} (low : x ≤ center r n b) : coord r n k b ≤ exp (-x) := by
+  unfold center at low
+  rw [mul_div_assoc] at low
+  rw [coord,exp_le_exp]
+  nlinarith [mul_le_mul_of_nonneg_right (ratio hn hk h).1
+    (by positivity : (0:ℝ) ≤ (b:ℝ)/n)]
+theorem scale (hn : 0 < n) (hk : 0 ≤ k) (h : 2*k ≤ n) (r : ℕ) {C : ℝ}
+    (cap : k ≤ C) (u : (b:ℝ)/n ≤ log n) :
+    -center r n b - 4*C*(log n/n) ≤ log (coord r n k b) ∧
+      log (coord r n k b) ≤ -center r n b := by
+  have p : (0:ℝ) < n := by positivity
+  have q : 0 < (n:ℝ) - k := by linarith
+  have e : 0 ≤ tau n k - 1 := by linarith [(ratio hn hk h).1]
+  have v : tau n k - 1 ≤ 2*C/n := by
+    rw [sub_le_iff_le_add,tau,div_le_iff₀ q]
+    field_simp
+    nlinarith [mul_nonneg (show 0 ≤ C by linarith) (show 0 ≤ (n:ℝ)-2*k by linarith),
+      mul_le_mul_of_nonneg_left cap p.le]
+  have t := mul_le_mul v u (div_nonneg (Nat.cast_nonneg b) p.le) (e.trans v)
+  rw [coord,Real.log_exp,center,mul_div_assoc]
+  constructor
+  · rw [show 2*C/n*log n = 2*C*(log n/n) by ring] at t
+    linarith
+  · nlinarith [mul_nonneg e (show (0:ℝ) ≤ (b:ℝ)/n by positivity)]
+theorem between (hn : 0 < n) (hk : 0 ≤ k) (h : 2*k ≤ n) {C y : ℝ}
+    (cap : k ≤ C) (u : (b:ℝ)/n ≤ log n)
+    (ab : a < b) (dist : b ≤ a + (r+1))
+    (v : coord r n k b < y) (w : y < coord r n k a) :
+    -log y - 4*C*(log n/n) ≤ center r n b ∧
+      center r n b ≤ -log y + 2*((r:ℝ)+1)/n := by
+  have p : (0:ℝ) < n := by positivity
+  have q := Real.log_lt_log (show 0 < coord r n k b from exp_pos _) v
+  have z := Real.log_lt_log ((exp_pos _).trans v) w
+  have l := (scale hn hk h r cap u).1
+  have t := (scale hn hk h r cap
+    ((div_le_div_of_nonneg_right (show (a:ℝ) ≤ b by exact_mod_cast ab.le) p.le).trans u)).2
+  have diff : center r n b - center r n a ≤ 2*((r:ℝ)+1)/n := by
+    rw [center,center,sub_sub_sub_cancel_right,← sub_div]
+    apply div_le_div_of_nonneg_right _ p.le
+    linarith [show (b:ℝ) ≤ a + ((r:ℝ)+1) by exact_mod_cast dist]
+  exact ⟨by linarith,by linarith⟩
+theorem locate {N D : ℕ → ℕ} {K Y : ℕ → ℝ} {C z : ℝ} (r : ℕ)
+    (growth : Tendsto N atTop atTop) (pos : 0 < z) (lim : Tendsto Y atTop (𝓝 z))
+    (data : ∀ᶠ m in atTop, 0 ≤ K m ∧ 2*K m ≤ N m ∧ K m ≤ C ∧
+      (D m:ℝ)/N m ≤ log (N m) ∧ ∃ a < D m, D m ≤ a+(r+1) ∧
+        coord r (N m) (K m) (D m) < Y m ∧ Y m < coord r (N m) (K m) a) :
+    Tendsto (fun m => center r (N m) (D m)) atTop (𝓝 (-log z)) := by
+  have n : Tendsto (fun m => (N m:ℝ)) atTop atTop := tendsto_natCast_atTop_atTop.comp growth
+  have l : Tendsto (fun m => log (N m)/(N m:ℝ)) atTop (𝓝 0) :=
+    Real.isLittleO_log_id_atTop.tendsto_div_nhds_zero.comp n
+  have q := (lim.log pos.ne').neg
+  have lo := q.sub (l.const_mul (4*C))
+  have hi := q.add ((tendsto_const_nhds (x := 2*((r:ℝ)+1))).div_atTop n)
+  rw [mul_zero,sub_zero] at lo
+  rw [add_zero] at hi
+  have e : ∀ᶠ m in atTop, -log (Y m) - 4*C*(log (N m)/(N m:ℝ)) ≤ center r (N m) (D m) ∧
+      center r (N m) (D m) ≤ -log (Y m) + 2*((r:ℝ)+1)/(N m:ℝ) := by
+    filter_upwards [growth.eventually (eventually_gt_atTop 0),data] with m hn h
+    obtain ⟨hk,tk,cap,u,a,ab,dist,v,w⟩ := h
+    exact between hn hk tk cap u ab dist v w
+  exact tendsto_of_tendsto_of_tendsto_of_le_of_le' lo hi
+    (e.mono fun _ u => u.1) (e.mono fun _ u => u.2)
+theorem region {z : Fin r → ℝ} (pos : ∀ i, 0 < z i)
+    (prod : 4 + 2*(r:ℝ) ≤ ∏ i, z i) :
+    ∑ i, -log (z i) ≤ -log (4+2*(r:ℝ)) := by
+  rw [Finset.sum_neg_distrib,neg_le_neg_iff,← Real.log_prod (fun i _ => (pos i).ne')]
+  exact Real.log_le_log (by positivity) prod
+end
+end Coupon.ScaleLimits
+namespace Coupon.BoundaryLimit
+open Real Filter RolleZeros GridLimits WindowGrid ScaleLimits DrawGrid
+open scoped Topology Classical
+noncomputable section
+variable {r : ℕ} {I : Domains} {ε : Frame} {A u : ℕ → ℕ → ℝ}
+  {N : ℕ → ℕ} {k : ℕ → ℝ} {B : ℝ}
+theorem coordinates (D : ℕ → Fin r → ℕ) (growth : Tendsto N atTop atTop)
+    (hc : ∀ n, (I n).OrdConnected) (hp : ∀ n, ∀ y ∈ I n, 0 < y)
+    (bounded : ∀ n, ∀ y ∈ I n, y ≤ B)
+    (small : ∀ i ≤ r, Small I r (ε i))
+    (lower : ∀ n, 1 ≤ |A n 0|) (short : ∀ n, 4 ≤ k n)
+    (upper : ∀ n, (k n + 2*r)*|A n r| ≤ 1)
+    (roots : ∀ᶠ n in atTop, Roots (I n) (model r ε n (A n)) r (u n))
+    (data : ∀ᶠ n in atTop, 2*k n ≤ N n ∧ StrictMono (D n) ∧
+      ∀ i : Fin r, (D n i:ℝ)/N n ≤ log (N n) ∧
+        ∃ a < D n i, D n i ≤ a+(r+1) ∧
+          coord r (N n) (k n) (D n i) < u n i.rev.val ∧
+          u n i.rev.val < coord r (N n) (k n) a) :
+    ∃ (φ : ℕ → ℕ) (x : Fin r → ℝ) (C : ℝ), StrictMono φ ∧ Monotone x ∧
+      (∑ i, x i) ≤ -log (4+2*(r:ℝ)) ∧
+      (∀ i, Tendsto (fun n => center r (N (φ n)) (D (φ n) i)) atTop (𝓝 (x i))) ∧
+      ∀ᶠ n in atTop, k (φ n) ≤ C ∧ ∀ i ≤ r, |A (φ n) i| ≤ C := by
+  obtain ⟨φ,z,C,inc,lim,pos,prod,cap⟩ := GridLimits.compact hc hp bounded small lower short upper roots
+  let x : Fin r → ℝ := fun i => -log (z i.rev)
+  have seq := inc.tendsto_atTop
+  have g := growth.comp seq
+  have cv (i : Fin r) : Tendsto (fun n => center r (N (φ n)) (D (φ n) i)) atTop (𝓝 (x i)) := by
+    apply locate (K := k ∘ φ) (D := fun n => D (φ n) i) (C := C)
+      (Y := fun n => u (φ n) i.rev.val) r g (pos _) (lim _)
+    filter_upwards [seq.eventually data,cap] with n h e
+    exact ⟨le_trans (by norm_num) (short _),h.1,e.1,h.2.2 i⟩
+  refine ⟨φ,x,C,inc,?_,?_,cv,cap⟩
+  · intro i j h
+    apply le_of_tendsto_of_tendsto (cv i) (cv j)
+    filter_upwards [seq.eventually data] with n v
+    unfold center
+    apply sub_le_sub _ le_rfl
+    apply div_le_div_of_nonneg_right _ (by positivity)
+    exact mul_le_mul_of_nonneg_left (by exact_mod_cast v.2.1.monotone h) (by positivity)
+  · have q : ∑ i, x i = ∑ i, -log (z i) := (Equiv.sum_comp Fin.revPerm (fun i => -log (z i)))
+    rw [q]
+    exact region pos prod
+theorem of_limit {D : ℕ → Fin r → ℕ} {x : Fin r → ℝ}
+    (cv : ∀ i, Tendsto (fun n => center r (N n) (D n i)) atTop (𝓝 (x i)))
+    (sub : ∃ (φ : ℕ → ℕ) (y : Fin r → ℝ) (C : ℝ), StrictMono φ ∧ Monotone y ∧
+      (∑ i, y i) ≤ -log (4+2*(r:ℝ)) ∧
+      (∀ i, Tendsto (fun n => center r (N (φ n)) (D (φ n) i)) atTop (𝓝 (y i))) ∧
+      ∀ᶠ n in atTop, k (φ n) ≤ C ∧ ∀ i ≤ r, |A (φ n) i| ≤ C) :
+    Monotone x ∧ (∑ i, x i) ≤ -log (4+2*(r:ℝ)) := by
+  obtain ⟨φ,y,_,inc,h,s,t,_⟩ := sub
+  have xy : x = y := funext fun i => tendsto_nhds_unique
+    ((cv i).comp inc.tendsto_atTop) (t i)
+  exact xy.symm ▸ And.intro h s
+theorem first {x : Fin r → ℝ} (hr : 0 < r) (m : Monotone x)
+    (s : (∑ i, x i) ≤ -log (4+2*(r:ℝ))) :
+    x ⟨0,hr⟩ ≤ -log (4+2*(r:ℝ))/r := by
+  rw [le_div_iff₀ (by positivity : (0:ℝ) < r),mul_comm]
+  have q : (∑ _ : Fin r, x ⟨0,hr⟩) ≤ ∑ i, x i :=
+    Finset.sum_le_sum fun i _ => m (Fin.mk_le_mk.mpr (Nat.zero_le _))
+  simpa using q.trans s
+theorem equality (hr : 0 < r) :
+    let x : Fin r → ℝ := fun _ => -log (4+2*(r:ℝ))/r
+    Monotone x ∧ ∑ i, x i = -log (4+2*(r:ℝ)) := by
+  dsimp
+  constructor
+  · exact monotone_const
+  · simp
+    field_simp
+end
+end Coupon.BoundaryLimit
+namespace Coupon.Diagonal
+open Real Filter RootOrder
+open scoped Topology Classical
+noncomputable section
+variable {r : ℕ}
+theorem closure (R : ℕ → (Fin r → ℝ) → Prop) (hr : 0 < r) (x : Fin r → ℝ)
+    (m : Monotone x) (bound : (∑ i, x i) ≤ -log (4+2*(r:ℝ)))
+    (strict : ∀ y : Fin r → ℝ, StrictMono y → (∑ i, y i) < -log (4+2*(r:ℝ)) →
+      Approaches R y) : Approaches R x := by
+  intro δ p
+  let t := δ / (2*((r:ℝ)+1))
+  have q : 0 < t := by unfold t; positivity
+  have z := strict _ (inside_order x m t q) (inside_budget hr x bound t q)
+  filter_upwards [z (δ/2) (half_pos p)] with n h
+  intro e
+  obtain ⟨y,v,u⟩ := h e
+  refine ⟨y,v,?_⟩
+  intro i
+  have c : (i.val:ℝ) < r := by exact_mod_cast i.isLt
+  have low : 0 < t*((r:ℝ)-i.val) := mul_pos q (by linarith)
+  have high : t*((r:ℝ)-i.val) < δ/2 := by
+    unfold t
+    rw [div_mul_eq_mul_div,div_lt_div_iff₀ (by positivity) (by positivity)]
+    nlinarith [mul_nonneg p.le (Nat.cast_nonneg (α := ℝ) i.val)]
+  have j := abs_lt.mp (u i)
+  unfold inside at j
+  rw [abs_lt]
+  constructor <;> linarith
+theorem choose_level (u : ℕ → ℕ) :
+    ∃ f : ℕ → ℕ, Tendsto f atTop atTop ∧ ∀ᶠ n in atTop, u (f n) ≤ n := by
+  let f (n : ℕ) := Nat.findGreatest (fun i => u i ≤ n) n
+  refine ⟨f,tendsto_atTop.2 ?_,?_⟩
+  · intro b
+    filter_upwards [eventually_ge_atTop b,eventually_ge_atTop (u b)] with n h k
+    exact Nat.le_findGreatest h k
+  · filter_upwards [eventually_ge_atTop (u 0)] with n h
+    exact Nat.findGreatest_spec (P := fun i => u i ≤ n) (Nat.zero_le _) h
+theorem whole {R : ℕ → (Fin r → ℝ) → Prop} {x : Fin r → ℝ} (h : Approaches R x) :
+    ∃ y : ℕ → Fin r → ℝ, (∀ᶠ n in atTop, Even n → R n (y n)) ∧
+      ∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i)) := by
+  let e (m : ℕ) := 1 / ((m:ℝ)+1)
+  have pos (m : ℕ) : 0 < e m := by unfold e; positivity
+  choose u hu using fun m => eventually_atTop.1 (h (e m) (pos m))
+  obtain ⟨f,lim,event⟩ := choose_level u
+  have pick (n : ℕ) : ∃ z, u (f n) ≤ n → (Even n → R n z) ∧ ∀ i, |z i-x i| < e (f n) := by
+    by_cases h : u (f n) ≤ n ∧ Even n
+    · obtain ⟨z,hz,g⟩ := hu _ _ h.1 h.2
+      exact ⟨z,fun _ => ⟨fun _ => hz,g⟩⟩
+    · exact ⟨x,fun le => ⟨fun he => (h ⟨le,he⟩).elim,fun i => by simpa using pos (f n)⟩⟩
+  choose y hy using pick
+  refine ⟨y,event.mono (fun n l => (hy n l).1),?_⟩
+  intro i
+  have t : Tendsto e atTop (𝓝 0) := tendsto_one_div_add_atTop_nhds_zero_nat
+  rw [Metric.tendsto_nhds]
+  intro ε hp
+  filter_upwards [event,(t.comp lim).eventually (gt_mem_nhds hp)] with n l u
+  rw [Real.dist_eq]
+  exact ((hy n l).2 i).trans u
+end
+end Coupon.Diagonal
+namespace Coupon.RoundCounts
+open Filter Real Finset
+open scoped Topology Classical
+noncomputable section
+variable {r i : ℕ} {p : ℕ → ℝ}
+theorem pos (n r i : ℕ) : 0 < scale n r i := exp_pos _
+theorem rpow (n r i : ℕ) (hn : 0 < n) :
+    scale n r i = (n:ℝ)^((i:ℝ)/r) := by
+  rw [scale,Real.rpow_def_of_pos (by positivity : (0:ℝ) < n),mul_comm]
+theorem zero (n r : ℕ) (hp : p 0 = 1) :
+    entries p n r 0 = 1 ∧ normalized p n r 0 = 1 := by
+  simp [normalized,entries,hp,scale]
+theorem top (n : ℕ) (hn : 0 < n) (hr : 0 < r) : scale n r r = n := by
+  rw [scale,div_self (by positivity : (r:ℝ) ≠ 0),one_mul,Real.exp_log (by positivity)]
+theorem error (p : ℕ → ℝ) (n r i : ℕ) :
+    |normalized p n r i - p i| ≤ (1/2)/scale n r i := by
+  rw [normalized,div_sub' (by exact (pos _ _ _).ne'),abs_div,abs_of_pos (pos _ _ _),abs_sub_comm]
+  apply div_le_div_of_nonneg_right _ (pos n r i).le
+  simpa only [entries,mul_comm] using abs_sub_round (p i * scale n r i)
+theorem grows (hr : 0 < r) (hi : 0 < i) :
+    Tendsto (fun n => scale n r i) atTop atTop :=
+  Real.tendsto_exp_atTop.comp ((Real.tendsto_log_atTop.comp
+    tendsto_natCast_atTop_atTop).const_mul_atTop (by positivity : (0:ℝ) < (i:ℝ)/r))
+theorem converges (hr : 0 < r) (hp : p 0 = 1) (i : ℕ) :
+    Tendsto (fun n => normalized p n r i) atTop (𝓝 (p i)) := by
+  by_cases v : i = 0
+  · subst i
+    simp only [(zero _ _ hp).2,hp]
+    exact tendsto_const_nhds
+  · rw [tendsto_iff_norm_sub_tendsto_zero]
+    exact squeeze_zero' (Eventually.of_forall fun _ => norm_nonneg _)
+      (Eventually.of_forall fun n => error p n r i)
+      (tendsto_const_nhds.div_atTop (grows hr (Nat.pos_of_ne_zero v)))
+theorem negligible (hi : i < r) :
+    Tendsto (fun n : ℕ => scale n r i / n) atTop (𝓝 0) := by
+  have v : (0:ℝ) < r := by exact_mod_cast Nat.zero_lt_of_lt hi
+  have l : (i:ℝ)/r < 1 := (div_lt_one v).mpr (by exact_mod_cast hi)
+  have t : Tendsto (fun n : ℕ => exp ((1-(i:ℝ)/r)*log n)) atTop atTop :=
+    Real.tendsto_exp_atTop.comp ((Real.tendsto_log_atTop.comp
+      tendsto_natCast_atTop_atTop).const_mul_atTop (sub_pos.mpr l))
+  apply t.inv_tendsto_atTop.congr'
+  filter_upwards [eventually_gt_atTop 0] with n hn
+  rw [Pi.inv_apply,← exp_neg,show -((1-(i:ℝ)/r)*log n) = (i:ℝ)/r*log n-log n by ring,
+    Real.exp_sub,Real.exp_log (by positivity : (0:ℝ) < n)]
+  rfl
+theorem fraction (hr : 0 < r) (hp : p 0 = 1) (i : ℕ) (hi : i ≤ r) :
+    Tendsto (fun n : ℕ => |(entries p n r i : ℝ)| / n)
+      atTop (𝓝 (if i = r then |p r| else 0)) := by
+  rcases hi.eq_or_lt with e|e
+  · subst i
+    rw [ite_eq_left rfl]
+    apply (converges hr hp r).abs.congr'
+    filter_upwards [eventually_gt_atTop 0] with n hn
+    rw [normalized,top n hn hr,abs_div,abs_of_nonneg (by positivity : (0:ℝ) ≤ n)]
+  · rw [ite_eq_right e.ne]
+    have t := (converges hr hp i).abs.mul (negligible e)
+    rw [mul_zero] at t
+    apply t.congr'
+    filter_upwards [eventually_gt_atTop 0] with n hn
+    rw [normalized,abs_div,abs_of_pos (pos n r i)]
+    have h := pos n r i
+    field_simp
+theorem volume {m : ℕ} (c : Fin m → ℤ) (k : ℕ) (side : Bool) :
+    (Late.blocks k side (List.ofFn c)).sum ≤
+      ∑ i : Fin m, (c i).natAbs * (k+2*i.val) := by
+  induction m generalizing k with
+  | zero => simp [Late.blocks]
+  | succ m ih =>
+    rw [List.ofFn_succ,Late.blocks,List.sum_append,List.sum_replicate,smul_eq_mul,Fin.sum_univ_succ]
+    apply Nat.add_le_add
+    · simp only [Fin.val_zero,mul_zero,add_zero]
+      apply Nat.mul_le_mul_right
+      split <;> omega
+    · convert ih (fun i => c i.succ) (k+2) using 1
+      apply Finset.sum_congr rfl
+      intro i _
+      rw [Fin.val_succ]
+      ring
+theorem cost (hr : 0 < r) (hp : p 0 = 1) :
+    Tendsto (fun n : ℕ => (total p n r:ℝ) / n) atTop (𝓝 ((4+2*(r:ℝ))*|p r|)) := by
+  let f (i : Fin (r+1)) (n : ℕ) := (4+2*(i.val:ℝ))*(|(entries p n r i.val:ℝ)|/n)
+  let v (i : Fin (r+1)) := (4+2*(i.val:ℝ)) * (if i.val = r then |p r| else 0)
+  have t (i : Fin (r+1)) (_ : i ∈ univ) : Tendsto (f i) atTop (𝓝 (v i)) :=
+    (fraction hr hp _ (Nat.lt_succ_iff.mp i.isLt)).const_mul _
+  have u := tendsto_finsetSum univ t
+  have z : ∑ i, v i = (4+2*(r:ℝ))*|p r| := by
+    rw [Finset.sum_eq_single (Fin.last r)]
+    · simp [v]
+    · intro i _ ne
+      have e : i.val ≠ r := fun h => ne (Fin.ext h)
+      simp [v,e]
+    · simp
+  rw [z] at u
+  apply u.congr'
+  filter_upwards with n
+  rw [total,Nat.cast_sum,div_eq_mul_inv,Finset.sum_mul]
+  apply sum_congr rfl
+  intro i _
+  have e (a : ℤ) : (a.natAbs:ℝ) = |(a:ℝ)| := by
+    rw [← Int.cast_abs, ← Int.natCast_natAbs, Int.cast_natCast]
+  unfold f
+  rw [Nat.cast_mul,e]
+  push_cast
+  ring
+theorem room (hr : 0 < r) (hp : p 0 = 1)
+    (budget : (4+2*(r:ℝ))*|p r| < 1) :
+    ∀ᶠ n : ℕ in atTop, total p n r + (4+2*(r+1)) ≤ n := by
+  let c := 4+2*(r+1)
+  have l := (cost hr hp).add ((tendsto_const_nhds (x := (c:ℝ))).div_atTop
+    (tendsto_natCast_atTop_atTop (R := ℝ)))
+  rw [add_zero] at l
+  filter_upwards [l.eventually (gt_mem_nhds budget),eventually_gt_atTop 0] with n h hn
+  have q : (total p n r:ℝ)/n + c/(n:ℝ) < 1 := h
+  rw [← add_div,div_lt_one (by positivity : (0:ℝ) < n)] at q
+  exact_mod_cast q.le
+theorem realize (hr : 0 < r) (hp : p 0 = 1)
+    (budget : (4+2*(r:ℝ))*|p r| < 1) :
+    ∀ᶠ n : ℕ in atTop, Even n → ∃ g h, Late.valid n g ∧ Late.valid n h ∧
+      ∀ i ≤ r, Late.delta g h (4+2*i) = entries p n r i := by
+  filter_upwards [room hr hp budget] with n h
+  intro even
+  let c (i : Fin (r+1)) := entries p n r i.val
+  have ok (b : Bool) : (Late.blocks 4 b (List.ofFn c)).sum + 4 + 2*(List.ofFn c).length ≤ n := by
+    rw [List.length_ofFn,add_assoc]
+    exact le_trans (Nat.add_le_add_right (volume c 4 b) _) h
+  obtain ⟨g,h,v,w,d⟩ := Late.realize n _ (Nat.even_iff.mp even) ok
+  refine ⟨g,h,v,w,?_⟩
+  intro i hi
+  rw [d i (by simp;omega)]
+  rw [List.getElem_ofFn]
+end
+end Coupon.RoundCounts
+namespace Coupon.FactorProduct
+open Polynomial Finset Filter Real
+open scoped Topology Classical
+noncomputable section
+variable {r : ℕ}
+theorem degree (x : ℝ) : (factor x).natDegree = 1 := by
+  have e := natDegree_C_mul_X _ (exp_ne_zero x)
+  rw [factor,natDegree_sub_eq_right_of_natDegree_lt (by rw [e,natDegree_one];omega),e]
+theorem full (x : Fin r → ℝ) : (product x).natDegree = r := by
+  have u (i : Fin r) (_ : i ∈ univ) : factor (x i) ≠ 0 := by
+    intro e
+    have h := degree (x i)
+    rw [e,natDegree_zero] at h
+    omega
+  rw [product,natDegree_prod _ _ u]
+  simp [degree]
+theorem leading (x : Fin r → ℝ) :
+    |(product x).coeff r| = ∏ i, exp (x i) := by
+  have e := coeff_prod_of_natDegree_le (univ : Finset (Fin r)) (fun i => factor (x i)) 1
+    (fun i _ => (degree _).le)
+  simp only [card_univ,Fintype.card_fin,mul_one] at e
+  rw [product,e,abs_prod]
+  apply prod_congr rfl
+  intro i _
+  have z : (1 : ℝ[X]).coeff 1 = 0 := coeff_eq_zero_of_natDegree_lt (by simp)
+  rw [factor,Polynomial.coeff_sub,z,coeff_C_mul_X]
+  simp [abs_of_pos (exp_pos _)]
+theorem identity (x : Fin r → ℝ) (w : ℝ) :
+    RolleZeros.poly r (product x).coeff w = ∏ i, (1-exp (x i)*w) := by
+  have e := congrArg (eval w) (as_sum_range_C_mul_X_pow (product x))
+  rw [full x] at e
+  simp only [eval_finsetSum,eval_mul,eval_C,eval_pow,eval_X] at e
+  rw [RolleZeros.poly,← e]
+  simp [product,factor,eval_prod]
+theorem constant (x : Fin r → ℝ) : (product x).coeff 0 = 1 := by
+  simp [product,coeff_zero_eq_eval_zero,eval_prod,factor]
+theorem graphs (hr : 0 < r) (x : Fin r → ℝ) (budget : ∑ i, x i < -log (4+2*(r:ℝ))) :
+    ∀ᶠ n : ℕ in atTop, Even n → ∃ g h, Late.valid n g ∧ Late.valid n h ∧
+      Late.delta g h 4 = 1 ∧
+      (∀ j < 4, g.count j = h.count j) ∧
+      ∀ i ≤ r, Late.delta g h (4+2*i) = RoundCounts.entries (product x).coeff n r i := by
+  have b := RootOrder.leading_budget x budget
+  rw [← leading] at b
+  filter_upwards [RoundCounts.realize hr (constant x) b] with n q
+  intro e
+  obtain ⟨g,h,u,v,d⟩ := q e
+  refine ⟨g,h,u,v,?_,?_,d⟩
+  · simpa using (d 0 (Nat.zero_le _)).trans (RoundCounts.zero n r (constant x)).1
+  · intro j hj
+    rw [List.count_eq_zero_of_not_mem (show j ∉ g from fun e => hj.not_ge (u.2 j e).1),
+      List.count_eq_zero_of_not_mem (show j ∉ h from fun e => hj.not_ge (v.2 j e).1)]
+end
+end Coupon.FactorProduct
+namespace Coupon.StrictSigns
+open Set Real Filter FactorProduct
+open scoped Topology Classical
+noncomputable section
+variable {r : ℕ}
+theorem remove (x : Fin r → ℝ) (i : Fin r) (t : ℝ) :
+    value x t = (1-exp (x i-t))*other x i t := by
+  rw [value,identity,other,exp_sub,div_eq_mul_inv,← Real.exp_neg]
+  exact (Finset.mul_prod_erase _ _ (Finset.mem_univ i)).symm
+theorem nonzero (x : Fin r → ℝ) (hx : StrictMono x) (i : Fin r) :
+    other x i (x i) ≠ 0 := by
+  unfold other
+  apply Finset.prod_ne_zero_iff.mpr
+  intro j hj
+  rw [← exp_add,← sub_eq_add_neg,sub_ne_zero]
+  exact fun e => (Finset.mem_erase.mp hj).1 (hx.injective (sub_eq_zero.mp
+    (Real.exp_injective (e.symm.trans Real.exp_zero.symm))))
+theorem persist (x : Fin r → ℝ) (hx : StrictMono x) (i : Fin r) :
+    ∀ᶠ δ in 𝓝[>] (0:ℝ), value x (x i-δ) * value x (x i+δ) < 0 := by
+  have c : Continuous (other x i) := by unfold other; fun_prop
+  have l : Tendsto (fun δ => other x i (x i-δ)*other x i (x i+δ)) (𝓝[>] (0:ℝ))
+      (𝓝 (other x i (x i)*other x i (x i))) := by
+    have u : Tendsto (fun δ : ℝ => x i-δ) (𝓝[>] 0) (𝓝 (x i)) := by
+      simpa using (tendsto_const_nhds (x := x i)).sub
+        (tendsto_id.mono_left nhdsWithin_le_nhds : Tendsto id (𝓝[>] (0:ℝ)) (𝓝 0))
+    have v : Tendsto (fun δ : ℝ => x i+δ) (𝓝[>] 0) (𝓝 (x i)) := by
+      simpa using (tendsto_const_nhds (x := x i)).add
+        (tendsto_id.mono_left nhdsWithin_le_nhds : Tendsto id (𝓝[>] (0:ℝ)) (𝓝 0))
+    exact (c.continuousAt.tendsto.comp u).mul (c.continuousAt.tendsto.comp v)
+  have p := mul_self_pos.mpr (nonzero x hx i)
+  filter_upwards [l.eventually (lt_mem_nhds p),self_mem_nhdsWithin] with δ h hd
+  have q : 0 < δ := hd
+  rw [remove x i,remove x i,mul_mul_mul_comm]
+  apply mul_neg_of_neg_of_pos _ h
+  apply mul_neg_of_neg_of_pos
+  · exact sub_neg.mpr (Real.one_lt_exp_iff.mpr (by linarith))
+  · exact sub_pos.mpr (Real.exp_lt_one_iff.mpr (by linarith))
+theorem simultaneous (x : Fin r → ℝ) (hx : StrictMono x) {ε : ℝ} (he : 0 < ε) :
+    ∃ δ : ℝ, 0 < δ ∧ δ < ε ∧ (∀ i, value x (x i-δ) * value x (x i+δ) < 0) ∧
+      ∀ i j, i < j → x i+δ < x j-δ := by
+  have gaps : ∀ᶠ δ in 𝓝[>] (0:ℝ), ∀ i j, i < j → x i+δ < x j-δ := by
+    apply eventually_all.mpr
+    intro i
+    apply eventually_all.mpr
+    intro j
+    by_cases h : i < j
+    · filter_upwards [eventually_nhdsWithin_of_eventually_nhds
+        (gt_mem_nhds (show 0 < (x j-x i)/2 by linarith [hx h]))] with δ d
+      intro _
+      linarith
+    · exact Eventually.of_forall fun _ e => (h e).elim
+  have all := eventually_all.mpr (persist x hx)
+  have p : ∀ᶠ δ in 𝓝[>] (0:ℝ), 0 < δ := self_mem_nhdsWithin
+  have u : ∀ᶠ δ in 𝓝[>] (0:ℝ), δ < ε :=
+    eventually_nhdsWithin_of_eventually_nhds (gt_mem_nhds he)
+  exact (p.and (u.and (all.and gaps))).exists
+end
+end Coupon.StrictSigns
+namespace Coupon.Endpoint
+open Filter Real WindowGrid ScaleLimits DrawGrid
+open scoped Topology Classical
+noncomputable section
+variable {r : ℕ}
+theorem rounded (hr : 0 < r) (x : ℝ) :
+    ∀ᶠ n : ℕ in atTop, x ≤ center r n (start r n x) ∧
+      center r n (start r n x) < x + 2/(n:ℝ) := by
+  filter_upwards [threshold hr x, Real.tendsto_log_atTop.comp
+    tendsto_natCast_atTop_atTop |>.eventually (eventually_ge_atTop ((-x)*(r:ℝ)))] with n hn l
+  have p : (0:ℝ) < n := by exact_mod_cast hn.1
+  change -x*(r:ℝ) ≤ log n at l
+  have e : 0 ≤ x + log n / r := by
+    have v := (le_div_iff₀ (by positivity : (0:ℝ) < r)).mpr l
+    linarith
+  have h := Nat.ceil_lt_add_one (show 0 ≤ (x+log n/r)*n/2 from by positivity)
+  refine ⟨(cutoff hn.1 _ _ _).mp le_rfl,?_⟩
+  rw [center,start,sub_lt_iff_lt_add,div_lt_iff₀ p]
+  rw [add_mul (x+2/(n:ℝ)),add_mul x (2/(n:ℝ)),div_mul_cancel₀ _ p.ne']
+  linarith
+theorem centered (hr : 0 < r) (x : ℝ) :
+    Tendsto (fun n => center r n (start r n x)) atTop (𝓝 x) := by
+  have z := (tendsto_const_nhds (x := x)).add
+    ((tendsto_const_nhds (x := (2:ℝ))).div_atTop (tendsto_natCast_atTop_atTop (R := ℝ)))
+  rw [add_zero] at z
+  exact tendsto_of_tendsto_of_tendsto_of_le_of_le' tendsto_const_nhds z
+    ((rounded hr x).mono fun _ h => h.1) ((rounded hr x).mono fun _ h => h.2.le)
+theorem below (hr : 0 < r) (x : ℝ) :
+    ∀ᶠ n : ℕ in atTop, (start r n x:ℝ)/n ≤ log n := by
+  have l : Tendsto (fun n : ℕ => log n) atTop atTop :=
+    Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop
+  filter_upwards [(centered hr x).eventually (gt_mem_nhds (show x < x+1 by linarith)),
+    l.eventually (eventually_ge_atTop (x+1)), l.eventually (eventually_ge_atTop 0)] with n h u v
+  have q : log n / r ≤ log n := div_le_self v (by exact_mod_cast hr)
+  rw [center,mul_div_assoc] at h
+  linarith
+theorem parameter (hr : 0 < r) (x : ℝ) :
+    Tendsto (fun n => coord r n 4 (start r n x)) atTop (𝓝 (exp (-x))) := by
+  have n : Tendsto (fun n : ℕ => (n:ℝ)) atTop atTop := tendsto_natCast_atTop_atTop
+  have v : Tendsto (fun n : ℕ => log n / (n:ℝ)) atTop (𝓝 0) :=
+    Real.isLittleO_log_id_atTop.tendsto_div_nhds_zero.comp n
+  have a := (centered hr x).neg
+  have b := a.sub (v.const_mul (4*4))
+  rw [mul_zero,sub_zero] at b
+  have h : ∀ᶠ n : ℕ in atTop,
+      -center r n (start r n x) - 4*4*(log n/n) ≤ log (coord r n 4 (start r n x)) ∧
+      log (coord r n 4 (start r n x)) ≤ -center r n (start r n x) := by
+    filter_upwards [eventually_ge_atTop 8,below hr x] with n hn h
+    exact ScaleLimits.scale (by omega) (by norm_num) (by exact_mod_cast hn) _ le_rfl h
+  have t := tendsto_of_tendsto_of_tendsto_of_le_of_le' b a
+    (h.mono fun _ q => q.1) (h.mono fun _ q => q.2)
+  simpa only [coord,Real.log_exp] using t.rexp
+theorem increasing (hr : 0 < r) {x y : ℝ} (h : x < y) :
+    ∀ᶠ n in atTop, start r n x < start r n y := by
+  filter_upwards [eventually_gt_atTop 0,(centered hr x).eventually (gt_mem_nhds h)] with n p v
+  exact lt_of_not_ge (fun u => v.not_ge ((cutoff p _ _ _).mp u))
+theorem approach (hr : 0 < r) (x : Fin r → ℝ) (t : ℝ) (ε : RolleZeros.Frame)
+    (z : ∀ i ≤ r, Tendsto (fun n => ε i n (coord r n 4 (start r n t))) atTop (𝓝 0)) :
+    Tendsto (fun n => model r ε n (RoundCounts.normalized (FactorProduct.product x).coeff n r)
+      (coord r n 4 (start r n t))) atTop (𝓝 (StrictSigns.value x t)) := by
+  unfold model StrictSigns.value RolleZeros.poly
+  apply tendsto_finsetSum
+  intro i hi
+  have a := RoundCounts.converges hr (FactorProduct.constant x) i
+  have b := (parameter hr t).pow i
+  have c := (z i (Nat.lt_succ_iff.mp (Finset.mem_range.mp hi))).const_add 1
+  simpa only [add_zero,mul_one] using (a.mul b).mul c
+theorem transfer (hr : 0 < r) (x : Fin r → ℝ) (a b : ℝ)
+    (neg : StrictSigns.value x a * StrictSigns.value x b < 0)
+    (ε : RolleZeros.Frame)
+    (za : ∀ i ≤ r, Tendsto (fun n => ε i n (coord r n 4 (start r n a))) atTop (𝓝 0))
+    (zb : ∀ i ≤ r, Tendsto (fun n => ε i n (coord r n 4 (start r n b))) atTop (𝓝 0)) :
+    ∀ᶠ n : ℕ in atTop, ∀ s : ℕ → ℝ,
+      (∀ t ∈ ({a,b} : Set ℝ), ∃ v : ℝ, 0 < v ∧
+        model r ε n (RoundCounts.normalized (FactorProduct.product x).coeff n r)
+          (coord r n 4 (start r n t)) = v*s (start r n t)) →
+      s (start r n a) * s (start r n b) < 0 := by
+  have q := ((approach hr x a ε za).mul (approach hr x b ε zb)).eventually (gt_mem_nhds neg)
+  filter_upwards [q] with n h
+  intro s u
+  obtain ⟨v,hv,e⟩ := u a (by simp)
+  obtain ⟨w,hw,f⟩ := u b (by simp)
+  rw [e,f,mul_mul_mul_comm] at h
+  exact neg_of_mul_neg_right h (mul_pos hv hw).le
+end
+end Coupon.Endpoint
+namespace Coupon.Attainment
+open Filter Real WindowGrid ScaleLimits DrawGrid StrictSigns Endpoint
+open scoped Topology Classical
+noncomputable section
+variable {r : ℕ}
+theorem at_grid (hr : 0 < r) (x : Fin r → ℝ) (hx : StrictMono x)
+    (s : ℕ → ℕ → ℝ) (signs : ∀ a b : ℝ, value x a * value x b < 0 →
+      ∀ᶠ n in atTop, Even n → s n (start r n a)*s n (start r n b) < 0)
+    (bound : ∀ t : ℝ, ∀ᶠ n in atTop, Even n →
+      ∃ S : Finset ℕ, S.card ≤ r ∧ ∀ b, b ∈ S ↔ t ≤ center r n b ∧ Reversal (s n) b)
+    {η : ℝ} (p : 0 < η) :
+    ∀ᶠ n in atTop, Even n → ∃ d : Fin r → ℕ, LastDraw.Last (s n) d ∧
+      ∀ i, |center r n (d i) - x i| < η := by
+  obtain ⟨δ,q,v,neg,gap⟩ := simultaneous x hx p
+  let a := x ⟨0,hr⟩ - η
+  let l (n : ℕ) (i : Fin r) := start r n (x i - δ)
+  let u (n : ℕ) (i : Fin r) := start r n (x i + δ)
+  have lo : ∀ᶠ n in atTop, ∀ i, start r n a < l n i := by
+    apply eventually_all.mpr
+    intro i
+    apply increasing hr
+    have h := hx.monotone (show (⟨0,hr⟩ : Fin r) ≤ i from Fin.mk_le_mk.mpr (Nat.zero_le _))
+    unfold a
+    linarith
+  have hi : ∀ᶠ n in atTop, ∀ i, center r n (u n i) < x i + η :=
+    eventually_all.mpr fun i => (centered hr _).eventually (gt_mem_nhds (by linarith))
+  have lt : ∀ᶠ n in atTop, ∀ i, l n i < u n i :=
+    eventually_all.mpr fun i => increasing hr (by linarith)
+  have dis : ∀ᶠ n in atTop, ∀ i j, i < j → u n i ≤ l n j := by
+    apply eventually_all.mpr
+    intro i
+    apply eventually_all.mpr
+    intro j
+    by_cases h : i < j
+    · exact (increasing hr (gap i j h)).mono fun n e _ => e.le
+    · exact Eventually.of_forall fun n e => (h e).elim
+  have sg : ∀ᶠ n in atTop, ∀ i, Even n → s n (l n i) * s n (u n i) < 0 :=
+    eventually_all.mpr fun i => signs _ _ (neg i)
+  filter_upwards [eventually_gt_atTop 0,bound a,lo,hi,lt,dis,sg] with n hn b z y w e g
+  intro even
+  obtain ⟨S,c,mem⟩ := b even
+  have exactS (d : ℕ) : d ∈ S ↔ start r n a ≤ d ∧ Reversal (s n) d := by
+    rw [mem,cutoff hn]
+  obtain ⟨d,hd,br⟩ := LastDraw.intervals (l n) (u n) (fun i => (z i).le) w e
+    (fun i => g i even) ⟨S,c,exactS⟩
+  refine ⟨d,hd,?_⟩
+  intro i
+  have lb := (cutoff hn _ _ (x i-δ)).mp (br i).1.le
+  have ub : center r n (d i) ≤ center r n (u n i) := by
+    unfold center
+    apply sub_le_sub _ le_rfl
+    apply div_le_div_of_nonneg_right _ (by positivity)
+    exact mul_le_mul_of_nonneg_left (by exact_mod_cast (br i).2) (by positivity)
+  rw [abs_lt]
+  constructor <;> linarith [y i]
+theorem endpoint_signs (hr : 0 < r) (x : Fin r → ℝ) (s : ℕ → ℕ → ℝ)
+    (ε : RolleZeros.Frame)
+    (err : ∀ t : ℝ, ∀ i ≤ r, Tendsto (fun n => ε i n (coord r n 4 (start r n t))) atTop (𝓝 0))
+    (rel : ∀ t : ℝ, ∀ᶠ n in atTop, Even n → ∃ v : ℝ, 0 < v ∧
+      model r ε n (RoundCounts.normalized (FactorProduct.product x).coeff n r)
+        (coord r n 4 (start r n t)) = v*s n (start r n t)) :
+    ∀ a b : ℝ, value x a * value x b < 0 →
+      ∀ᶠ n in atTop, Even n → s n (start r n a)*s n (start r n b) < 0 := by
+  intro a b h
+  filter_upwards [transfer hr x a b h ε (err a) (err b),rel a,rel b] with n t u v
+  intro en
+  apply t
+  intro w hw
+  simp only [Set.mem_insert_iff,Set.mem_singleton_iff] at hw
+  rcases hw with rfl|rfl
+  · exact u en
+  · exact v en
+end
+end Coupon.Attainment
+namespace Coupon.TwoRoots
+open Filter Real FactorProduct RoundCounts
+open scoped Topology Classical
+noncomputable section
+theorem order : StrictMono x := by
+  rw [Fin.strictMono_iff_lt_succ]
+  intro i
+  have e : i = 0 := Fin.ext (by omega)
+  rw [e]
+  change -log 8 < -log 2
+  exact neg_lt_neg (Real.log_lt_log (by norm_num) (by norm_num))
+theorem budget : (∑ i, x i) < -log (4+2*(↑(2:ℕ):ℝ)) := by
+  rw [Fin.sum_univ_two]
+  change -log 8 + -log 2 < _
+  norm_num
+  linarith [Real.log_pos (show (1:ℝ) < 2 by norm_num)]
+theorem factors (w : ℝ) :
+    RolleZeros.poly 2 p w = (1-w/8)*(1-w/2) := by
+  rw [p,identity,Fin.prod_univ_two]
+  change (1-exp (-log 8)*w)*(1-exp (-log 2)*w) = _
+  rw [exp_neg,exp_log (by norm_num : (0:ℝ) < 8),exp_neg,exp_log (by norm_num : (0:ℝ) < 2)]
+  ring
+theorem coefficients : p 0 = 1 ∧ p 1 = -5/8 ∧ p 2 = 1/16 := by
+  have a : p 0 = 1 := constant x
+  have f := factors 1
+  have g := factors (-1)
+  norm_num [RolleZeros.poly,Finset.sum_range_succ,a] at f g
+  exact ⟨a,by linarith,by linarith⟩
+theorem growth : Tendsto size atTop atTop := by
+  have t : Tendsto (fun m : ℕ => 8*m) atTop atTop :=
+    tendsto_atTop.2 fun n => (eventually_ge_atTop n).mono fun m h => by omega
+  exact (tendsto_pow_atTop (by decide : 2 ≠ 0)).comp t
+theorem integers (m : ℕ) (hm : 0 < m) :
+    entries p (size m) 2 0 = 1 ∧ entries p (size m) 2 1 = -5*(m:ℤ) ∧
+      entries p (size m) 2 2 = 4*(m:ℤ)^2 := by
+  have z : 0 < size m := by unfold size; positivity
+  have s : scale (size m) 2 1 = 8*(m:ℝ) := by
+    rw [scale,show ((1:ℕ):ℝ) / (2:ℕ) * log (size m) = log (size m)/2 by norm_num;ring,
+      Real.exp_half,Real.exp_log (by positivity : (0:ℝ) < size m),size]
+    push_cast
+    rw [Real.sqrt_sq (by positivity)]
+  refine ⟨(zero _ _ coefficients.1).1,?_,?_⟩
+  · rw [entries,coefficients.2.1,s,show -5/8*(8*(m:ℝ)) = ((-5*(m:ℤ):ℤ):ℝ) by push_cast;ring]
+    rw [round_intCast]
+  · rw [entries,coefficients.2.2,top _ z (by decide)]
+    have q : (1:ℝ)/16*size m = ((4*(m:ℤ)^2:ℤ):ℝ) := by unfold size;push_cast;ring
+    rw [q,round_intCast]
+theorem specification :
+    ∀ᶠ m in atTop, ∃ g h, Late.valid (size m) g ∧ Late.valid (size m) h ∧
+      Late.delta g h 4 = 1 ∧ Late.delta g h 6 = -5*(m:ℤ) ∧ Late.delta g h 8 = 4*(m:ℤ)^2 := by
+  filter_upwards [growth.eventually (graphs (by decide) x budget),eventually_gt_atTop 0] with m f hm
+  have e : Even (size m) := by
+    rw [Nat.even_iff,size]
+    simp [Nat.pow_mod,Nat.mul_mod]
+  obtain ⟨g,h,u,v,a,_,d⟩ := f e
+  obtain ⟨_,b,c⟩ := integers m hm
+  exact ⟨g,h,u,v,a,(d 1 (by decide)).trans b,(d 2 (by decide)).trans c⟩
+theorem square_form (m : ℕ) :
+    Real.sqrt (size m) = 8*(m:ℝ) ∧
+    ((-5*(m:ℤ):ℤ):ℝ) = -5*Real.sqrt (size m)/8 ∧
+    ((4*(m:ℤ)^2:ℤ):ℝ) = (size m:ℝ)/16 := by
+  unfold size
+  push_cast
+  rw [Real.sqrt_sq (by positivity)]
+  exact ⟨rfl,by ring,by ring⟩
+theorem scale_limit {d : ℕ → ℕ} {x : ℝ}
+    (h : Tendsto (fun m => WindowGrid.center 2 (size m) (d m)) atTop (𝓝 x)) :
+    Tendsto (fun m => (d m:ℝ)/((size m:ℝ)*log (size m)/4)) atTop (𝓝 1) := by
+  have v : Tendsto (fun m => log (size m)) atTop atTop :=
+    Real.tendsto_log_atTop.comp (tendsto_natCast_atTop_atTop.comp growth)
+  have t := (h.div_atTop v).const_mul 2 |>.const_add 1
+  rw [mul_zero,add_zero] at t
+  apply t.congr'
+  filter_upwards [growth.eventually (eventually_gt_atTop 0),
+    v.eventually (eventually_gt_atTop 0)] with m p q
+  unfold WindowGrid.center
+  push_cast
+  field_simp
+  ring
+end
+end Coupon.TwoRoots
+namespace Coupon.Families
+open Filter Real WindowGrid ScaleLimits LastDraw DrawGrid
+open scoped Topology Classical
+noncomputable section
+variable {r : ℕ} {P : Law}
+theorem sequence (hr : 0 < r) (x : Fin r → ℝ) (hx : ∑ i, x i < -log (4+2*(r:ℝ))) :
+    ∃ g h : ℕ → List ℕ, ∀ᶠ n in atTop, Even n → fits r n x (g n) (h n) := by
+  have pick (n : ℕ) : ∃ g h, (∃ G H, fits r n x G H) → fits r n x g h := by
+    by_cases e : ∃ G H, fits r n x G H
+    · obtain ⟨g,h,u⟩ := e
+      exact ⟨g,h,fun _ => u⟩
+    · exact ⟨[],[],fun t => (e t).elim⟩
+  choose g h v using pick
+  exact ⟨g,h,(FactorProduct.graphs hr x hx).mono fun n t en => v n (t en)⟩
+theorem given (hr : 0 < r) (c : count P r) (b : basis P r)
+    (x : Fin r → ℝ) (hx : StrictMono x) (g h : ℕ → List ℕ)
+    (m : ∀ᶠ n in atTop, Even n → fits r n x (g n) (h n)) :
+    Diagonal.Approaches (fun n => coordinates P r n (g n) (h n)) x := by
+  obtain ⟨ε,z,u⟩ := b x g h m
+  let s := fun n => diff P (g n) (h n)
+  have e := Attainment.endpoint_signs hr x s ε z u
+  have co (t : ℝ) : ∀ᶠ n in atTop, Even n →
+      ∃ S : Finset ℕ, S.card ≤ r ∧ ∀ d, d ∈ S ↔ t ≤ center r n d ∧ Reversal (s n) d := by
+    filter_upwards [m,c t] with n v w
+    intro en
+    exact w _ _ (v en).1 (v en).2.1
+  intro δ p
+  filter_upwards [Attainment.at_grid hr x hx s e co p] with n t
+  intro en
+  obtain ⟨d,f,l⟩ := t en
+  exact ⟨fun i => center r n (d i),⟨d,f,fun _ => rfl⟩,l⟩
+theorem strict (hr : 0 < r) (c : count P r) (b : basis P r)
+    (x : Fin r → ℝ) (hx : StrictMono x) (budget : ∑ i, x i < -log (4+2*(r:ℝ))) :
+    Diagonal.Approaches (attainable P r) x := by
+  obtain ⟨g,h,m⟩ := sequence hr x budget
+  intro δ p
+  filter_upwards [m,given hr c b x hx g h m δ p] with n u t
+  intro en
+  obtain ⟨y,d,e⟩ := t en
+  exact ⟨y,⟨g n,h n,(u en).1,(u en).2.1,d⟩,e⟩
+theorem boundary (hr : 0 < r) (c : count P r) (b : basis P r)
+    (x : Fin r → ℝ) (hx : Monotone x) (budget : ∑ i, x i ≤ -log (4+2*(r:ℝ))) :
+    ∃ y : ℕ → Fin r → ℝ, (∀ᶠ n in atTop, Even n → attainable P r n (y n)) ∧
+      ∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i)) :=
+  Diagonal.whole (Diagonal.closure _ hr x hx budget (strict hr c b))
+end
+end Coupon.Families
+namespace Coupon.PairLimit
+open Real Filter Families TwoRoots WindowGrid LastDraw
+open scoped Topology Classical
+noncomputable section
+theorem even_size (m : ℕ) : Even (size m) := by
+  rw [Nat.even_iff,size]
+  simp [Nat.pow_mod,Nat.mul_mod]
+theorem pair (P : Law) (c : count P 2) (b : basis P 2) :
+    ∃ (g h : ℕ → List ℕ) (d : ℕ → Fin 2 → ℕ),
+      (∀ᶠ m in atTop, Late.valid (size m) (g m) ∧ Late.valid (size m) (h m) ∧
+        Late.delta (g m) (h m) 4 = 1 ∧ Late.delta (g m) (h m) 6 = -5*(m:ℤ) ∧
+        Late.delta (g m) (h m) 8 = 4*(m:ℤ)^2 ∧ Last (diff P (g m) (h m)) (d m)) ∧
+      (∀ i, Tendsto (fun m => center 2 (size m) (d m i)) atTop (𝓝 (x i))) ∧
+      ∀ i, Tendsto (fun m => (d m i:ℝ)/((size m:ℝ)*log (size m)/4)) atTop (𝓝 1) := by
+  obtain ⟨g,h,v⟩ := sequence (by decide) x budget
+  obtain ⟨y,u,t⟩ := Diagonal.whole (given (by decide) c b x order g h v)
+  have pick (n : ℕ) : ∃ D : Fin 2 → ℕ, coordinates P 2 n (g n) (h n) (y n) →
+      Last (diff P (g n) (h n)) D ∧ ∀ i, y n i = center 2 n (D i) := by
+    by_cases e : coordinates P 2 n (g n) (h n) (y n)
+    · obtain ⟨D,q⟩ := e
+      exact ⟨D,fun _ => q⟩
+    · exact ⟨fun _ => 0,fun h => (e h).elim⟩
+  choose d hd using pick
+  have lim (i : Fin 2) :
+      Tendsto (fun m => center 2 (size m) (d (size m) i)) atTop (𝓝 (x i)) := by
+    apply ((t i).comp growth).congr'
+    filter_upwards [growth.eventually u] with m h
+    exact (hd _ (h (even_size _))).2 i
+  refine ⟨g ∘ size,h ∘ size,d ∘ size,?_,lim,fun i => scale_limit (lim i)⟩
+  filter_upwards [growth.eventually v,growth.eventually u,eventually_gt_atTop 0] with m a e p
+  obtain ⟨ag,ah,v4,_,dlt⟩ := a (even_size _)
+  obtain ⟨_,b6,b8⟩ := integers m p
+  exact ⟨ag,ah,v4,(dlt 1 (by decide)).trans b6,(dlt 2 (by decide)).trans b8,
+    (hd _ (e (even_size _))).1⟩
+end
+end Coupon.PairLimit
+namespace Coupon.Latest
+open Families Filter Real WindowGrid LastDraw
+open scoped Topology Classical
+noncomputable section
+variable {r : ℕ} {P : Law}
+theorem upper (hr : 0 < r) (h : tight P hr) {a : ℝ} (ha : endpoint r < a) :
+    ∀ᶠ n in atTop, ∀ d ∈ locations P hr n, center r n d < a := by
+  by_contra bad
+  have unb : ∀ m, ∃ n ≥ m, ∃ D : Fin r → ℕ, witness P n D ∧
+      a ≤ center r n (D ⟨0,hr⟩) := by
+    intro m
+    by_contra no
+    apply bad
+    filter_upwards [eventually_ge_atTop m] with n l
+    rintro d ⟨D,v,rfl⟩
+    exact lt_of_not_ge (fun e => no ⟨n,l,D,v,e⟩)
+  choose N high D data using unb
+  have growth : Tendsto N atTop atTop :=
+    tendsto_atTop.2 fun m => (eventually_ge_atTop m).mono fun n l => l.trans (high n)
+  obtain ⟨φ,x,_,v,b,t⟩ := h a N D growth (fun m => (data m).1) (fun m => (data m).2)
+  have e : a ≤ x ⟨0,hr⟩ := ge_of_tendsto (t _) (Eventually.of_forall fun m => (data (φ m)).2)
+  exact ha.not_ge (e.trans (BoundaryLimit.first hr v b))
+theorem bounded (hr : 0 < r) (h : tight P hr) :
+    ∀ᶠ n in atTop, BddAbove (locations P hr n) := by
+  filter_upwards [upper hr h (by linarith : endpoint r < endpoint r+1),
+    eventually_gt_atTop 0] with n v p
+  refine ⟨start r n (endpoint r+1),?_⟩
+  intro d hd
+  exact (lt_of_not_ge (fun l => (v d hd).not_ge ((cutoff p _ _ _).mp l))).le
+theorem lower (hr : 0 < r) (c : count P r) (b : basis P r) {a : ℝ} (ha : a < endpoint r) :
+    ∀ᶠ n : ℕ in atTop, Even n → ∃ d ∈ locations P hr n, a < center r n d := by
+  let x : Fin r → ℝ := fun _ => endpoint r
+  have e : Monotone x ∧ ∑ i, x i = -log (4+2*(r:ℝ)) := BoundaryLimit.equality hr
+  obtain ⟨y,v,t⟩ := Families.boundary hr c b x e.1 e.2.le
+  filter_upwards [v,(t ⟨0,hr⟩).eventually (lt_mem_nhds ha)] with n w l
+  intro even
+  obtain ⟨g,h,vg,vh,D,u,eq⟩ := w even
+  exact ⟨D ⟨0,hr⟩,⟨D,⟨g,h,vg,vh,u⟩,rfl⟩,by rw [← eq]; exact l⟩
+theorem maximum (hr : 0 < r) (h : tight P hr) (c : count P r) (b : basis P r) :
+    ∀ᶠ n in atTop, Even n → IsGreatest (locations P hr n) (latest P hr n) := by
+  filter_upwards [bounded hr h,lower hr c b (by linarith : endpoint r-1 < endpoint r)] with n bd e
+  intro even
+  obtain ⟨d,v,_⟩ := e even
+  exact ⟨Nat.sSup_mem ⟨d,v⟩ bd,fun _ t => le_csSup bd t⟩
+theorem limit (hr : 0 < r) (h : tight P hr) (c : count P r) (b : basis P r) :
+    Tendsto (fun n => center r n (latest P hr n)) evens (𝓝 (endpoint r)) := by
+  rw [tendsto_order]
+  constructor
+  · intro a ha
+    apply eventually_inf_principal.mpr
+    filter_upwards [maximum hr h c b,lower hr c b ha] with n mx l
+    intro even
+    obtain ⟨d,v,u⟩ := l even
+    apply u.trans_le
+    unfold center
+    apply sub_le_sub _ le_rfl
+    apply div_le_div_of_nonneg_right _ (by positivity)
+    exact mul_le_mul_of_nonneg_left (by exact_mod_cast (mx even).2 v) (by positivity)
+  · intro a ha
+    apply eventually_inf_principal.mpr
+    filter_upwards [maximum hr h c b,upper hr h ha] with n mx up
+    intro even
+    exact up _ (mx even).1
+theorem formula (hr : 0 < r) (h : tight P hr) (c : count P r) (b : basis P r) :
+    ∃ e : ℕ → ℝ, Tendsto e evens (𝓝 0) ∧ ∀ᶠ n in atTop, Even n →
+      (latest P hr n : ℝ) = (n:ℝ)/(2*r) * (log n - log (4+2*(r:ℝ)) + e n) := by
+  let e := fun n => (r:ℝ) * (center r n (latest P hr n)-endpoint r)
+  have t := ((limit hr h c b).sub_const (endpoint r)).const_mul (r:ℝ)
+  rw [sub_self,mul_zero] at t
+  refine ⟨e,t,?_⟩
+  filter_upwards [eventually_gt_atTop 0] with n hn
+  intro _
+  unfold e center endpoint
+  field_simp
+  ring
+theorem necessary (hr : 0 < r) (h : tight P hr) (N : ℕ → ℕ) (growth : Tendsto N atTop atTop)
+    (x : Fin r → ℝ) (y : ℕ → Fin r → ℝ)
+    (cv : ∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i)))
+    (mem : ∀ᶠ n in atTop, attainable P r (N n) (y n)) :
+    Monotone x ∧ (∑ i, x i) ≤ -log (4+2*(r:ℝ)) := by
+  let a := x ⟨0,hr⟩-1
+  obtain ⟨m,hm⟩ := eventually_atTop.1 (mem.and ((cv ⟨0,hr⟩).eventually
+    (lt_mem_nhds (show a < x ⟨0,hr⟩ by unfold a; linarith))))
+  have pick (j : ℕ) : ∃ d : Fin r → ℕ, witness P (N (m+j)) d ∧
+      a ≤ center r (N (m+j)) (d ⟨0,hr⟩) ∧ ∀ i, y (m+j) i = center r (N (m+j)) (d i) := by
+    obtain ⟨⟨g,h,u,v,d,e,q⟩,l⟩ := hm (m+j) (by omega)
+    exact ⟨d,⟨g,h,u,v,e⟩,by rw [← q];exact l.le,q⟩
+  choose D data using pick
+  have sh : Tendsto (fun j => m+j) atTop atTop :=
+    tendsto_atTop.2 fun b => (eventually_ge_atTop b).mono fun j l => by omega
+  obtain ⟨φ,z,inc,s,u,t⟩ := h a (fun j => N (m+j)) D (growth.comp sh)
+    (fun j => (data j).1) (fun j => (data j).2.1)
+  have eq : x = z := by
+    funext i
+    apply tendsto_nhds_unique (((cv i).comp sh).comp inc.tendsto_atTop)
+    exact (t i).congr' (Eventually.of_forall fun j => ((data (φ j)).2.2 i).symm)
+  exact eq.symm ▸ And.intro s u
+end
+end Coupon.Latest
+namespace Coupon.Sequential
+open Filter Real WindowGrid ScaleLimits DrawGrid RolleZeros LastDraw Families
+open scoped Topology Classical
+noncomputable section
+variable {r n k : ℕ} {P : Law} {g h : List ℕ}
+theorem bounds (hr : 0 < r) (v : First n k g h) :
+    1 ≤ |coeff r n k g h 0| ∧ ((k:ℝ)+2*r)*|coeff r n k g h r| ≤ 1 := by
+  obtain ⟨ag,ah,lo,hi,_,gt⟩ := v
+  have p : 0 < n := by omega
+  have q : (1:ℤ) ≤ Late.delta g h k := by unfold Late.delta;omega
+  have q' : (1:ℝ) ≤ (Late.delta g h k:ℝ) := by exact_mod_cast q
+  constructor
+  · simpa [coeff,RoundCounts.scale] using q'.trans (le_abs_self _)
+  · let d := Late.delta g h (k+2*r)
+    have e : (d.natAbs:ℝ) = |(d:ℝ)| := by
+      rw [← Int.cast_abs,← Int.natCast_natAbs,Int.cast_natCast]
+    have z : (d.natAbs:ℝ)*((k:ℝ)+2*r) ≤ n := by
+      exact_mod_cast Late.delta_volume g h (k+2*r) n ag.1 ah.1
+    rw [e,mul_comm] at z
+    rw [coeff,RoundCounts.top _ p hr,abs_div,abs_of_pos (by positivity : (0:ℝ) < n),
+      ← mul_div_assoc,div_le_one (by positivity : (0:ℝ) < n)]
+    exact z
+theorem prepare (hr : 0 < r) (band : Band P r) (a : ℝ)
+    (N K : ℕ → ℕ) (g h : ℕ → List ℕ) (growth : Tendsto N atTop atTop)
+    (v : ∀ m, First (N m) (K m) (g m) (h m)) :
+    ∃ (I : Domains) (ε : Frame) (U : ℕ → ℕ) (B : ℝ),
+      (∀ m, (I m).OrdConnected) ∧ (∀ m, ∀ y ∈ I m, 0 < y) ∧
+      (∀ m, ∀ y ∈ I m, y ≤ B) ∧ (∀ i ≤ r, Small I r (ε i)) ∧
+      ∀ᶠ m in atTop, 0 < N m ∧ start r (N m) (a-1) + (r+1) ≤ start r (N m) a ∧
+        (U m:ℝ)/N m ≤ log (N m) ∧ (∀ d, U m ≤ d → 0 < diff P (g m) (h m) d) ∧
+        Models (diff P (g m) (h m)) (I m) (model r ε m (coeff r (N m) (K m) (g m) (h m)))
+          (coord r (N m) (K m)) (start r (N m) (a-1)) (U m) ∧
+        AtMost (I m) (model r ε m (coeff r (N m) (K m) (g m) (h m))) r := by
+  obtain ⟨I,ε,U,B,hc,hp,hb,sm,_,q⟩ := band (a-1) N K g h growth v
+  refine ⟨I,ε,U,B,hc,hp,hb,sm,?_⟩
+  filter_upwards [q,growth.eventually (threshold hr a),analytic hr hc hp sm] with m hq hn h
+  obtain ⟨cont,z⟩ := h _ (abs_pos.mp (lt_of_lt_of_le zero_lt_one (bounds hr (v m)).1))
+  have k : 2*(K m:ℝ) ≤ N m := by exact_mod_cast (v m).2.2.2.1
+  exact ⟨hn.1,hn.2,hq.1,hq.2.1,
+    ⟨hc m,cont,(ScaleLimits.anti hn.1 (by positivity) k r).strictAntiOn _,hq.2.2⟩,z⟩
+theorem uniform (hr : 0 < r) (band : Band P r) (o : Oriented P) : Families.count P r := by
+  intro a
+  by_contra bad
+  have pick (m : ℕ) : ∃ n ≥ m, ∃ G H k, First n k G H ∧
+      ¬∃ S : Finset ℕ, S.card ≤ r ∧
+        ∀ d, d ∈ S ↔ a ≤ center r n d ∧ Reversal (diff P G H) d := by
+    by_contra no
+    apply bad
+    filter_upwards [eventually_ge_atTop m] with n l
+    intro g h vg vh
+    rcases o n g h vg vh with z|⟨G,H,k,u,v⟩
+    · refine ⟨∅,by simp,?_⟩
+      intro d
+      simp [Reversal,Crossing,z]
+    · simp_rw [v]
+      exact by_contra fun e => no ⟨n,l,G,H,k,u,e⟩
+  choose N grow G H K f using pick
+  have tend : Tendsto N atTop atTop :=
+    tendsto_atTop.2 fun m => (eventually_ge_atTop m).mono fun n l => l.trans (grow n)
+  obtain ⟨_,_,_,_,_,_,_,_,e⟩ := prepare hr band a N K G H tend (fun m => (f m).1)
+  obtain ⟨m,p,l,_,t,z,v⟩ := e.exists
+  obtain ⟨S,c,h⟩ := at_most_tail z v t _ l
+  exact (f m).2 ⟨S,c,fun d => by rw [h,cutoff p]⟩
+theorem orient_witness (hr : 0 < r) (o : Oriented P) {D : Fin r → ℕ}
+    (d : Latest.witness P n D) :
+    ∃ G H k, First n k G H ∧ Last (diff P G H) D := by
+  obtain ⟨g,h,u,v,q⟩ := d
+  rcases o n g h u v with z|⟨G,H,k,t,e⟩
+  · obtain ⟨a,f⟩ := q.2.1 ⟨0,hr⟩
+    exact ((ends f).1 (z a)).elim
+  · refine ⟨G,H,k,t,?_⟩
+    simp only [Last,← e]
+    exact q
+theorem tightness (hr : 0 < r) (band : Band P r) (o : Oriented P) : Latest.tight P hr := by
+  intro a N D growth wit lo
+  choose G H K u using fun m => orient_witness hr o (wit m)
+  have v (m : ℕ) := (u m).1
+  let A := fun m => coeff r (N m) (K m) (G m) (H m)
+  let w := fun m => coord r (N m) (K m)
+  obtain ⟨I,ε,U,B,hc,hp,bd,sm,ok⟩ := prepare hr band a N K G H growth v
+  have select (m : ℕ) (cond : 0 < N m ∧ start r (N m) (a-1) + (r+1) ≤ start r (N m) a ∧
+      (U m:ℝ)/N m ≤ log (N m) ∧ (∀ d, U m ≤ d → 0 < diff P (G m) (H m) d) ∧
+      Models (diff P (G m) (H m)) (I m) (model r ε m (A m)) (w m)
+        (start r (N m) (a-1)) (U m) ∧ AtMost (I m) (model r ε m (A m)) r) :
+      ∃ y, Roots (I m) (model r ε m (A m)) r y ∧
+        ∀ i : Fin r, (D m i:ℝ)/N m ≤ log (N m) ∧
+          ∃ j < D m i, D m i ≤ j+(r+1) ∧ w m (D m i) < y i.rev.val ∧ y i.rev.val < w m j := by
+    obtain ⟨p,l,b,t,modl,z⟩ := cond
+    let x := fun i : ℕ => if hi : i < r then D m (Fin.rev ⟨i,hi⟩) else 0
+    have e (i : Fin r) : x i.val = D m i.rev := by simp [x,i.isLt]
+    have mem (i : ℕ) (hi : i < r) :
+        start r (N m) (a-1) + (r+1) ≤ x i ∧ Reversal (diff P (G m) (H m)) (x i) := by
+      rw [e ⟨i,hi⟩]
+      have q := (cutoff p _ _ _).mpr (lo m)
+      have d := (u m).2.1.monotone (show (⟨0,hr⟩ : Fin r) ≤ (⟨i,hi⟩ : Fin r).rev
+        from Fin.mk_le_mk.mpr (Nat.zero_le _))
+      exact ⟨l.trans (q.trans d),(u m).2.2.1 _⟩
+    have dec (i : ℕ) (hi : i+1 < r) : x (i+1) < x i := by
+      rw [e ⟨i+1,hi⟩,e ⟨i,by omega⟩]
+      exact (u m).2.1 (Fin.rev_lt_rev.mpr (Fin.mk_lt_mk.mpr (by omega)))
+    obtain ⟨y,h,q⟩ := from_end modl z t r x mem dec
+    refine ⟨y,h,?_⟩
+    intro i
+    obtain ⟨j,c,d,f⟩ := q i.rev.val i.rev.isLt
+    have high := (in_band modl z t (mem _ i.rev.isLt).1 c).2.1
+    rw [e i.rev,Fin.rev_rev] at c d f high
+    exact ⟨(div_le_div_of_nonneg_right (by exact_mod_cast high : (D m i:ℝ) ≤ U m)
+      (by positivity)).trans b,j,c.1,d,f⟩
+  let good := fun (m : ℕ) (y : ℕ → ℝ) => Roots (I m) (model r ε m (A m)) r y ∧
+    ∀ i : Fin r, (D m i:ℝ)/N m ≤ log (N m) ∧
+      ∃ j < D m i, D m i ≤ j+(r+1) ∧ w m (D m i) < y i.rev.val ∧ y i.rev.val < w m j
+  have pick (m : ℕ) : ∃ y, (∃ z, good m z) → good m y := by
+    by_cases h : ∃ z, good m z
+    · obtain ⟨y,v⟩ := h
+      exact ⟨y,fun _ => v⟩
+    · exact ⟨fun _ => 0,fun v => (h v).elim⟩
+  choose y hy using pick
+  have ev : ∀ᶠ m in atTop, good m (y m) := ok.mono fun m q => hy m (select m q)
+  obtain ⟨φ,x,_,inc,m,d,l,_⟩ := BoundaryLimit.coordinates (k := fun n => (K n:ℝ)) (A := A)
+    (u := y) D growth hc hp bd sm (fun n => (bounds hr (v n)).1)
+    (fun n => by exact_mod_cast (v n).2.2.1) (fun n => (bounds hr (v n)).2)
+    (ev.mono fun _ h => h.1)
+    (ev.mono fun n h => ⟨by exact_mod_cast (v n).2.2.2.1,(u n).2.1,h.2⟩)
+  exact ⟨φ,x,inc,m,d,l⟩
+end
+end Coupon.Sequential
+namespace Coupon.BandLimit
+open Filter Real RolleZeros Sequential Families WindowGrid ScaleLimits RoundCounts
+open scoped Topology Classical
+noncomputable section
+variable {P : Law} {r : ℕ} {x : Fin r → ℝ} {g h : ℕ → List ℕ}
+theorem monotone (r n : ℕ) : Monotone (start r n) := by
+  intro a b le
+  exact Nat.ceil_mono (div_le_div_of_nonneg_right
+    (mul_le_mul_of_nonneg_right (add_le_add_left le _) (by positivity)) (by norm_num))
+theorem approx {I : Domains} {ε : Frame} (small : ∀ i ≤ r, Small I r (ε i))
+    (q : ℕ) :
+    ∀ᶠ m in atTop, ∀ y ∈ I m, ∀ i ≤ r, |ε i m y| ≤ 1 / ((q:ℝ)+1) := by
+  have e : ∀ᶠ m in atTop, ∀ i ∈ Finset.range (r+1), ∀ y ∈ I m,
+      |ε i m y| ≤ 1 / ((q:ℝ)+1) := by
+    apply (eventually_all_finset _).mpr
+    intro i hi
+    have l : Limit I 0 (ε i) := (small i (Nat.lt_succ_iff.mp (Finset.mem_range.mp hi))).1 0
+      (Nat.zero_le _)
+    have z := l.abs.eventually (gt_mem_nhds
+      (show |(0:ℝ)| < 1 / ((q:ℝ)+1) by rw [abs_zero];positivity))
+    exact (along_iff I (fun t => |ε i t.1 t.2| ≤ 1 / ((q:ℝ)+1))).mp (z.mono fun _ h => h.le)
+  exact e.mono fun m h y hy i hi => h i (Finset.mem_range.mpr (by omega)) y hy
+theorem regular (band : Band P r)
+    (fit : ∀ᶠ n in atTop, Even n → fits r n x (g n) (h n)) (q : ℕ) :
+    ∀ᶠ n in atTop, ∃ E, row P x g h q n E := by
+  by_contra bad
+  have pick (m : ℕ) : ∃ n ≥ m, 8 ≤ n ∧ Even n ∧ fits r n x (g n) (h n) ∧
+      ¬∃ E, row P x g h q n E := by
+    by_contra no
+    apply bad
+    filter_upwards [fit,eventually_ge_atTop 8,eventually_ge_atTop m] with n u v w
+    by_cases even : Even n
+    · exact by_contra fun e => no ⟨n,w,v,even,u even,e⟩
+    · refine ⟨fun _ _ => 0,?_⟩
+      intro t _ _
+      exact ⟨fun _ _ => by rw [abs_zero];positivity,fun e => (even e).elim⟩
+  choose N grow d using pick
+  have gn : Tendsto N atTop atTop :=
+    tendsto_atTop.2 fun m => (eventually_ge_atTop m).mono fun n l => l.trans (grow n)
+  have v (m : ℕ) : First (N m) 4 (g (N m)) (h (N m)) := by
+    obtain ⟨e,_,⟨a,b,f,u,_⟩,_⟩ := d m
+    unfold Late.delta at f
+    exact ⟨a,b,le_rfl,e,u,by omega⟩
+  obtain ⟨I,ε,U,_,_,_,_,sm,hi,ev⟩ := band (-(q:ℝ)) N (fun _ => 4) (g ∘ N) (h ∘ N) gn v
+  obtain ⟨m,⟨_,_,grid⟩,high,est⟩ := (ev.and ((hi q).and (approx sm q))).exists
+  apply (d m).2.2.2
+  refine ⟨fun i => ε i m,?_⟩
+  intro t l u
+  obtain ⟨hj,b,a,hb⟩ := grid (start r (N m) t)
+    ⟨monotone _ _ l, (monotone _ _ u).trans high⟩
+  norm_num only [Nat.cast_ofNat] at hj hb
+  refine ⟨est _ hj,fun _ => ⟨b,a,?_⟩⟩
+  refine Eq.trans ?_ hb
+  unfold model
+  apply Finset.sum_congr rfl
+  intro i hi
+  rw [Sequential.coeff,Function.comp_apply,Function.comp_apply,
+    (d m).2.2.1.2.2.2.2 i (Nat.lt_succ_iff.mp (Finset.mem_range.mp hi))]
+  rfl
+theorem fixed (band : Band P r) : Families.basis P r := by
+  intro x g h fit
+  choose u hu using fun q => eventually_atTop.1 (regular band fit q)
+  obtain ⟨f,lim,ok⟩ := Diagonal.choose_level u
+  have pick (n : ℕ) : ∃ E, u (f n) ≤ n → row P x g h (f n) n E := by
+    by_cases e : u (f n) ≤ n
+    · obtain ⟨E,v⟩ := hu (f n) n e
+      exact ⟨E,fun _ => v⟩
+    · exact ⟨fun _ _ => 0,fun z => (e z).elim⟩
+  choose E v using pick
+  have step (t : ℝ) : ∀ᶠ n in atTop,
+      (∀ i ≤ r, |E n i (coord r n 4 (start r n t))| ≤ 1 / ((f n:ℝ)+1)) ∧
+      (Even n → ∃ a : ℝ, 0 < a ∧
+        model r (fun i n => E n i) n (normalized (FactorProduct.product x).coeff n r)
+          (coord r n 4 (start r n t)) = a*diff P (g n) (h n) (start r n t)) := by
+    have l : Tendsto (fun n => (f n:ℝ)) atTop atTop := tendsto_natCast_atTop_atTop.comp lim
+    filter_upwards [ok,l.eventually (eventually_ge_atTop |t|)] with n a b
+    exact v n a t (abs_le.mp b).1 (abs_le.mp b).2
+  refine ⟨fun i n => E n i,?_,fun t => (step t).mono fun _ h => h.2⟩
+  intro t i hi
+  rw [tendsto_iff_norm_sub_tendsto_zero]
+  simp only [sub_zero,Real.norm_eq_abs]
+  exact squeeze_zero' (Eventually.of_forall fun _ => abs_nonneg _)
+    ((step t).mono fun _ h => h.1 i hi) (tendsto_one_div_add_atTop_nhds_zero_nat.comp lim)
+theorem conclusions (hr : 0 < r) (o : Oriented P) (band : Band P r) :
+    Families.count P r ∧
+    (∀ᶠ n in atTop, Even n → IsGreatest (Latest.locations P hr n) (Latest.latest P hr n)) ∧
+    (∃ e : ℕ → ℝ, Tendsto e Latest.evens (𝓝 0) ∧ ∀ᶠ n : ℕ in atTop, Even n →
+      (Latest.latest P hr n : ℝ) = (n:ℝ)/(2*r) * (log n-log (4+2*(r:ℝ))+e n)) ∧
+    (∀ (N : ℕ → ℕ), Tendsto N atTop atTop → ∀ (x : Fin r → ℝ) (y : ℕ → Fin r → ℝ),
+      (∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i))) →
+      (∀ᶠ n in atTop, attainable P r (N n) (y n)) →
+      Monotone x ∧ (∑ i, x i) ≤ -log (4+2*(r:ℝ))) ∧
+    ∀ x : Fin r → ℝ, Monotone x → (∑ i, x i) ≤ -log (4+2*(r:ℝ)) →
+      ∃ y : ℕ → Fin r → ℝ, (∀ᶠ n in atTop, Even n → attainable P r n (y n)) ∧
+        ∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i)) := by
+  have c := Sequential.uniform hr band o
+  have b := fixed band
+  have t := tightness hr band o
+  exact ⟨c,Latest.maximum hr t c b,Latest.formula hr t c b,Latest.necessary hr t,
+    Families.boundary hr c b⟩
+end
+end Coupon.BandLimit
+namespace Coupon.GraphBand
+open Real Filter Sequential Families RolleZeros ProbabilityBridge Unions WindowGrid ScaleLimits
+open scoped Topology Classical
+noncomputable section
+theorem valid {g : List ℕ} {n : ℕ} (v : Late.valid n g) : admissible g :=
+  fun i hi => ⟨(v.2 i hi).2,(v.2 i hi).1⟩
+theorem first {g h : List ℕ} {n k : ℕ} (a : Late.valid n g) (b : Late.valid n h)
+    (low : ∀ j < k, g.count j = h.count j) (lt : h.count k < g.count k) :
+    First n k g h := by
+  obtain ⟨pa,pb⟩ := TailFinish.cancel g h
+  have ea := pa.sum_eq
+  have eb := pb.sum_eq
+  rw [List.sum_append] at ea eb
+  have e : (h.diff g).sum = (g.diff h).sum := by linarith [a.1,b.1]
+  have hl := TailFinish.lower g h k (valid a) low
+  have hr := TailFinish.lower h g k (valid b) fun i l => (low i l).symm
+  have hk := (a.2 k (List.count_pos_iff.mp (by omega))).1
+  have cl : 0 < (g.diff h).count k := by rw [List.count_diff];omega
+  have cr : (h.diff g).count k = 0 := by rw [List.count_diff];omega
+  have sk := TailFinish.size _ _ k e (by omega) hl hr cl cr
+  exact ⟨a,b,hk,by have := a.1; omega,low,lt⟩
+theorem orient : Oriented probability := by
+  intro n g h u v
+  by_cases e : ∀ i, g.count i = h.count i
+  · exact .inl fun d => sub_eq_zero.mpr (TailFinish.equal (valid u) (valid v) e d)
+  push Not at e
+  let k := Nat.find e
+  have ne : g.count k ≠ h.count k := Nat.find_spec e
+  have l : ∀ i < k, g.count i = h.count i := fun i hi => not_not.mp (Nat.find_min e hi)
+  rcases lt_or_gt_of_ne ne with lt|lt
+  · refine .inr ⟨h,g,k,first v u (fun i hi => (l i hi).symm) lt,?_⟩
+    have eq : diff probability h g = fun d => -diff probability g h d := by
+      funext d
+      simp [diff]
+    intro d
+    rw [eq,LastDraw.negated]
+  · exact .inr ⟨g,h,k,first u v l lt,fun _ => Iff.rfl⟩
+theorem overlap : ∀ᶠ n : ℕ in atTop, TailWindow.start n 20 ≤ last n ∧
+    (last n:ℝ)/n ≤ log n := by
+  have ln : Tendsto (fun n : ℕ => log n) atTop atTop :=
+    Real.tendsto_log_atTop.comp tendsto_natCast_atTop_atTop
+  filter_upwards [ln.eventually (eventually_ge_atTop 22),eventually_gt_atTop 0] with n h p
+  have np : (1:ℝ) ≤ n := by exact_mod_cast p
+  have q : 0 ≤ log n := by linarith
+  rw [last,TailWindow.start,Nat.ceil_le,div_le_iff₀ (by positivity : (0:ℝ) < n)]
+  constructor
+  · nlinarith [Nat.lt_floor_add_one ((n:ℝ)*log n),
+      mul_nonneg (show (0:ℝ) ≤ n by positivity) (show 0 ≤ log n-22 by linarith)]
+  · rw [mul_comm (log n)]
+    exact Nat.floor_le (by positivity)
+theorem transfer {r : ℕ} (hr : 0 < r) (input : Interpolation r) : Band probability r := by
+  intro a N K g h growth v
+  obtain ⟨I,ε,B,u,p,b,s,t⟩ := input a N K g h growth v
+  refine ⟨I,ε,last ∘ N,B,u,p,b,s,?_,?_⟩
+  · intro x
+    filter_upwards [growth.eventually (Endpoint.below hr x),
+      growth.eventually (eventually_gt_atTop 0)] with m l pos
+    apply Nat.le_floor
+    rw [mul_comm]
+    exact (div_le_iff₀ (by positivity : (0:ℝ) < N m)).mp l
+  · filter_upwards [growth.eventually overlap,growth.eventually TailFinish.finish,t] with m le win e
+    obtain ⟨ag,ah,_,_,l,k⟩ := v m
+    refine ⟨le.2,?_,e⟩
+    intro d hd
+    exact sub_pos.mpr (win _ _ _ _ (valid ag) (valid ah) ag.1 ah.1 l k (le.1.trans hd))
+theorem final_positions {r : ℕ} (hr : 0 < r) (input : Interpolation r) :
+    Families.count probability r ∧
+    (∀ᶠ n in atTop, Even n → IsGreatest (Latest.locations probability hr n) (Latest.latest probability hr n)) ∧
+    (∃ e : ℕ → ℝ, Tendsto e Latest.evens (𝓝 0) ∧ ∀ᶠ n : ℕ in atTop, Even n →
+      (Latest.latest probability hr n : ℝ) = (n:ℝ)/(2*r) * (log n-log (4+2*(r:ℝ))+e n)) ∧
+    (∀ (N : ℕ → ℕ), Tendsto N atTop atTop → ∀ (x : Fin r → ℝ) (y : ℕ → Fin r → ℝ),
+      (∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i))) →
+      (∀ᶠ n in atTop, attainable probability r (N n) (y n)) →
+      Monotone x ∧ (∑ i, x i) ≤ -log (4+2*(r:ℝ))) ∧
+    ∀ x : Fin r → ℝ, Monotone x → (∑ i, x i) ≤ -log (4+2*(r:ℝ)) →
+      ∃ y : ℕ → Fin r → ℝ, (∀ᶠ n in atTop, Even n → attainable probability r n (y n)) ∧
+        ∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i)) :=
+  BandLimit.conclusions hr orient (transfer hr input)
+theorem square_positions (input : Interpolation 2) :
+    ∃ (g h : ℕ → List ℕ) (d : ℕ → Fin 2 → ℕ),
+      (∀ᶠ m in atTop, Late.valid (TwoRoots.size m) (g m) ∧ Late.valid (TwoRoots.size m) (h m) ∧
+        Late.delta (g m) (h m) 4 = 1 ∧ Late.delta (g m) (h m) 6 = -5*(m:ℤ) ∧
+        Late.delta (g m) (h m) 8 = 4*(m:ℤ)^2 ∧ LastDraw.Last (diff probability (g m) (h m)) (d m)) ∧
+      (∀ i, Tendsto (fun m => center 2 (TwoRoots.size m) (d m i)) atTop (𝓝 (TwoRoots.x i))) ∧
+      ∀ i, Tendsto (fun m => (d m i:ℝ)/((TwoRoots.size m:ℝ)*log (TwoRoots.size m)/4)) atTop (𝓝 1) :=
+  PairLimit.pair probability (Sequential.uniform (by decide) (transfer (by decide) input) orient)
+    (BandLimit.fixed (transfer (by decide) input))
+end
+end Coupon.GraphBand
+namespace Coupon.AfterCrossing
+open Filter Real Set WindowGrid DrawGrid RolleZeros LastDraw Families Sequential ProbabilityBridge
+open scoped Topology Classical
+noncomputable section
+variable {s : ℕ → ℝ} {a b d L U : ℕ} {J : Set ℝ} {f : ℝ → ℝ} {w : ℕ → ℝ}
+theorem late_root (m : Models s J f w L U) (tail : ∀ i, U ≤ i → 0 < s i)
+    (l : L ≤ d) (neg : s d ≤ 0) : ∃ y ∈ J, f y = 0 ∧ y ≤ w d := by
+  have u : d < U := lt_of_not_ge fun k => (tail d k).not_ge neg
+  have md : d ∈ Icc L U := ⟨l,u.le⟩
+  have mu : U ∈ Icc L U := ⟨l.trans u.le,le_rfl⟩
+  obtain ⟨hd,t,pt,ed⟩ := m.2.2.2 d md
+  obtain ⟨hu,v,pv,eu⟩ := m.2.2.2 U mu
+  have sub := m.1.out hu hd
+  have hi : 0 ≤ f (w U) := by rw [eu];exact (mul_pos pv (tail U le_rfl)).le
+  have lo : f (w d) ≤ 0 := by rw [ed];exact mul_nonpos_of_nonneg_of_nonpos pt.le neg
+  obtain ⟨y,hy,ey⟩ := intermediate_value_Icc' (m.2.2.1 md mu u).le
+    (m.2.1.mono sub) (show (0:ℝ) ∈ Icc (f (w d)) (f (w U)) from ⟨lo,hi⟩)
+  exact ⟨y,sub hy,ey,hy.2⟩
+theorem strict (m : Models s J f w L U) (bound : AtMost J f 1)
+    (tail : ∀ i, U ≤ i → 0 < s i) (low : L+2 ≤ b) (h : Reversal s b) :
+    ∀ d, b ≤ d → 0 < s d := by
+  obtain ⟨a,c⟩ := h
+  obtain ⟨ha,hb,_⟩ := in_band m bound tail low c
+  obtain ⟨y,hy,ey,lt,_⟩ := root m ha hb c
+  intro d bd
+  by_contra! bad
+  obtain ⟨x,hx,ex,xl⟩ := late_root m tail (by omega) bad
+  have du : d < U := lt_of_not_ge fun k => (tail d k).not_ge bad
+  have le := m.2.2.1.antitoneOn (show b ∈ Icc L U from ⟨by omega,hb⟩)
+    (show d ∈ Icc L U from ⟨by omega,du.le⟩) bd
+  apply bound (fun i => if i = 0 then x else y)
+  constructor
+  · intro i _
+    simp only
+    split
+    · exact ⟨hx,ex⟩
+    · exact ⟨hy,ey⟩
+  · intro i hi
+    obtain rfl : i = 0 := by omega
+    exact (xl.trans le).trans_lt lt
+theorem uniform {P : Law} (band : Band P 1) (z : ℝ) :
+    ∀ᶠ n in atTop, ∀ (g h : List ℕ) (k b : ℕ), First n k g h →
+      z ≤ center 1 n b → Reversal (diff P g h) b → ∀ d, b ≤ d → 0 < diff P g h d := by
+  by_contra bad
+  have pick (i : ℕ) : ∃ n ≥ i, ∃ g h k b, First n k g h ∧
+      z ≤ center 1 n b ∧ Reversal (diff P g h) b ∧ ∃ d ≥ b, diff P g h d ≤ 0 := by
+    by_contra! u
+    exact bad ((eventually_ge_atTop i).mono fun n hn => u n hn)
+  choose N grow G H K B h using pick
+  have tend : Tendsto N atTop atTop :=
+    tendsto_atTop.2 fun m => (eventually_ge_atTop m).mono fun n l => l.trans (grow n)
+  obtain ⟨_,_,_,_,_,_,_,_,e⟩ := prepare (by decide) band z N K G H tend (fun m => (h m).1)
+  obtain ⟨m,p,l,_,t,w,v⟩ := e.exists
+  obtain ⟨_,c,r,d,u,q⟩ := h m
+  have low := l.trans ((cutoff p _ _ _).mpr c)
+  exact (strict w v t low r d u).not_ge q
+theorem direction (input : GraphBand.Interpolation 1) (z : ℝ) :
+    ∀ᶠ n in atTop, ∀ (g h : List ℕ) (k b : ℕ), Late.valid n g → Late.valid n h →
+      (∀ j < k, g.count j = h.count j) → h.count k < g.count k →
+      z ≤ center 1 n b → Reversal (diff probability g h) b →
+      ∀ d, b ≤ d → probability h d < probability g d := by
+  filter_upwards [uniform (GraphBand.transfer (by decide) input) z] with n u
+  intro g h k b vg vh l p hb r d t
+  exact sub_pos.mp (u g h k b (GraphBand.first vg vh l p) hb r d t)
+end
+end Coupon.AfterCrossing
+namespace Coupon.SpecialRanks
+open Filter Real Families ProbabilityBridge Latest
+open scoped Topology Classical
+noncomputable section
+theorem one (input : GraphBand.Interpolation 1) :
+    (∀ᶠ n in atTop, Even n → IsGreatest (locations probability (show 0 < 1 by decide) n)
+      (latest probability (show 0 < 1 by decide) n)) ∧
+    (∃ e : ℕ → ℝ, Tendsto e evens (𝓝 0) ∧ ∀ᶠ n : ℕ in atTop, Even n →
+      (latest probability (show 0 < 1 by decide) n : ℝ) =
+        (n:ℝ)/2 * (log n - log 6 + e n)) := by
+  obtain ⟨_,a,⟨e,t,q⟩,_⟩ := GraphBand.final_positions (by decide) input
+  refine ⟨a,e,t,?_⟩
+  filter_upwards [q] with n h
+  intro ev
+  convert h ev using 1
+  norm_num
+theorem two (input : GraphBand.Interpolation 2) :
+    (∀ᶠ n in atTop, Even n → IsGreatest (locations probability (show 0 < 2 by decide) n)
+      (latest probability (show 0 < 2 by decide) n)) ∧
+    (∃ e : ℕ → ℝ, Tendsto e evens (𝓝 0) ∧ ∀ᶠ n : ℕ in atTop, Even n →
+      (latest probability (show 0 < 2 by decide) n : ℝ) =
+        (n:ℝ)/4 * (log n - log 8 + e n)) := by
+  obtain ⟨_,a,⟨e,t,q⟩,_⟩ := GraphBand.final_positions (by decide) input
+  refine ⟨a,e,t,?_⟩
+  filter_upwards [q] with n h
+  intro ev
+  convert h ev using 1
+  norm_num
+end
+end Coupon.SpecialRanks
+namespace Coupon.SplitBand
+open Filter Real DrawGrid WindowGrid ScaleLimits RolleZeros Families Sequential ProbabilityBridge
+open scoped Topology Classical
+noncomputable section
+theorem derivatives (p : ℕ → Prop) (u v : Field) (j n : ℕ) :
+    (eulerD^[j]) (swapRow p u v) n = swapRow p ((eulerD^[j]) u) ((eulerD^[j]) v) n := by
+  induction j with
+  | zero => rfl
+  | succ j ih =>
+    simp only [Function.iterate_succ_apply']
+    funext x
+    by_cases e : p n <;> simp only [eulerD,ih] <;> simp [swapRow,e,eulerD]
+theorem small (p : ℕ → Prop) {I J : Domains} {r : ℕ} {u v : Field}
+    (h : Small I r u) (k : Small J r v) :
+    Small (swapRow p I J) r (swapRow p u v) := by
+  constructor
+  · intro j l
+    apply tendsto_def.mpr
+    intro S hs
+    have left := (along_iff I _).mp (tendsto_def.mp (h.1 j l) S hs)
+    have right := (along_iff J _).mp (tendsto_def.mp (k.1 j l) S hs)
+    apply (along_iff _ _).mpr
+    filter_upwards [left,right] with n a b
+    intro x hx
+    rw [derivatives]
+    by_cases e : p n
+    · simp only [swapRow,e,ite_true] at hx ⊢
+      exact a x hx
+    · simp only [swapRow,e,ite_false] at hx ⊢
+      exact b x hx
+  · intro j l
+    apply (along_iff _ _).mpr
+    filter_upwards [(along_iff I _).mp (h.2 j l),(along_iff J _).mp (k.2 j l)] with n a b
+    intro x hx
+    rw [derivatives]
+    by_cases e : p n
+    · simp only [swapRow,e,ite_true] at hx ⊢
+      exact a x hx
+    · simp only [swapRow,e,ite_false] at hx ⊢
+      exact b x hx
+variable {r : ℕ} {a : ℝ} {N K : ℕ → ℕ} {g h : ℕ → List ℕ} {p : ℕ → Prop}
+theorem select {P : ℕ → Prop} (b : Branch r P) (t : Tendsto N atTop atTop)
+    (v : ∀ m, First (N m) (K m) (g m) (h m)) (u : ∀ m, p m → P (K m))
+    (q : ∀ m, ∃ j ≥ m, p j) :
+    Piece r a N K g h p := by
+  choose f hf using q
+  let w := fun m => if p m then m else f m
+  have ge (m : ℕ) : m ≤ w m := by
+    unfold w
+    split
+    · exact le_rfl
+    · exact (hf m).1
+  have ok (m : ℕ) : p (w m) := by
+    unfold w
+    split
+    · assumption
+    · exact (hf m).2
+  have tend : Tendsto w atTop atTop :=
+    tendsto_atTop.2 fun i => (eventually_ge_atTop i).mono fun m l => l.trans (ge m)
+  obtain ⟨I,ε,B,c,pos,bnd,s,e⟩ := b a (N ∘ w) (K ∘ w) (g ∘ w) (h ∘ w) (t.comp tend)
+    (fun m => v (w m)) (fun m => u (w m) (ok m))
+  refine ⟨I,ε,B,c,pos,bnd,s,?_⟩
+  filter_upwards [e] with m em
+  intro hm
+  simpa only [Function.comp_apply,w,hm,ite_true] using em trivial
+theorem glue (x : Piece r a N K g h p) (y : Piece r a N K g h (fun m => ¬ p m)) :
+    Piece r a N K g h (fun _ => True) := by
+  obtain ⟨I,ε,U,c,pi,hb,s,e⟩ := x
+  obtain ⟨J,η,V,d,pj,kb,t,z⟩ := y
+  refine ⟨swapRow p I J,fun i => swapRow p (ε i) (η i),max U V,?_,?_,?_,
+    fun i l => small p (s i l) (t i l),?_⟩
+  · intro m
+    unfold swapRow
+    split
+    · exact c m
+    · exact d m
+  · intro m v
+    unfold swapRow
+    split
+    · exact pi m v
+    · exact pj m v
+  · intro m v
+    unfold swapRow
+    split
+    · exact fun l => (hb m v l).trans (le_max_left _ _)
+    · exact fun l => (kb m v l).trans (le_max_right _ _)
+  · filter_upwards [e,z] with m hm hn
+    intro _
+    by_cases b : p m
+    · simpa only [Fits,model,swapRow,b,ite_true] using hm b
+    · simpa only [Fits,model,swapRow,b,ite_false] using hn b
+theorem eventually_all (x : Piece r a N K g h p) (y : ∀ᶠ m in atTop, p m) :
+    Piece r a N K g h (fun _ => True) := by
+  obtain ⟨I,ε,B,c,l,u,s,e⟩ := x
+  refine ⟨I,ε,B,c,l,u,s,?_⟩
+  filter_upwards [y,e] with m hm em
+  exact fun _ => em hm
+theorem combine (short : Branch r (fun k => k < 4*r+4))
+    (long : Branch r (fun k => 4*r+4 ≤ k)) : GraphBand.Interpolation r := by
+  intro a N K g h t v
+  let q := fun m => K m < 4*r+4
+  have left : (∀ m, ∃ j ≥ m, q j) → Piece r a N K g h q :=
+    select short t v (fun _ z => z)
+  have right : (∀ m, ∃ j ≥ m, ¬ q j) → Piece r a N K g h (fun m => ¬ q m) :=
+    select long t v (fun _ z => le_of_not_gt z)
+  have both : Piece r a N K g h (fun _ => True) := by
+    by_cases x : ∀ m, ∃ j ≥ m, q j
+    · by_cases y : ∀ m, ∃ j ≥ m, ¬ q j
+      · exact glue (left x) (right y)
+      push Not at y
+      exact eventually_all (left x) (eventually_atTop.2 y)
+    push Not at x
+    obtain ⟨i,e⟩ := x
+    exact eventually_all (right fun m => ⟨max i m,le_max_right _ _,e _ (le_max_left _ _)⟩)
+      (eventually_atTop.2 ⟨i,e⟩)
+  obtain ⟨I,ε,B,c,l,u,s,e⟩ := both
+  exact ⟨I,ε,B,c,l,u,s,e.mono fun _ f => f trivial⟩
+end
+end Coupon.SplitBand
+namespace Coupon.EulerArc
+open Filter Real Metric RolleZeros
+open scoped Topology Classical
+noncomputable section
+variable {C T : ℕ → ℝ} {F : ℕ → ℂ → ℂ} {n : ℕ} {x : ℝ}
+theorem arg_deriv (c t : ℝ) (p : 0 < x) :
+    HasDerivAt (arg c t) (-x⁻¹/t) x := by
+  exact ((hasDerivAt_log p.ne').const_sub c).div_const t
+theorem analytic {f : ℂ → ℂ} {z : ℂ} (a : AnalyticAt ℂ f z) (j : ℕ) :
+    AnalyticAt ℂ (iteratedDeriv j f) z := by
+  induction j with
+  | zero => simpa only [iteratedDeriv_zero]
+  | succ j ih => rw [iteratedDeriv_succ];exact ih.deriv
+theorem step (p : 0 < x) (a : AnalyticAt ℂ (F n) (arg (C n) (T n) x)) (j : ℕ) :
+    HasDerivAt (fun y => (-1/T n)^j * (iteratedDeriv j (F n) (arg (C n) (T n) y)).re)
+      ((-1/T n)^(j+1) * (iteratedDeriv (j+1) (F n) (arg (C n) (T n) x)).re / x) x := by
+  have h := (analytic a j).differentiableAt.hasDerivAt.real_of_complex
+    (z := arg (C n) (T n) x)
+  rw [iteratedDeriv_succ]
+  convert (h.comp x (arg_deriv (C n) (T n) p)).const_mul ((-1/T n)^j) using 1
+  · rfl
+  · rw [pow_succ]
+    ring
+theorem identity (j : ℕ) (p : 0 < x)
+    (a : AnalyticAt ℂ (F n) (arg (C n) (T n) x)) :
+    (eulerD^[j]) (restrict C T F) n x =
+      (-1/T n)^j * (iteratedDeriv j (F n) (arg (C n) (T n) x)).re := by
+  induction j generalizing x with
+  | zero => simp [restrict]
+  | succ j ih =>
+    have c := Complex.continuous_ofReal.continuousAt.comp
+      (arg_deriv (C n) (T n) p).continuousAt
+    have d := (step p a j).congr_of_eventuallyEq (f₁ := (eulerD^[j]) (restrict C T F) n)
+      (by
+        filter_upwards [c.eventually a.eventually_analyticAt, lt_mem_nhds p] with y e u
+        exact ih u e)
+    rw [Function.iterate_succ_apply',eulerD,d.deriv]
+    field_simp
+theorem smooth (j : ℕ) (p : 0 < x)
+    (a : AnalyticAt ℂ (F n) (arg (C n) (T n) x)) :
+    DifferentiableAt ℝ ((eulerD^[j]) (restrict C T F) n) x := by
+  have c := Complex.continuous_ofReal.continuousAt.comp
+    (arg_deriv (C n) (T n) p).continuousAt
+  apply HasDerivAt.differentiableAt ((step p a j).congr_of_eventuallyEq _)
+  filter_upwards [c.eventually a.eventually_analyticAt, lt_mem_nhds p] with y e u
+  exact identity j u e
+theorem estimate (j : ℕ) {δ M : ℝ} (d : 0 < δ) (p : 0 < x) (t : 1 ≤ T n)
+    (a : DifferentiableOn ℂ (F n) (ball (arg (C n) (T n) x : ℂ) (2*δ)))
+    (b : ∀ z ∈ ball (arg (C n) (T n) x : ℂ) (2*δ), ‖F n z‖ ≤ M) :
+    |(eulerD^[j]) (restrict C T F) n x| ≤ (j.factorial:ℝ)*M/δ^j := by
+  have inc := closedBall_subset_ball (x := (arg (C n) (T n) x : ℂ))
+    (show δ < 2*δ by linarith)
+  have an := a.analyticOnNhd isOpen_ball _ (mem_ball_self (by positivity))
+  have u : |(-1:ℝ)/T n| ≤ 1 := by
+    rw [abs_div, abs_neg, abs_one, abs_of_pos (zero_lt_one.trans_le t), div_le_iff₀
+      (zero_lt_one.trans_le t), one_mul]
+    exact t
+  rw [identity j p an,abs_mul,abs_pow]
+  refine (mul_le_of_le_one_left (abs_nonneg _) (pow_le_one₀ (abs_nonneg _) u)).trans
+    ((Complex.abs_re_le_norm _).trans ?_)
+  exact Complex.norm_iteratedDeriv_le_of_forall_mem_sphere_norm_le j d
+    (a.diffContOnCl_ball inc) (fun z hz => b z (inc (sphere_subset_closedBall hz)))
+theorem small {I : Domains} (r : ℕ) (p : ∀ n, ∀ x ∈ I n, 0 < x)
+    (t : ∀ n, 1 ≤ T n) (a : Control I C T F) : Small I r (restrict C T F) := by
+  obtain ⟨δ,M,d,l,u⟩ := a
+  constructor
+  · intro j _
+    have v : Tendsto (fun n => (j.factorial:ℝ)*M n/δ^j) atTop (𝓝 0) := by
+      simpa using (l.const_mul (j.factorial:ℝ)).div_const (δ^j)
+    apply Metric.tendsto_nhds.mpr
+    intro ε e
+    apply (along_iff I _).mpr
+    filter_upwards [u,v.eventually (gt_mem_nhds e)] with n h hn
+    intro x hx
+    rw [Real.dist_eq,sub_zero]
+    exact (estimate j d (p n x hx) (t n) (h x hx).1 (h x hx).2).trans_lt hn
+  · intro j _
+    apply (along_iff I _).mpr
+    filter_upwards [u] with n h
+    intro x hx
+    exact smooth j (p n x hx) ((h x hx).1.analyticOnNhd isOpen_ball _ (mem_ball_self (by positivity)))
+end
+end Coupon.EulerArc
+namespace Coupon.ArcBranch
+open Filter Real Set EulerArc WindowGrid ScaleLimits RolleZeros Families ProbabilityBridge Sequential
+open scoped Topology Classical
+noncomputable section
+variable {c t x a u : ℝ} {n k r d : ℕ} {g h : List ℕ}
+theorem positive (hx : x ∈ domain c t u a) : 0 < x := (exp_pos _).trans_le hx.1
+theorem inverse (pt : 0 < t) (hx : x ∈ domain c t u a) : arg c t x ∈ band c u a := by
+  have lo := (Real.le_log_iff_exp_le (positive hx)).2 hx.1
+  have hi := (Real.log_le_iff_le_exp (positive hx)).2 hx.2
+  constructor
+  · rw [arg,le_div_iff₀ pt]
+    linarith
+  · rw [arg,div_le_iff₀ pt]
+    linarith
+theorem upper (pc : 0 ≤ c) (lo : 2 ≤ t) (hi : t ≤ 4) (hx : x ∈ domain c t u a) :
+    x ≤ exp (2*|a|) := by
+  apply hx.2.trans
+  apply Real.exp_le_exp.mpr
+  nlinarith [mul_nonneg (sub_nonneg.mpr lo) pc,
+    mul_nonneg (sub_nonneg.mpr hi) (abs_nonneg a),
+    mul_nonneg (show 0 ≤ t by linarith) (show 0 ≤ a+|a| by linarith [neg_le_abs a])]
+theorem grid (p : 0 < n) (hd : d ∈ Icc (start r n a) (GraphBand.last n)) :
+    (d:ℝ)/n ∈ band (log n/r) (log n) a := by
+  have l := (cutoff p _ _ _).mp hd.1
+  unfold WindowGrid.center at l
+  have z : 1 ≤ (n:ℝ) := by exact_mod_cast p
+  have u : (d:ℝ) ≤ n*log n := (Nat.cast_le.mpr hd.2).trans
+    (Nat.floor_le (mul_nonneg (by positivity) (log_nonneg z)))
+  constructor
+  · rw [mul_div_assoc] at l
+    linarith
+  · rw [div_le_iff₀ (by positivity : (0:ℝ) < n),mul_comm]
+    exact u
+theorem parameter (v : First n k g h) :
+    2 ≤ 2*tau n k ∧ 2*tau n k ≤ 4 := by
+  have u := v.2.2.2.1
+  have y := v.2.2.1
+  obtain ⟨l,b⟩ := ratio (by omega : 0 < n) (show (0:ℝ) ≤ k by positivity) (by exact_mod_cast u)
+  constructor <;> linarith
+theorem point (v : First n k g h) (hd : d ∈ Icc (start r n a) (GraphBand.last n)) :
+    coord r n k d ∈ domain (log n/r) (2*tau n k) (log n) a ∧
+    arg (log n/r) (2*tau n k) (coord r n k d) = (d:ℝ)/n := by
+  obtain ⟨l,b⟩ := parameter v
+  have t : 0 < 2*tau n k := by linarith
+  have z := v.2.2.1
+  have w := v.2.2.2.1
+  obtain ⟨u,y⟩ := grid (by omega : 0 < n) hd
+  unfold coord
+  constructor
+  · exact ⟨Real.exp_le_exp.mpr (sub_le_sub_left (mul_le_mul_of_nonneg_left y t.le) _),
+      Real.exp_le_exp.mpr (sub_le_sub_left (mul_le_mul_of_nonneg_left u t.le) _)⟩
+  · rw [arg,Real.log_exp,sub_sub_cancel, mul_div_cancel_left₀ _ t.ne']
+theorem scale (i : ℕ) (r n k d : ℕ) (g h : List ℕ) :
+    Sequential.coeff r n k g h i * (coord r n k d)^i =
+      (Late.delta g h (k+2*i):ℝ) * exp (-(i:ℝ)*(2*tau n k)*((d:ℝ)/n)) := by
+  rw [Sequential.coeff,RoundCounts.scale,coord,← Real.exp_natCast_mul,div_mul_eq_mul_div,
+    mul_div_assoc,← Real.exp_sub]
+  congr 2
+  ring
+theorem model_value {m : ℕ} {N K : ℕ → ℕ} (F : Errors)
+    (v : First (N m) (K m) g h) (hd : d ∈ Icc (start r (N m) a) (GraphBand.last (N m))) :
+    model r (error N K r F) m (Sequential.coeff r (N m) (K m) g h)
+        (coord r (N m) (K m) d) =
+      value F m r (N m) (K m) g h ((d:ℝ)/N m) := by
+  apply Finset.sum_congr rfl
+  intro i _
+  rw [scale,error,EulerArc.restrict,(point v hd).2]
+theorem branch {P : ℕ → Prop} (input : Data r P) : SplitBand.Branch r P := by
+  intro a N K G H grow v cond
+  obtain ⟨F,z,fit⟩ := input a N K G H grow v cond
+  let I := fun m => domain (log (N m)/r) (2*tau (N m) (K m)) (log (N m)) a
+  have pos : ∀ m, ∀ y ∈ I m, 0 < y := fun _ _ h => positive h
+  refine ⟨I,error N K r F, exp (2*|a|),fun m => ordConnected_Icc,pos,?_,?_,?_⟩
+  · intro m x hx
+    have b := (v m).2.2.1
+    have t := (v m).2.2.2.1
+    have p : 1 ≤ (N m:ℝ) := by exact_mod_cast (show 1 ≤ N m by omega)
+    exact upper (div_nonneg (log_nonneg p) (by positivity))
+      (parameter (v m)).1 (parameter (v m)).2 hx
+  · intro i hi
+    refine EulerArc.small r pos (fun m => le_trans (by norm_num : (1:ℝ) ≤ 2)
+      (parameter (v m)).1) ?_
+    obtain ⟨δ,M,hd,l,u⟩ := z i hi
+    refine ⟨δ,M,hd,l,?_⟩
+    filter_upwards [u] with m hm
+    intro x hx
+    exact hm _ (inverse (lt_of_lt_of_le (by norm_num : (0:ℝ) < 2) (parameter (v m)).1) hx)
+  · filter_upwards [fit] with m hm
+    intro _ d hd
+    refine ⟨(point (v m) hd).1,?_⟩
+    rw [model_value F (v m) hd]
+    exact hm d hd
+theorem interpolation (short : Data r (fun k => k < 4*r+4))
+    (long : Data r (fun k => 4*r+4 ≤ k)) : GraphBand.Interpolation r :=
+  SplitBand.combine (branch short) (branch long)
+end
+end Coupon.ArcBranch
+namespace Coupon.MovingAssemble
+open Set Metric Real Filter MovingFit LateOmit TailTrace TailKernel Unions
+open scoped Topology
+noncomputable section
+variable {g l q : List ℕ} {a η D y : ℝ} {n r k i : ℕ} {E : ℕ → ℕ → ℝ}
+    {f : ℕ → ℂ → ℂ}
+theorem hol (fit : ∀ i < length l k, Fit a η D E r n k l.sum i g (f i))
+    (hy : y ∈ interval a r n) (q : List ℕ) (i : ℕ) :
+    DifferentiableOn ℂ (adjust n r k l q f i) (ball (y:ℂ) η) := by
+  have w : DifferentiableOn ℂ (weight n k) (ball (y:ℂ) η) := by unfold weight;fun_prop
+  have h (j : ℕ) (hj : j < length l k) := ((fit j hj).1 y hy).1
+  unfold adjust LateOmit.shift
+  apply DifferentiableOn.add
+  · unfold part
+    by_cases hi : i < length l k
+    · simp only [ite_eq_left hi]
+      exact ((h i hi).div (w.pow _) (fun _ _ => pow_ne_zero _ (Complex.exp_ne_zero _))).sub
+        (differentiableOn_const _)
+    · simp only [ite_eq_right hi];exact differentiableOn_const _
+  by_cases e : i=0
+  · simp only [ite_eq_left e,restSum]
+    apply DifferentiableOn.div_const
+    apply DifferentiableOn.sub
+    · exact DifferentiableOn.fun_sum fun j hj => (h j (Finset.mem_Ico.mp hj).2).const_mul _
+    · apply DifferentiableOn.fun_sum
+      intro j _
+      unfold omittedTerm
+      by_cases hj : j < length l k
+      · simp only [ite_eq_left hj];exact differentiableOn_const _
+      · simp only [ite_eq_right hj];exact (w.pow _).const_mul _
+  · simp only [ite_eq_right e];exact differentiableOn_const _
+theorem grid (fit : ∀ i < length l k, Fit a η D E r n k l.sum i g (f i))
+    (q : List ℕ) (d : ℕ) (hd : (d:ℝ)/n ∈ interval a r n) :
+    0 < K g k (l.sum-2*k) d ∧
+      (KernelSum.combine l q (length l k) k f ((d:ℂ)/n)).re =
+        TailDifference.sum g l q k d / K g k (l.sum-2*k) d := by
+  refine ⟨((fit 0 (by unfold length;omega)).2 d hd).1,?_⟩
+  rw [KernelSum.combine,Complex.re_sum,TailDifference.sum,Finset.sum_div]
+  apply Finset.sum_congr rfl
+  intro j hj
+  rw [Complex.mul_re,Complex.ofReal_im,Complex.ofReal_re,zero_mul,sub_zero,
+    ((fit j (Finset.mem_range.mp hj)).2 d hd).2,TailSign.sequence,TailKernel.coefficient,
+    mul_div_assoc]
+theorem limit (a D : ℝ) (hr : 0 < r) (he : ∀ i, Tendsto (E i) atTop (𝓝 0)) (i : ℕ) :
+    Tendsto (fun n => |E i n| + |LateOmit.error r (11-a/2) D n|) atTop (𝓝 0) := by
+  simpa using (he i).abs.add (LateOmit.tendsto hr (11-a/2) D).abs
+theorem small (a : ℝ) (hr : 0 < r) (hd : 0 ≤ D) (le : η ≤ 1/2) (E : ℕ → ℕ → ℝ) :
+    ∀ᶠ n : ℕ in atTop, ∀ {l q g : List ℕ} {k : ℕ} {f : ℕ → ℂ → ℂ},
+      4*r+4 ≤ k → (∀ j ∈ l, k ≤ j) → (∀ j ∈ q, k ≤ j) →
+      q.sum=l.sum → 2*k ≤ l.sum → l.sum ≤ n → q.count k < l.count k →
+      (∀ i < length l k, Fit a η D E r n k l.sum i g (f i)) →
+      ∀ y ∈ interval a r n, ∀ z ∈ ball (y:ℂ) η, ∀ i,
+        ‖adjust n r k l q f i z‖ ≤ |E i n| + |LateOmit.error r (11-a/2) D n| := by
+  filter_upwards [uniform_rest hr (11-a/2) D hd, (grows a hr).eventually (eventually_ge_atTop 12),
+    eventually_gt_atTop 0] with n h ht hn
+  intro l q g k f hk hl hq eq hs sn hp fit y hy z hz i
+  obtain ⟨p,t⟩ := estimates (lower hn (by omega : 2*k ≤ n) ht le hy hz).2
+  have b (j : ℕ) (hj : j < length l k) := ((fit j hj).1 y hy).2.2 z hz
+  by_cases e : i=0
+  · subst i
+    have v := h l q k _ (fun j => f j z) _ hk hl hq eq hs sn p t
+      (fun j hj => (b j (Finset.mem_Ico.mp hj).2).2.1)
+    exact (shift_zero hp ((b 0 (by unfold length;omega)).1 rfl)).trans
+      (v.trans ((le_abs_self _).trans (le_add_of_nonneg_left (abs_nonneg _))))
+  rw [adjust,LateOmit.shift,ite_eq_right e,add_zero,part]
+  split
+  next hi => exact (b i hi).2.2.trans ((le_abs_self _).trans (le_add_of_nonneg_right (abs_nonneg _)))
+  next => rw [norm_zero];positivity
+theorem value (A B : List ℕ) (n : ℕ) (hk : 4*r+4 ≤ k)
+    (hl : ∀ j ∈ A.diff B, k ≤ j) (hq : ∀ j ∈ B.diff A, k ≤ j)
+    (hp : B.count k < A.count k) (f : ℕ → ℂ → ℂ) (y : ℝ) :
+    (∑ i ∈ Finset.range (r+1), (Late.delta A B (k+2*i):ℝ) *
+      exp (-(i:ℝ)*(2*FarSaddle.speed n k)*y) *
+      (1+(adjust n r k (A.diff B) (B.diff A) f i y).re)) =
+      (KernelSum.combine (A.diff B) (B.diff A) (length (A.diff B) k) k f y).re := by
+  have p : LateOmit.count (A.diff B) (B.diff A) k 0 ≠ 0 := by
+    rw [LateOmit.cancel,LateOmit.count]
+    exact_mod_cast (show Late.delta A B (k+2*0) ≠ 0 by simp only [Late.delta,mul_zero,add_zero];omega)
+  rw [KernelSum.combine,← LateOmit.assemble (F:=fun i => f i y) hk hl hq
+    (show weight n k y ≠ 0 from Complex.exp_ne_zero _) p,Complex.re_sum]
+  apply Finset.sum_congr rfl
+  intro j _
+  rw [LateOmit.cancel]
+  have e : weight n k y ^ (2*j) = (exp (-(j:ℝ)*(2*FarSaddle.speed n k)*y):ℂ) := by
+    rw [weight,← Complex.exp_natCast_mul,Complex.ofReal_exp]
+    push_cast
+    ring_nf
+  rw [e,LateOmit.count,← Complex.ofReal_intCast,← Complex.ofReal_mul,Complex.mul_re,
+    Complex.ofReal_re,Complex.ofReal_im,zero_mul,sub_zero,Complex.add_re,Complex.one_re]
+  rfl
+end
+end Coupon.MovingAssemble
+namespace Coupon.MovingData
+open Real Set Filter Metric Sequential MovingFit MovingAssemble LateOmit
+open Unions ProbabilityBridge TailKernel
+open scoped Topology
+noncomputable section
+variable {r n k : ℕ} {a : ℝ}
+theorem rows (hr : 0 < r) (a : ℝ) :
+    ∃ (η : ℝ) (M : ℕ → ℕ → ℝ), 0 < η ∧ (∀ i, Tendsto (M i) atTop (𝓝 0)) ∧
+    ∀ᶠ n : ℕ in atTop, ∀ (A B : List ℕ) (k : ℕ), First n k A B → 4*r+4 ≤ k →
+    ∃ F : ℕ → ℂ → ℂ, (∀ i, ∀ y ∈ interval a r n, DifferentiableOn ℂ (F i) (ball (y:ℂ) η) ∧
+      ∀ z ∈ ball (y:ℂ) η, ‖F i z‖ ≤ M i n) ∧
+    ∀ d : ℕ, (d:ℝ)/n ∈ interval a r n →
+      ∃ t : ℝ, 0 < t ∧
+      (∑ i ∈ Finset.range (r+1), (Late.delta A B (k+2*i):ℝ) *
+        exp (-(i:ℝ)*(2*FarSaddle.speed n k)*((d:ℝ)/n)) *
+        (1+(F i (((d:ℝ)/n:ℝ):ℂ)).re)) = t * (probability A d - probability B d) := by
+  obtain ⟨η,D,E,ep,le,hd,he,h⟩ := MovingFit.family a hr
+  refine ⟨η,_,ep,MovingAssemble.limit a D hr he,?_⟩
+  filter_upwards [h,MovingAssemble.small a hr hd le E] with n hn hm
+  intro A B k v large
+  obtain ⟨⟨ea,ca⟩,⟨eb,cb⟩,p,t,hc,hp⟩ := v
+  have ha : admissible A := fun i hi => (ca i hi).symm
+  have hb : admissible B := fun i hi => (cb i hi).symm
+  have hk : 0 < k := by omega
+  have hne := hp.ne'
+  let g := ContrastLists.common A B
+  let l := A.diff B
+  let q := B.diff A
+  obtain ⟨pa,pb⟩ := ContrastLists.split A B
+  have hg : SaddleFamily.even g := CompactPatch.cycles (fun i hi => ha i (List.diff_subset _ _ hi))
+  have hl := TailFinish.lower A B k ha hc
+  have hq := TailFinish.lower B A k hb (fun i hi => (hc i hi).symm)
+  have e₁ : n = l.sum + g.sum := by
+    rw [← ea,pa.sum_eq,List.sum_append,add_comm]
+  have e₂ : q.sum = l.sum := by
+    have x : n = q.sum+g.sum := by rw [← eb,pb.sum_eq,List.sum_append,add_comm]
+    omega
+  have hs := LongSignal.enough A B k hk hne hl hq e₂
+  have ek := LongSignal.even_index A B k ha hb hne
+  have al := ContrastLists.length_bound l k hl
+  have get (i : ℕ) (hi : i < length l k) : ∃ f, Fit a η D E r n k l.sum i g f := by
+    apply hn.2 g l.sum k i hg al.2 _ e₁
+    change 2*k ≤ l.sum at hs
+    unfold length at hi
+    omega
+  choose! f fit using get
+  have pl : q.count k < l.count k := by unfold l q;rw [List.count_diff,List.count_diff];omega
+  have lo : ∀ j ∈ l, k ≤ j := fun j hj => (hl j hj).1
+  have qo : ∀ j ∈ q, k ≤ j := fun j hj => (hq j hj).1
+  have b := hm large lo qo e₂ hs (by omega) pl fit
+  refine ⟨adjust n r k l q f,fun i y hy => ⟨MovingAssemble.hol fit hy q i,
+    fun z hz => b y hy z hz i⟩,?_⟩
+  intro d hd
+  obtain ⟨pos,real⟩ := MovingAssemble.grid fit q d hd
+  obtain ⟨w,pw,we⟩ := KernelSum.scale A B ea eb (by omega) d pos
+  rw [TailDifference.actual A B g l q k d e₂ ha hb pa pb hk ek hs hl hq] at we
+  refine ⟨w,pw,?_⟩
+  rw [MovingAssemble.value A B n large lo qo hp f,Complex.ofReal_div,
+    Complex.ofReal_natCast,Complex.ofReal_natCast]
+  exact real.trans we
+theorem long (hr : 0 < r) : ArcBranch.Data r (fun k => 4*r+4 ≤ k) := by
+  intro a N K G H grow v cond
+  obtain ⟨η,M,ep,lim,fit⟩ := rows hr a
+  obtain ⟨b,h⟩ := eventually_atTop.1 (grow.eventually fit)
+  choose! F u using fun m (hm : b ≤ m) => h m hm (G m) (H m) (K m) (v m) (cond m)
+  refine ⟨fun i m => F m i,?_,?_⟩
+  · intro i _
+    refine ⟨η/2,M i ∘ N,by positivity,(lim i).comp grow,?_⟩
+    filter_upwards [eventually_ge_atTop b] with m hm
+    intro y hy
+    rw [mul_div_cancel₀ η (by norm_num : (2:ℝ) ≠ 0)]
+    exact (u m hm).1 i y hy
+  filter_upwards [eventually_ge_atTop b] with m hm
+  intro d hd
+  have z := v m
+  have np : 0 < N m := by have := z.2.2.1;have := z.2.2.2.1;omega
+  exact (u m hm).2 d (ArcBranch.grid np hd)
+end
+end Coupon.MovingData
 namespace Coupon.SplitData
 open Real Set Filter Metric Sequential MovingFit SplitAtom SplitKernel SplitChain SplitScale
 open Unions ProbabilityBridge TailKernel
@@ -5975,3 +8330,54 @@ theorem short (hr : 0 < r) : ArcBranch.Data r (fun k => k < 4*r+4) := by
   exact (u m hm).2 d (ArcBranch.grid np hd)
 end
 end Coupon.SplitData
+namespace Coupon.LateTheorem
+open Filter Real Set WindowGrid DrawGrid RolleZeros LastDraw Families Sequential ProbabilityBridge Latest
+open scoped Topology Classical
+noncomputable section
+theorem interpolation {r : ℕ} (hr : 0 < r) : GraphBand.Interpolation r :=
+  ArcBranch.interpolation (SplitData.short hr) (MovingData.long hr)
+theorem band {r : ℕ} (hr : 0 < r) : Band probability r :=
+  GraphBand.transfer hr (interpolation hr)
+theorem final_positions {r : ℕ} (hr : 0 < r) :
+    Families.count probability r ∧
+    (∀ᶠ n in atTop, Even n → IsGreatest (Latest.locations probability hr n) (Latest.latest probability hr n)) ∧
+    (∃ e : ℕ → ℝ, Tendsto e Latest.evens (𝓝 0) ∧ ∀ᶠ n : ℕ in atTop, Even n →
+      (Latest.latest probability hr n : ℝ) = (n:ℝ)/(2*r) * (log n-log (4+2*(r:ℝ))+e n)) ∧
+    (∀ (N : ℕ → ℕ), Tendsto N atTop atTop → ∀ (x : Fin r → ℝ) (y : ℕ → Fin r → ℝ),
+      (∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i))) →
+      (∀ᶠ n in atTop, attainable probability r (N n) (y n)) →
+      Monotone x ∧ (∑ i, x i) ≤ -log (4+2*(r:ℝ))) ∧
+    ∀ x : Fin r → ℝ, Monotone x → (∑ i, x i) ≤ -log (4+2*(r:ℝ)) →
+      ∃ y : ℕ → Fin r → ℝ, (∀ᶠ n in atTop, Even n → attainable probability r n (y n)) ∧
+        ∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i)) :=
+  GraphBand.final_positions hr (interpolation hr)
+theorem direction (z : ℝ) :
+    ∀ᶠ n in atTop, ∀ (g h : List ℕ) (k b : ℕ), Late.valid n g → Late.valid n h →
+      (∀ j < k, g.count j = h.count j) → h.count k < g.count k →
+      z ≤ center 1 n b → Reversal (diff probability g h) b →
+      ∀ d, b ≤ d → probability h d < probability g d :=
+  AfterCrossing.direction (interpolation (by decide)) z
+theorem one :
+    (∀ᶠ n in atTop, Even n → IsGreatest (locations probability (show 0 < 1 by decide) n)
+      (latest probability (show 0 < 1 by decide) n)) ∧
+    (∃ e : ℕ → ℝ, Tendsto e evens (𝓝 0) ∧ ∀ᶠ n : ℕ in atTop, Even n →
+      (latest probability (show 0 < 1 by decide) n : ℝ) =
+        (n:ℝ)/2 * (log n - log 6 + e n)) :=
+  SpecialRanks.one (interpolation (by decide))
+theorem two :
+    (∀ᶠ n in atTop, Even n → IsGreatest (locations probability (show 0 < 2 by decide) n)
+      (latest probability (show 0 < 2 by decide) n)) ∧
+    (∃ e : ℕ → ℝ, Tendsto e evens (𝓝 0) ∧ ∀ᶠ n : ℕ in atTop, Even n →
+      (latest probability (show 0 < 2 by decide) n : ℝ) =
+        (n:ℝ)/4 * (log n - log 8 + e n)) :=
+  SpecialRanks.two (interpolation (by decide))
+theorem square_positions :
+    ∃ (g h : ℕ → List ℕ) (d : ℕ → Fin 2 → ℕ),
+      (∀ᶠ m in atTop, Late.valid (TwoRoots.size m) (g m) ∧ Late.valid (TwoRoots.size m) (h m) ∧
+        Late.delta (g m) (h m) 4 = 1 ∧ Late.delta (g m) (h m) 6 = -5*(m:ℤ) ∧
+        Late.delta (g m) (h m) 8 = 4*(m:ℤ)^2 ∧ LastDraw.Last (diff probability (g m) (h m)) (d m)) ∧
+      (∀ i, Tendsto (fun m => center 2 (TwoRoots.size m) (d m i)) atTop (𝓝 (TwoRoots.x i))) ∧
+      ∀ i, Tendsto (fun m => (d m i:ℝ)/((TwoRoots.size m:ℝ)*log (TwoRoots.size m)/4)) atTop (𝓝 1) :=
+  GraphBand.square_positions (interpolation (by decide))
+end
+end Coupon.LateTheorem

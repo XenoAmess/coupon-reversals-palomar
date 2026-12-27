@@ -1,44 +1,51 @@
 {
-  "Coupon.SplitError.small": {
-    "source": "SplitError.lean",
-    "source_sha256": "68fd4f9b25b4e5e8e25ae8103ddd5f0cc6b0efa1f136fa108dcb57d63a5b7cdd",
+  "Coupon.LateTheorem.interpolation": {
+    "source": "LateTheorem.lean",
+    "source_sha256": "b6ee2d06d8a1ba91ef86519a57c2897516261a293ff015817ff3c20c11c89adc",
+    "line": 9,
+    "Solution": 8337,
+    "Challenge": 916
+  },
+  "Coupon.LateTheorem.band": {
+    "source": "LateTheorem.lean",
+    "source_sha256": "b6ee2d06d8a1ba91ef86519a57c2897516261a293ff015817ff3c20c11c89adc",
+    "line": 12,
+    "Solution": 8339,
+    "Challenge": 917
+  },
+  "Coupon.LateTheorem.final_positions": {
+    "source": "LateTheorem.lean",
+    "source_sha256": "b6ee2d06d8a1ba91ef86519a57c2897516261a293ff015817ff3c20c11c89adc",
     "line": 15,
-    "Solution": 5815,
-    "Challenge": 977
+    "Solution": 8341,
+    "Challenge": 918
   },
-  "Coupon.SplitError.factor": {
-    "source": "SplitError.lean",
-    "source_sha256": "68fd4f9b25b4e5e8e25ae8103ddd5f0cc6b0efa1f136fa108dcb57d63a5b7cdd",
-    "line": 23,
-    "Solution": 5822,
-    "Challenge": 978
+  "Coupon.LateTheorem.direction": {
+    "source": "LateTheorem.lean",
+    "source_sha256": "b6ee2d06d8a1ba91ef86519a57c2897516261a293ff015817ff3c20c11c89adc",
+    "line": 29,
+    "Solution": 8354,
+    "Challenge": 919
   },
-  "Coupon.SplitError.uniform": {
-    "source": "SplitError.lean",
-    "source_sha256": "68fd4f9b25b4e5e8e25ae8103ddd5f0cc6b0efa1f136fa108dcb57d63a5b7cdd",
-    "line": 38,
-    "Solution": 5836,
-    "Challenge": 979
+  "Coupon.LateTheorem.one": {
+    "source": "LateTheorem.lean",
+    "source_sha256": "b6ee2d06d8a1ba91ef86519a57c2897516261a293ff015817ff3c20c11c89adc",
+    "line": 36,
+    "Solution": 8360,
+    "Challenge": 920
   },
-  "Coupon.SplitError.normalized": {
-    "source": "SplitError.lean",
-    "source_sha256": "68fd4f9b25b4e5e8e25ae8103ddd5f0cc6b0efa1f136fa108dcb57d63a5b7cdd",
-    "line": 55,
-    "Solution": 5852,
-    "Challenge": 980
+  "Coupon.LateTheorem.two": {
+    "source": "LateTheorem.lean",
+    "source_sha256": "b6ee2d06d8a1ba91ef86519a57c2897516261a293ff015817ff3c20c11c89adc",
+    "line": 44,
+    "Solution": 8367,
+    "Challenge": 921
   },
-  "Coupon.SplitData.rows": {
-    "source": "SplitData.lean",
-    "source_sha256": "7299e8207d59131fe5dd6283985b8787767f6859ad51340308ba47e465a6c2e3",
-    "line": 13,
-    "Solution": 5896,
-    "Challenge": 987
-  },
-  "Coupon.SplitData.short": {
-    "source": "SplitData.lean",
-    "source_sha256": "7299e8207d59131fe5dd6283985b8787767f6859ad51340308ba47e465a6c2e3",
-    "line": 77,
-    "Solution": 5959,
-    "Challenge": 988
+  "Coupon.LateTheorem.square_positions": {
+    "source": "LateTheorem.lean",
+    "source_sha256": "b6ee2d06d8a1ba91ef86519a57c2897516261a293ff015817ff3c20c11c89adc",
+    "line": 52,
+    "Solution": 8374,
+    "Challenge": 922
   }
 }

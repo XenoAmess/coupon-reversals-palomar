@@ -2,7 +2,7 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Uniform holomorphic errors and the exact positive multiplier on every draw of the moving band for bounded first discrepancies.
+    Late-window reversal counts, the extremal draw and the complete limit region, strict direction, constants for one and two reversals and the square example. Both holomorphic interpolation branches are proved.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -21,7 +21,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 6 declarations listed in theorems.json. The independent
+    All 7 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -41,4 +41,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    The short branch is proved by finite logarithmic telescoping of exact cycle merges. This is not a verification of additional claims about a continuous auxiliary path.
+    This verifies the mathematical results in the theorem statements. It does not certify separate finite data files or alternative intermediate derivations.
