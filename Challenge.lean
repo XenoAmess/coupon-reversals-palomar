@@ -9,6 +9,7 @@ public import Mathlib.Analysis.Calculus.IteratedDeriv.Defs
 public import Mathlib.Analysis.Calculus.LocalExtr.Rolle
 public import Mathlib.Analysis.Calculus.ParametricIntegral
 public import Mathlib.Analysis.Complex.CauchyIntegral
+public import Mathlib.Analysis.Complex.Liouville
 public import Mathlib.Analysis.Complex.RealDeriv
 public import Mathlib.Analysis.Normed.Ring.InfiniteSum
 public import Mathlib.Analysis.SpecialFunctions.Exponential
@@ -24,9 +25,9 @@ public import Mathlib.Tactic.Positivity
 public import Mathlib.Tactic.Ring
 public import Mathlib.Topology.ContinuousMap.Weierstrass
 @[expose] public section
+noncomputable section
 namespace Coupon.LogSwitch
 open Real Finset
-noncomputable section
 def F (u v : ℝ) (G : List ℕ) : ℝ :=
   (G.map fun l => u^l + v^l).prod
 def A (j : ℕ) : List ℕ := [2*j, 2*j, 2*(2*(j+1))]
@@ -82,7 +83,6 @@ def coeff (z : σ → List ℤ) (s : σ) (i : ℕ) := (z s)[i]?.getD 0
 def columns (z : σ → List ℤ) := univ.sup fun s => (z s).length
 def evalList (w : List ℤ) (x : ℝ) :=
   ∑ i ∈ range w.length, ((w[i]?.getD 0 : ℤ) : ℝ) * x^i
-end
 end Coupon.LogSwitch
 namespace Coupon.SaddleReal
 open Set Real
@@ -112,7 +112,6 @@ variable (P : Data)
 end Coupon.VarianceLower
 namespace Coupon.SaddleFamily
 open Polynomial Real
-noncomputable section
 def pair : ℕ → Polynomial ℕ × Polynomial ℕ
   | 0 => (2,1)
   | j+1 => let e := X * (pair j).2 + (pair j).1
@@ -124,11 +123,9 @@ def field (l : ℕ) (g : List ℕ) (z : ℝ) :=
   let y := exp (exp z)-1
   log (y^l * LogSwitch.coverProduct y g)
 def remTerm (t : ℝ) := t+2*√(exp t-1)
-end
 end Coupon.SaddleFamily
 namespace Coupon.WordSeries
 open Finset Real
-noncomputable section
 def diff : ℕ → (ℕ → ℝ) → ℕ → ℝ
   | 0, f, a => f a
   | k+1, f, a => diff k f (a+1) - diff k f a
@@ -149,12 +146,10 @@ def event (p : ℝ) (A : List ℕ) (L : List (List ℕ)) :=
   (L.map fun M => atom p A M).sum
 def hist (L : List (List ℕ)) (j : ℕ) :=
   (L.filter fun M => decide (M.length = j)).length
-end
 end Coupon.WordSeries
 namespace Coupon.MixtureMoments
 open Finset Real SaddleReal Filter Set MeasureTheory
 open scoped Topology NNReal
-noncomputable section
 def poisson (t : ℝ) (d : ℕ) : ℝ := exp (-t) * (t^d / d.factorial)
 def positivePoisson (t : ℝ) (d : ℕ) : ℝ :=
   if d = 0 then 0 else (t^d / d.factorial) / (exp t - 1)
@@ -181,33 +176,25 @@ def totalMass (t : ℝ) (k d : ℕ) :=
 def packetVariance (t : ℝ) := packet t * (1+t) - (packet t)^2
 def degreeVariance (P : Data) (y : ℝ) :=
   mom P 2 y / mom P 0 y - (mom P 1 y / mom P 0 y)^2
-end
 end Coupon.MixtureMoments
 namespace Coupon.PoissonTransfer
 open Real Filter MixtureMoments
-noncomputable section
 variable {μ r a : ℝ} {p : ℕ → ℝ} {d : ℕ}
-end
 end Coupon.PoissonTransfer
 namespace Coupon.PoissonCut
 open Real Filter Finset MixtureMoments
-noncomputable section
 def window (d : ℕ) :=
   (range (3*d+1)).filter (fun k : ℕ => |(k:ℝ)-d| ≤ 2*√(d:ℝ))
-end
 end Coupon.PoissonCut
 namespace Coupon.TailWindow
 open Real Filter Finset
 open scoped Topology
-noncomputable section
 def start (n : ℕ) (B : ℝ) := ⌈n*(log n+B)/2⌉₊
 def cut (n : ℕ) := ⌈5*log n⌉₊
 def rate (n N : ℕ) (B : ℝ) := ((start n B - 2*cut n - N : ℕ):ℝ)/N
-end
 end Coupon.TailWindow
 namespace Coupon.ExactInterpolation
 open Real Complex
-noncomputable section
 def coeff (P : ℂ → ℂ) (d : ℕ) : ℂ :=
   iteratedDeriv d P 0 / (d.factorial : ℂ)
 def IB (B P : ℂ → ℂ) (n : ℕ) (α t : ℝ) : ℂ :=
@@ -219,18 +206,15 @@ def kernel (P : ℂ → ℂ) (d : ℕ) (t θ : ℝ) : ℂ :=
 def psi (B : ℂ → ℂ) (z : ℝ) : ℝ := Real.log (B (Real.exp z)).re
 def LB (B : ℂ → ℂ) (n : ℕ) (α z : ℝ) : ℝ :=
   psi B z - (n : ℝ) * α * z + Real.log (IB B B n α (Real.exp z)).re
-end
 end Coupon.ExactInterpolation
 namespace Coupon.SeriesCoefficient
 open ExactInterpolation
-noncomputable section
 variable {P Q : ℂ → ℂ} {W p q : ℕ → ℝ} {f : ℝ → ℝ} {n : ℕ}
 structure Represents (P : ℂ → ℂ) (n : ℕ) (p : ℕ → ℝ) : Prop where
   entire : Differentiable ℂ P
   series : ∀ t : ℝ, HasSum (fun d : ℕ => (n:ℝ)^d * p d * t^d / d.factorial) (P t).re
   real : ∀ t : ℝ, (P t).im = 0
 def scale (n d : ℕ) : ℝ := (n:ℝ)^d / d.factorial
-end
 end Coupon.SeriesCoefficient
 namespace Coupon.RolleZeros
 open Filter Set
@@ -275,7 +259,6 @@ def inside {r : ℕ} (x : Fin r → ℝ) (δ : ℝ) (i : Fin r) :=
 end Coupon.RootOrder
 namespace Coupon.LimitPolynomial
 open Polynomial Filter Topology Real
-noncomputable section
 def P (r : ℕ) (b : ℕ → ℝ) : ℝ[X] :=
   ∑ i ∈ Finset.range (r+1), C (b i) * X^i
 def locations {r : ℕ} (z : Fin r → ℝ) : Multiset ℝ := Finset.univ.val.map z
@@ -285,7 +268,6 @@ def Vanishes (b : ℕ → ℝ) (z : Fin r → ℝ) : Prop :=
 open RolleZeros
 def Clusters (I : Domains) (f : RolleZeros.Field) (z : Fin r → ℝ) :=
   ∀ w : ℝ, 0 < (locations z).count w → Cluster I f ((locations z).count w) w
-end
 end Coupon.LimitPolynomial
 namespace Coupon
 def Sign (s : Bool) (x : Int) : Prop := if s then 0 < x else x < 0
@@ -519,7 +501,6 @@ def fill (n : Nat) (xs : List Nat) := (n-xs.sum) :: xs
 end Coupon.Late
 namespace Coupon.WordBridgeTest
 open WordSeries Unions Real
-noncomputable section
 def good (g : List ℕ) : List (List ℕ) := by
   classical
   let A := List.range g.sum
@@ -528,23 +509,17 @@ def good (g : List ℕ) : List (List ℕ) := by
 def wt (g : List ℕ) (y : ℝ) (w : List Bool) : ℝ := by
   classical
   exact if ok g w then y^(w.count false) else 0
-open scoped Classical in
-end
 end Coupon.WordBridgeTest
 namespace Coupon.SmallProbability
 open Real LogSwitch Unions
-noncomputable section
 def prob (g : List ℕ) (d : ℕ) : ℝ := (successes g d:ℝ) / GraphVariation.denominator g d
-end
 end Coupon.SmallProbability
 namespace Coupon.ProbabilityBridge
 open Real Unions SeriesCoefficient
-noncomputable section
 def probability (g : List ℕ) (d : ℕ) :=
   (successes g d:ℝ) / GraphVariation.denominator g d
 def coefficient (g : List ℕ) (d : ℕ) :=
   iteratedDeriv d (fun t : ℝ => LogSwitch.coverProduct (exp t-1) g) 0 / (d.factorial:ℝ)
-end
 end Coupon.ProbabilityBridge
 namespace Coupon
 open Lean.Grind
@@ -566,24 +541,19 @@ def coverProduct (y : R) : List Nat → R
 end Coupon
 namespace Coupon.TailCounts
 open Deletion TailWindow Real Filter Finset
-noncomputable section
 variable {α : Type} [DecidableEq α]
-end
 end Coupon.TailCounts
 namespace Coupon.TailOnto
 open Deletion TailWindow Real Filter
-noncomputable section
 variable {α : Type}
 def codeLetter (f : α → ℕ) : Option α → ℕ
   | none => 0
   | some a => f a + 1
 def singletons (A : List ℕ) := A.map fun i => [i]
 def weight (d k : ℕ) : ℝ := (k.factorial : ℝ) * WordSeries.stirling d k
-end
 end Coupon.TailOnto
 namespace Coupon.TailTrace
 open TailWindow TailOnto Real Filter
-noncomputable section
 def tr (W : ℕ → ℝ) : ℕ → ℕ → ℝ
   | 0, j => W j + W j
   | 1, j => W (j+1)
@@ -593,11 +563,9 @@ def prod (W : ℕ → ℝ) : List ℕ → ℕ → ℝ
   | r :: g => tr (prod W g) r
 def rest (g : List ℕ) (r : ℕ) := if r = 0 then g else r :: g
 def K (g : List ℕ) (j r d : ℕ) := prod (weight d) (rest g r) j
-end
 end Coupon.TailTrace
 namespace Coupon.TailKernel
 open TailTrace TailWindow TailOnto Real Filter
-noncomputable section
 def egf (W : ℕ → ℝ) (t v : ℝ) :=
   HasSum (fun d : ℕ => W d * t^d / d.factorial) v
 def Bfun (g : List ℕ) (j r : ℕ) (t : ℝ) :=
@@ -605,46 +573,36 @@ def Bfun (g : List ℕ) (j r : ℕ) (t : ℝ) :=
   coverProduct y g * y^j * (if r = 0 then 1 else Coupon.cycle y r)
 def kernel (g : List ℕ) (j r d : ℕ) :=
   (d.factorial : ℝ) * (iteratedDeriv d (Bfun g j r) 0 / d.factorial)
-end
 end Coupon.TailKernel
 namespace Coupon.TailWords
 open TailKernel WordSeries WordBridgeTest Unions Real
-noncomputable section
 def blocks (g : List ℕ) (j r : ℕ) := List.replicate j 1 ++ TailTrace.rest g r
 def clauses (g : List ℕ) :=
   (List.finRange g.sum).map fun v => [left g v, right g v]
 def hits (g : List ℕ) (P : ℕ → Prop) := Words.covered (left g) (right g) P
 open TailOnto
 def renumber := codeLetter (codeLetter (id : ℕ → ℕ))
-end
 end Coupon.TailWords
 namespace Coupon.TailSign
 open Finset Real Filter TailKernel TailWindow
-noncomputable section
 def sequence (g : List ℕ) (m k d i : ℕ) :=
   kernel g (k+2*i) (m-2*(k+2*i)) d
-end
 end Coupon.TailSign
 namespace Coupon.TailSubsets
 open Finset Filter
-noncomputable section
 def choices (g : List ℕ) (j : ℕ) :=
   (pairs g).countP (fun p => decide (p.2 = j))
 def diff (l r : List ℕ) (j : ℕ) := (choices l j:ℝ) - choices r j
-end
 end Coupon.TailSubsets
 namespace Coupon.TailPair
 open Finset TailSubsets
-noncomputable section
 def fold (m : ℕ) (F : ℕ → ℂ) (j : ℕ) :=
   (if 2*j ≤ m then F j else 0) + (if 2*j < m then F (m-j) else 0)
 def part (l r : List ℕ) (u v : ℂ) (i : ℕ) :=
   (diff l r i:ℂ) * (u^(l.sum-i)*v^i)
-end
 end Coupon.TailPair
 namespace Coupon.TailDifference
 open TailKernel TailSubsets TailPair Finset Unions Real Filter
-noncomputable section
 def good (g : List ℕ) (k : ℕ) := ∀ i ∈ g, k ≤ i ∧ i%2 = 0
 def sum (g l r : List ℕ) (k d : ℕ) :=
   ∑ i ∈ Finset.range ((l.sum-2*k)/4+1),
@@ -652,25 +610,19 @@ def sum (g l r : List ℕ) (k d : ℕ) :=
 def value (g l r : List ℕ) (t : ℝ) :=
   let y := exp t-1
   Coupon.coverProduct y g * (Coupon.coverProduct y l - Coupon.coverProduct y r)
-end
 end Coupon.TailDifference
 namespace Coupon.TailFinish
 open TailDifference TailSubsets ProbabilityBridge Unions Filter
-noncomputable section
 def common (A B : List ℕ) := A.diff (A.diff B)
-end
 end Coupon.TailFinish
 namespace Coupon.SharpRolle
 open Filter Set RolleZeros
 open scoped Topology
-noncomputable section
 variable {I : Domains}
-end
 end Coupon.SharpRolle
 namespace Coupon.DrawGrid
 open Set RolleZeros
 open scoped Classical
-noncomputable section
 def Crossing (s : ℕ → ℝ) (a b : ℕ) : Prop :=
   a < b ∧ s a * s b < 0 ∧ ∀ i, a < i → i < b → s i = 0
 def Reversal (s : ℕ → ℝ) (b : ℕ) : Prop := ∃ a, Crossing s a b
@@ -681,120 +633,94 @@ def Models (s : ℕ → ℝ) (J : Set ℝ) (f : ℝ → ℝ) (w : ℕ → ℝ) (
   J.OrdConnected ∧ ContinuousOn f J ∧ StrictAntiOn w (Icc L U) ∧
     ∀ i ∈ Icc L U, w i ∈ J ∧ ∃ t : ℝ, 0 < t ∧ f (w i) = t * s i
 def AtMost (J : Set ℝ) (f : ℝ → ℝ) (r : ℕ) := ∀ y, ¬ Roots J f (r+1) y
-end
 end Coupon.DrawGrid
 namespace Coupon.WindowGrid
 open Set DrawGrid RolleZeros Filter Real
 open scoped Topology Classical
-noncomputable section
 def center (r n d : ℕ) := 2*(d:ℝ)/n - log n / r
 def start (r n : ℕ) (a : ℝ) := ⌈(a + log n / r)*n/2⌉₊
 def model (r : ℕ) (ε : Frame) (n : ℕ) (A : ℕ → ℝ) (w : ℝ) :=
   ∑ i ∈ Finset.range (r+1), A i * w^i * (1 + ε i n w)
-end
 end Coupon.WindowGrid
 namespace Coupon.LastDraw
 open DrawGrid WindowGrid Finset
 open scoped Classical
-noncomputable section
 def Last (s : ℕ → ℝ) {r : ℕ} (x : Fin r → ℕ) : Prop :=
   StrictMono x ∧ (∀ i, Reversal s (x i)) ∧
     ∀ d, Reversal s d → (∀ i, d < x i) ∨ ∃ i, d = x i
-end
 end Coupon.LastDraw
 namespace Coupon.GridLimits
 open Set Finset Real Filter RolleZeros WindowGrid
 open scoped Topology Classical
-noncomputable section
 variable {r : ℕ} {I : Domains} {φ : ℕ → ℕ}
-end
 end Coupon.GridLimits
 namespace Coupon.ScaleLimits
 open Real Filter WindowGrid DrawGrid GridLimits RolleZeros
 open scoped Topology Classical
-noncomputable section
 def tau (n : ℕ) (k : ℝ) := (n:ℝ)/(n-k)
 def coord (r n : ℕ) (k : ℝ) (d : ℕ) :=
   exp (log n / r - 2*tau n k*((d:ℝ)/n))
 variable {n r a b : ℕ} {k : ℝ}
-end
 end Coupon.ScaleLimits
 namespace Coupon.BoundaryLimit
 open Real Filter RolleZeros GridLimits WindowGrid ScaleLimits DrawGrid
 open scoped Topology Classical
-noncomputable section
 variable {r : ℕ} {I : Domains} {ε : Frame} {A u : ℕ → ℕ → ℝ}
   {N : ℕ → ℕ} {k : ℕ → ℝ} {B : ℝ}
-end
 end Coupon.BoundaryLimit
 namespace Coupon.Diagonal
 open Real Filter RootOrder
 open scoped Topology Classical
-noncomputable section
 variable {r : ℕ}
 def Approaches (R : ℕ → (Fin r → ℝ) → Prop) (x : Fin r → ℝ) :=
   ∀ δ : ℝ, 0 < δ → ∀ᶠ n : ℕ in atTop, Even n →
     ∃ y, R n y ∧ ∀ i, |y i-x i| < δ
-end
 end Coupon.Diagonal
 namespace Coupon.RoundCounts
 open Filter Real Finset
 open scoped Topology Classical
-noncomputable section
 def scale (n r i : ℕ) := exp ((i:ℝ)/r * log n)
 def entries (p : ℕ → ℝ) (n r i : ℕ) := round (p i * scale n r i)
 def normalized (p : ℕ → ℝ) (n r i : ℕ) := (entries p n r i : ℝ) / scale n r i
 variable {r i : ℕ} {p : ℕ → ℝ}
 def total (p : ℕ → ℝ) (n r : ℕ) :=
   ∑ i : Fin (r+1), (entries p n r i.val).natAbs * (4+2*i.val)
-end
 end Coupon.RoundCounts
 namespace Coupon.FactorProduct
 open Polynomial Finset Filter Real
 open scoped Topology Classical
-noncomputable section
 variable {r : ℕ}
 def factor (x : ℝ) : ℝ[X] := 1-C (exp x)*X
 def product (x : Fin r → ℝ) := ∏ i, factor (x i)
-end
 end Coupon.FactorProduct
 namespace Coupon.StrictSigns
 open Set Real Filter FactorProduct
 open scoped Topology Classical
-noncomputable section
 variable {r : ℕ}
 def value (x : Fin r → ℝ) (t : ℝ) := RolleZeros.poly r (product x).coeff (exp (-t))
 def other (x : Fin r → ℝ) (i : Fin r) (t : ℝ) :=
   ∏ j ∈ Finset.univ.erase i, (1-exp (x j)*exp (-t))
-end
 end Coupon.StrictSigns
 namespace Coupon.Endpoint
 open Filter Real WindowGrid ScaleLimits DrawGrid
 open scoped Topology Classical
-noncomputable section
 variable {r : ℕ}
-end
 end Coupon.Endpoint
 namespace Coupon.Attainment
 open Filter Real WindowGrid ScaleLimits DrawGrid StrictSigns Endpoint
 open scoped Topology Classical
-noncomputable section
 variable {r : ℕ}
-end
 end Coupon.Attainment
 namespace Coupon.TwoRoots
 open Filter Real FactorProduct RoundCounts
 open scoped Topology Classical
-noncomputable section
 def x (i : Fin 2) := if i = 0 then -log 8 else -log 2
 def p := (product x).coeff
 def size (m : ℕ) := (8*m)^2
-end
 end Coupon.TwoRoots
 namespace Coupon.Families
 open Filter Real WindowGrid ScaleLimits LastDraw DrawGrid
 open scoped Topology Classical
-noncomputable section
 abbrev Law := List ℕ → ℕ → ℝ
 def diff (P : Law) (g h : List ℕ) (d : ℕ) := P g d - P h d
 def fits (r n : ℕ) (x : Fin r → ℝ) (g h : List ℕ) :=
@@ -818,18 +744,14 @@ def basis (P : Law) (r : ℕ) :=
 variable {r : ℕ} {P : Law}
 def coordinates (P : Law) (r n : ℕ) (g h : List ℕ) (y : Fin r → ℝ) :=
   ∃ d : Fin r → ℕ, Last (diff P g h) d ∧ ∀ i, y i = center r n (d i)
-end
 end Coupon.Families
 namespace Coupon.PairLimit
 open Real Filter Families TwoRoots WindowGrid LastDraw
 open scoped Topology Classical
-noncomputable section
-end
 end Coupon.PairLimit
 namespace Coupon.Latest
 open Families Filter Real WindowGrid LastDraw
 open scoped Topology Classical
-noncomputable section
 variable {r : ℕ} {P : Law}
 def witness (P : Law) (n : ℕ) (D : Fin r → ℕ) :=
   ∃ g h, Late.valid n g ∧ Late.valid n h ∧ Last (diff P g h) D
@@ -844,31 +766,11 @@ def tight (P : Law) (hr : 0 < r) :=
     ∃ (φ : ℕ → ℕ) (x : Fin r → ℝ), StrictMono φ ∧ Monotone x ∧
       (∑ i, x i) ≤ -log (4+2*(r:ℝ)) ∧
       ∀ i, Tendsto (fun m => center r (N (φ m)) (D (φ m) i)) atTop (𝓝 (x i))
-theorem upper (hr : 0 < r) (h : tight P hr) {a : ℝ} (ha : endpoint r < a) :
-    ∀ᶠ n in atTop, ∀ d ∈ locations P hr n, center r n d < a := by sorry
-theorem bounded (hr : 0 < r) (h : tight P hr) :
-    ∀ᶠ n in atTop, BddAbove (locations P hr n) := by sorry
-theorem lower (hr : 0 < r) (c : count P r) (b : basis P r) {a : ℝ} (ha : a < endpoint r) :
-    ∀ᶠ n : ℕ in atTop, Even n → ∃ d ∈ locations P hr n, a < center r n d := by sorry
-theorem maximum (hr : 0 < r) (h : tight P hr) (c : count P r) (b : basis P r) :
-    ∀ᶠ n in atTop, Even n → IsGreatest (locations P hr n) (latest P hr n) := by sorry
 def evens := (atTop : Filter ℕ) ⊓ 𝓟 {n | Even n}
-theorem limit (hr : 0 < r) (h : tight P hr) (c : count P r) (b : basis P r) :
-    Tendsto (fun n => center r n (latest P hr n)) evens (𝓝 (endpoint r)) := by sorry
-theorem formula (hr : 0 < r) (h : tight P hr) (c : count P r) (b : basis P r) :
-    ∃ e : ℕ → ℝ, Tendsto e evens (𝓝 0) ∧ ∀ᶠ n in atTop, Even n →
-      (latest P hr n : ℝ) = (n:ℝ)/(2*r) * (log n - log (4+2*(r:ℝ)) + e n) := by sorry
-theorem necessary (hr : 0 < r) (h : tight P hr) (N : ℕ → ℕ) (growth : Tendsto N atTop atTop)
-    (x : Fin r → ℝ) (y : ℕ → Fin r → ℝ)
-    (cv : ∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i)))
-    (mem : ∀ᶠ n in atTop, attainable P r (N n) (y n)) :
-    Monotone x ∧ (∑ i, x i) ≤ -log (4+2*(r:ℝ)) := by sorry
-end
 end Coupon.Latest
 namespace Coupon.Sequential
 open Filter Real WindowGrid ScaleLimits DrawGrid RolleZeros LastDraw Families
 open scoped Topology Classical
-noncomputable section
 def First (n k : ℕ) (g h : List ℕ) :=
   Late.valid n g ∧ Late.valid n h ∧ 4 ≤ k ∧ 2*k ≤ n ∧
     (∀ j < k, g.count j = h.count j) ∧ h.count k < g.count k
@@ -887,34 +789,14 @@ def Band (P : Law) (r : ℕ) :=
           ∃ t : ℝ, 0 < t ∧ model r ε m (coeff r (N m) (K m) (g m) (h m))
             (coord r (N m) (K m) d) = t*diff P (g m) (h m) d
 variable {r n k : ℕ} {P : Law} {g h : List ℕ}
-theorem bounds (hr : 0 < r) (v : First n k g h) :
-    1 ≤ |coeff r n k g h 0| ∧ ((k:ℝ)+2*r)*|coeff r n k g h r| ≤ 1 := by sorry
-theorem prepare (hr : 0 < r) (band : Band P r) (a : ℝ)
-    (N K : ℕ → ℕ) (g h : ℕ → List ℕ) (growth : Tendsto N atTop atTop)
-    (v : ∀ m, First (N m) (K m) (g m) (h m)) :
-    ∃ (I : Domains) (ε : Frame) (U : ℕ → ℕ) (B : ℝ),
-      (∀ m, (I m).OrdConnected) ∧ (∀ m, ∀ y ∈ I m, 0 < y) ∧
-      (∀ m, ∀ y ∈ I m, y ≤ B) ∧ (∀ i ≤ r, Small I r (ε i)) ∧
-      ∀ᶠ m in atTop, 0 < N m ∧ start r (N m) (a-1) + (r+1) ≤ start r (N m) a ∧
-        (U m:ℝ)/N m ≤ log (N m) ∧ (∀ d, U m ≤ d → 0 < diff P (g m) (h m) d) ∧
-        Models (diff P (g m) (h m)) (I m) (model r ε m (coeff r (N m) (K m) (g m) (h m)))
-          (coord r (N m) (K m)) (start r (N m) (a-1)) (U m) ∧
-        AtMost (I m) (model r ε m (coeff r (N m) (K m) (g m) (h m))) r := by sorry
 def Oriented (P : Law) :=
   ∀ (n : ℕ) (g h : List ℕ), Late.valid n g → Late.valid n h →
     (∀ i, diff P g h i = 0) ∨
       ∃ G H k, First n k G H ∧ ∀ d, Reversal (diff P g h) d ↔ Reversal (diff P G H) d
-theorem uniform (hr : 0 < r) (band : Band P r) (o : Oriented P) : Families.count P r := by sorry
-theorem orient_witness (hr : 0 < r) (o : Oriented P) {D : Fin r → ℕ}
-    (d : Latest.witness P n D) :
-    ∃ G H k, First n k G H ∧ Last (diff P G H) D := by sorry
-theorem tightness (hr : 0 < r) (band : Band P r) (o : Oriented P) : Latest.tight P hr := by sorry
-end
 end Coupon.Sequential
 namespace Coupon.BandLimit
 open Filter Real RolleZeros Sequential Families WindowGrid ScaleLimits RoundCounts
 open scoped Topology Classical
-noncomputable section
 variable {P : Law} {r : ℕ} {x : Fin r → ℝ} {g h : ℕ → List ℕ}
 def row (P : Law) (x : Fin r → ℝ) (g h : ℕ → List ℕ) (q n : ℕ)
     (E : ℕ → ℝ → ℝ) :=
@@ -923,40 +805,11 @@ def row (P : Law) (x : Fin r → ℝ) (g h : ℕ → List ℕ) (q n : ℕ)
       (Even n → ∃ v : ℝ, 0 < v ∧
         model r (fun i _ => E i) n (normalized (FactorProduct.product x).coeff n r)
           (coord r n 4 (start r n t)) = v*diff P (g n) (h n) (start r n t))
-theorem monotone (r n : ℕ) : Monotone (start r n) := by sorry
-theorem approx {I : Domains} {ε : Frame} (small : ∀ i ≤ r, Small I r (ε i))
-    (q : ℕ) :
-    ∀ᶠ m in atTop, ∀ y ∈ I m, ∀ i ≤ r, |ε i m y| ≤ 1 / ((q:ℝ)+1) := by sorry
-theorem regular (band : Band P r)
-    (fit : ∀ᶠ n in atTop, Even n → fits r n x (g n) (h n)) (q : ℕ) :
-    ∀ᶠ n in atTop, ∃ E, row P x g h q n E := by sorry
-theorem fixed (band : Band P r) : Families.basis P r := by sorry
-theorem conclusions (hr : 0 < r) (o : Oriented P) (band : Band P r) :
-    Families.count P r ∧
-    (∀ᶠ n in atTop, Even n → IsGreatest (Latest.locations P hr n) (Latest.latest P hr n)) ∧
-    (∃ e : ℕ → ℝ, Tendsto e Latest.evens (𝓝 0) ∧ ∀ᶠ n : ℕ in atTop, Even n →
-      (Latest.latest P hr n : ℝ) = (n:ℝ)/(2*r) * (log n-log (4+2*(r:ℝ))+e n)) ∧
-    (∀ (N : ℕ → ℕ), Tendsto N atTop atTop → ∀ (x : Fin r → ℝ) (y : ℕ → Fin r → ℝ),
-      (∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i))) →
-      (∀ᶠ n in atTop, attainable P r (N n) (y n)) →
-      Monotone x ∧ (∑ i, x i) ≤ -log (4+2*(r:ℝ))) ∧
-    ∀ x : Fin r → ℝ, Monotone x → (∑ i, x i) ≤ -log (4+2*(r:ℝ)) →
-      ∃ y : ℕ → Fin r → ℝ, (∀ᶠ n in atTop, Even n → attainable P r n (y n)) ∧
-        ∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i)) := by sorry
-end
 end Coupon.BandLimit
 namespace Coupon.GraphBand
 open Real Filter Sequential Families RolleZeros ProbabilityBridge Unions WindowGrid ScaleLimits
 open scoped Topology Classical
-noncomputable section
-theorem valid {g : List ℕ} {n : ℕ} (v : Late.valid n g) : admissible g := by sorry
-theorem first {g h : List ℕ} {n k : ℕ} (a : Late.valid n g) (b : Late.valid n h)
-    (low : ∀ j < k, g.count j = h.count j) (lt : h.count k < g.count k) :
-    First n k g h := by sorry
-theorem orient : Oriented probability := by sorry
 def last (n : ℕ) := ⌊(n:ℝ)*log n⌋₊
-theorem overlap : ∀ᶠ n : ℕ in atTop, TailWindow.start n 20 ≤ last n ∧
-    (last n:ℝ)/n ≤ log n := by sorry
 def Interpolation (r : ℕ) :=
   ∀ (a : ℝ) (N K : ℕ → ℕ) (g h : ℕ → List ℕ), Tendsto N atTop atTop →
     (∀ m, First (N m) (K m) (g m) (h m)) →
@@ -967,25 +820,154 @@ def Interpolation (r : ℕ) :=
         coord r (N m) (K m) d ∈ I m ∧ ∃ t : ℝ, 0 < t ∧
         model r ε m (Sequential.coeff r (N m) (K m) (g m) (h m))
           (coord r (N m) (K m) d) = t*diff probability (g m) (h m) d
-theorem transfer {r : ℕ} (hr : 0 < r) (input : Interpolation r) : Band probability r := by sorry
-theorem final_positions {r : ℕ} (hr : 0 < r) (input : Interpolation r) :
-    Families.count probability r ∧
-    (∀ᶠ n in atTop, Even n → IsGreatest (Latest.locations probability hr n) (Latest.latest probability hr n)) ∧
-    (∃ e : ℕ → ℝ, Tendsto e Latest.evens (𝓝 0) ∧ ∀ᶠ n : ℕ in atTop, Even n →
-      (Latest.latest probability hr n : ℝ) = (n:ℝ)/(2*r) * (log n-log (4+2*(r:ℝ))+e n)) ∧
-    (∀ (N : ℕ → ℕ), Tendsto N atTop atTop → ∀ (x : Fin r → ℝ) (y : ℕ → Fin r → ℝ),
-      (∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i))) →
-      (∀ᶠ n in atTop, attainable probability r (N n) (y n)) →
-      Monotone x ∧ (∑ i, x i) ≤ -log (4+2*(r:ℝ))) ∧
-    ∀ x : Fin r → ℝ, Monotone x → (∑ i, x i) ≤ -log (4+2*(r:ℝ)) →
-      ∃ y : ℕ → Fin r → ℝ, (∀ᶠ n in atTop, Even n → attainable probability r n (y n)) ∧
-        ∀ i, Tendsto (fun n => y n i) atTop (𝓝 (x i)) := by sorry
-theorem square_positions (input : Interpolation 2) :
-    ∃ (g h : ℕ → List ℕ) (d : ℕ → Fin 2 → ℕ),
-      (∀ᶠ m in atTop, Late.valid (TwoRoots.size m) (g m) ∧ Late.valid (TwoRoots.size m) (h m) ∧
-        Late.delta (g m) (h m) 4 = 1 ∧ Late.delta (g m) (h m) 6 = -5*(m:ℤ) ∧
-        Late.delta (g m) (h m) 8 = 4*(m:ℤ)^2 ∧ LastDraw.Last (diff probability (g m) (h m)) (d m)) ∧
-      (∀ i, Tendsto (fun m => center 2 (TwoRoots.size m) (d m i)) atTop (𝓝 (TwoRoots.x i))) ∧
-      ∀ i, Tendsto (fun m => (d m i:ℝ)/((TwoRoots.size m:ℝ)*log (TwoRoots.size m)/4)) atTop (𝓝 1) := by sorry
-end
 end Coupon.GraphBand
+namespace Coupon.AfterCrossing
+open Filter Real Set WindowGrid DrawGrid RolleZeros LastDraw Families Sequential ProbabilityBridge
+open scoped Topology Classical
+variable {s : ℕ → ℝ} {a b d L U : ℕ} {J : Set ℝ} {f : ℝ → ℝ} {w : ℕ → ℝ}
+theorem late_root (m : Models s J f w L U) (tail : ∀ i, U ≤ i → 0 < s i)
+    (l : L ≤ d) (neg : s d ≤ 0) : ∃ y ∈ J, f y = 0 ∧ y ≤ w d := by sorry
+theorem strict (m : Models s J f w L U) (bound : AtMost J f 1)
+    (tail : ∀ i, U ≤ i → 0 < s i) (low : L+2 ≤ b) (h : Reversal s b) :
+    ∀ d, b ≤ d → 0 < s d := by sorry
+theorem uniform {P : Law} (band : Band P 1) (z : ℝ) :
+    ∀ᶠ n in atTop, ∀ (g h : List ℕ) (k b : ℕ), First n k g h →
+      z ≤ center 1 n b → Reversal (diff P g h) b → ∀ d, b ≤ d → 0 < diff P g h d := by sorry
+theorem direction (input : GraphBand.Interpolation 1) (z : ℝ) :
+    ∀ᶠ n in atTop, ∀ (g h : List ℕ) (k b : ℕ), Late.valid n g → Late.valid n h →
+      (∀ j < k, g.count j = h.count j) → h.count k < g.count k →
+      z ≤ center 1 n b → Reversal (diff probability g h) b →
+      ∀ d, b ≤ d → probability h d < probability g d := by sorry
+end Coupon.AfterCrossing
+namespace Coupon.SpecialRanks
+open Filter Real Families ProbabilityBridge Latest
+open scoped Topology Classical
+theorem one (input : GraphBand.Interpolation 1) :
+    (∀ᶠ n in atTop, Even n → IsGreatest (locations probability (show 0 < 1 by decide) n)
+      (latest probability (show 0 < 1 by decide) n)) ∧
+    (∃ e : ℕ → ℝ, Tendsto e evens (𝓝 0) ∧ ∀ᶠ n : ℕ in atTop, Even n →
+      (latest probability (show 0 < 1 by decide) n : ℝ) =
+        (n:ℝ)/2 * (log n - log 6 + e n)) := by sorry
+theorem two (input : GraphBand.Interpolation 2) :
+    (∀ᶠ n in atTop, Even n → IsGreatest (locations probability (show 0 < 2 by decide) n)
+      (latest probability (show 0 < 2 by decide) n)) ∧
+    (∃ e : ℕ → ℝ, Tendsto e evens (𝓝 0) ∧ ∀ᶠ n : ℕ in atTop, Even n →
+      (latest probability (show 0 < 2 by decide) n : ℝ) =
+        (n:ℝ)/4 * (log n - log 8 + e n)) := by sorry
+end Coupon.SpecialRanks
+namespace Coupon.SplitBand
+open Filter Real DrawGrid WindowGrid ScaleLimits RolleZeros Families Sequential ProbabilityBridge
+open scoped Topology Classical
+def swapRow {α : Type} (p : ℕ → Prop) (u v : ℕ → α) (i : ℕ) := if p i then u i else v i
+theorem derivatives (p : ℕ → Prop) (u v : Field) (j n : ℕ) :
+    (eulerD^[j]) (swapRow p u v) n = swapRow p ((eulerD^[j]) u) ((eulerD^[j]) v) n := by sorry
+theorem small (p : ℕ → Prop) {I J : Domains} {r : ℕ} {u v : Field}
+    (h : Small I r u) (k : Small J r v) :
+    Small (swapRow p I J) r (swapRow p u v) := by sorry
+def Fits (r : ℕ) (a : ℝ) (I : Domains) (ε : Frame)
+    (m n k : ℕ) (g h : List ℕ) :=
+  ∀ d ∈ Set.Icc (start r n a) (GraphBand.last n),
+    coord r n k d ∈ I m ∧ ∃ t : ℝ, 0 < t ∧
+      model r ε m (Sequential.coeff r n k g h) (coord r n k d) = t*diff probability g h d
+def Piece (r : ℕ) (a : ℝ) (N K : ℕ → ℕ) (g h : ℕ → List ℕ) (p : ℕ → Prop) :=
+  ∃ (I : Domains) (ε : Frame) (B : ℝ),
+    (∀ m, (I m).OrdConnected) ∧ (∀ m, ∀ y ∈ I m, 0 < y) ∧
+    (∀ m, ∀ y ∈ I m, y ≤ B) ∧ (∀ i ≤ r, Small I r (ε i)) ∧
+    ∀ᶠ m in atTop, p m → Fits r a I ε m (N m) (K m) (g m) (h m)
+def Branch (r : ℕ) (P : ℕ → Prop) :=
+  ∀ (a : ℝ) (N K : ℕ → ℕ) (g h : ℕ → List ℕ), Tendsto N atTop atTop →
+    (∀ m, First (N m) (K m) (g m) (h m)) → (∀ m, P (K m)) →
+    Piece r a N K g h (fun _ => True)
+variable {r : ℕ} {a : ℝ} {N K : ℕ → ℕ} {g h : ℕ → List ℕ} {p : ℕ → Prop}
+theorem select {P : ℕ → Prop} (b : Branch r P) (t : Tendsto N atTop atTop)
+    (v : ∀ m, First (N m) (K m) (g m) (h m)) (u : ∀ m, p m → P (K m))
+    (q : ∀ m, ∃ j ≥ m, p j) :
+    Piece r a N K g h p := by sorry
+theorem glue (x : Piece r a N K g h p) (y : Piece r a N K g h (fun m => ¬ p m)) :
+    Piece r a N K g h (fun _ => True) := by sorry
+theorem eventually_all (x : Piece r a N K g h p) (y : ∀ᶠ m in atTop, p m) :
+    Piece r a N K g h (fun _ => True) := by sorry
+theorem combine (short : Branch r (fun k => k < 4*r+4))
+    (long : Branch r (fun k => 4*r+4 ≤ k)) : GraphBand.Interpolation r := by sorry
+end Coupon.SplitBand
+namespace Coupon.EulerArc
+open Filter Real Metric RolleZeros
+open scoped Topology Classical
+def arg (c t x : ℝ) := (c - log x) / t
+def restrict (C T : ℕ → ℝ) (F : ℕ → ℂ → ℂ) : Field :=
+  fun n x => (F n (arg (C n) (T n) x)).re
+variable {C T : ℕ → ℝ} {F : ℕ → ℂ → ℂ} {n : ℕ} {x : ℝ}
+theorem arg_deriv (c t : ℝ) (p : 0 < x) :
+    HasDerivAt (arg c t) (-x⁻¹/t) x := by sorry
+theorem analytic {f : ℂ → ℂ} {z : ℂ} (a : AnalyticAt ℂ f z) (j : ℕ) :
+    AnalyticAt ℂ (iteratedDeriv j f) z := by sorry
+theorem step (p : 0 < x) (a : AnalyticAt ℂ (F n) (arg (C n) (T n) x)) (j : ℕ) :
+    HasDerivAt (fun y => (-1/T n)^j * (iteratedDeriv j (F n) (arg (C n) (T n) y)).re)
+      ((-1/T n)^(j+1) * (iteratedDeriv (j+1) (F n) (arg (C n) (T n) x)).re / x) x := by sorry
+theorem identity (j : ℕ) (p : 0 < x)
+    (a : AnalyticAt ℂ (F n) (arg (C n) (T n) x)) :
+    (eulerD^[j]) (restrict C T F) n x =
+      (-1/T n)^j * (iteratedDeriv j (F n) (arg (C n) (T n) x)).re := by sorry
+theorem smooth (j : ℕ) (p : 0 < x)
+    (a : AnalyticAt ℂ (F n) (arg (C n) (T n) x)) :
+    DifferentiableAt ℝ ((eulerD^[j]) (restrict C T F) n) x := by sorry
+theorem estimate (j : ℕ) {δ M : ℝ} (d : 0 < δ) (p : 0 < x) (t : 1 ≤ T n)
+    (a : DifferentiableOn ℂ (F n) (ball (arg (C n) (T n) x : ℂ) (2*δ)))
+    (b : ∀ z ∈ ball (arg (C n) (T n) x : ℂ) (2*δ), ‖F n z‖ ≤ M) :
+    |(eulerD^[j]) (restrict C T F) n x| ≤ (j.factorial:ℝ)*M/δ^j := by sorry
+def Control (I : Domains) (C T : ℕ → ℝ) (F : ℕ → ℂ → ℂ) :=
+  ∃ (δ : ℝ) (M : ℕ → ℝ), 0 < δ ∧ Tendsto M atTop (𝓝 0) ∧
+    ∀ᶠ n in atTop, ∀ x ∈ I n,
+      DifferentiableOn ℂ (F n) (ball (arg (C n) (T n) x : ℂ) (2*δ)) ∧
+      ∀ z ∈ ball (arg (C n) (T n) x : ℂ) (2*δ), ‖F n z‖ ≤ M n
+theorem small {I : Domains} (r : ℕ) (p : ∀ n, ∀ x ∈ I n, 0 < x)
+    (t : ∀ n, 1 ≤ T n) (a : Control I C T F) : Small I r (restrict C T F) := by sorry
+end Coupon.EulerArc
+namespace Coupon.ArcBranch
+open Filter Real Set EulerArc WindowGrid ScaleLimits RolleZeros Families ProbabilityBridge Sequential
+open scoped Topology Classical
+def band (c u a : ℝ) := Icc ((a+c)/2) u
+def domain (c t u a : ℝ) := Icc (exp (c-t*u)) (exp (c-t*((a+c)/2)))
+variable {c t x a u : ℝ} {n k r d : ℕ} {g h : List ℕ}
+theorem positive (hx : x ∈ domain c t u a) : 0 < x := by sorry
+theorem inverse (pt : 0 < t) (hx : x ∈ domain c t u a) : arg c t x ∈ band c u a := by sorry
+theorem upper (pc : 0 ≤ c) (lo : 2 ≤ t) (hi : t ≤ 4) (hx : x ∈ domain c t u a) :
+    x ≤ exp (2*|a|) := by sorry
+theorem grid (p : 0 < n) (hd : d ∈ Icc (start r n a) (GraphBand.last n)) :
+    (d:ℝ)/n ∈ band (log n/r) (log n) a := by sorry
+theorem parameter (v : First n k g h) :
+    2 ≤ 2*tau n k ∧ 2*tau n k ≤ 4 := by sorry
+theorem point (v : First n k g h) (hd : d ∈ Icc (start r n a) (GraphBand.last n)) :
+    coord r n k d ∈ domain (log n/r) (2*tau n k) (log n) a ∧
+    arg (log n/r) (2*tau n k) (coord r n k d) = (d:ℝ)/n := by sorry
+theorem scale (i : ℕ) (r n k d : ℕ) (g h : List ℕ) :
+    Sequential.coeff r n k g h i * (coord r n k d)^i =
+      (Late.delta g h (k+2*i):ℝ) * exp (-(i:ℝ)*(2*tau n k)*((d:ℝ)/n)) := by sorry
+abbrev Errors := ℕ → ℕ → ℂ → ℂ
+def value (F : Errors) (m r n k : ℕ) (g h : List ℕ) (α : ℝ) :=
+  ∑ i ∈ Finset.range (r+1), (Late.delta g h (k+2*i):ℝ) * exp (-(i:ℝ)*(2*tau n k)*α) *
+    (1+(F i m α).re)
+def error (N K : ℕ → ℕ) (r : ℕ) (F : Errors) : Frame :=
+  fun i => EulerArc.restrict (fun m => log (N m)/r) (fun m => 2*tau (N m) (K m)) (F i)
+theorem model_value {m : ℕ} {N K : ℕ → ℕ} (F : Errors)
+    (v : First (N m) (K m) g h) (hd : d ∈ Icc (start r (N m) a) (GraphBand.last (N m))) :
+    model r (error N K r F) m (Sequential.coeff r (N m) (K m) g h)
+        (coord r (N m) (K m) d) =
+      value F m r (N m) (K m) g h ((d:ℝ)/N m) := by sorry
+def Tube (r : ℕ) (a : ℝ) (N : ℕ → ℕ) (f : ℕ → ℂ → ℂ) :=
+  ∃ (δ : ℝ) (M : ℕ → ℝ), 0 < δ ∧ Tendsto M atTop (𝓝 0) ∧
+    ∀ᶠ m in atTop, ∀ y ∈ band (log (N m)/r) (log (N m)) a,
+      DifferentiableOn ℂ (f m) (Metric.ball (y:ℂ) (2*δ)) ∧
+      ∀ z ∈ Metric.ball (y:ℂ) (2*δ), ‖f m z‖ ≤ M m
+def Data (r : ℕ) (P : ℕ → Prop) :=
+  ∀ (a : ℝ) (N K : ℕ → ℕ) (G H : ℕ → List ℕ), Tendsto N atTop atTop →
+    (∀ m, First (N m) (K m) (G m) (H m)) → (∀ m, P (K m)) →
+    ∃ F : Errors, (∀ i ≤ r, Tube r a N (F i)) ∧
+    ∀ᶠ m in atTop, ∀ d ∈ Icc (start r (N m) a) (GraphBand.last (N m)),
+      ∃ t : ℝ, 0 < t ∧ value F m r (N m) (K m) (G m) (H m) ((d:ℝ)/N m) =
+        t*diff probability (G m) (H m) d
+theorem branch {P : ℕ → Prop} (input : Data r P) : SplitBand.Branch r P := by sorry
+theorem interpolation (short : Data r (fun k => k < 4*r+4))
+    (long : Data r (fun k => 4*r+4 ≤ k)) : GraphBand.Interpolation r := by sorry
+end Coupon.ArcBranch
+end
