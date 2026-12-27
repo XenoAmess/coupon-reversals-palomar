@@ -8358,17 +8358,17 @@ theorem direction (z : ℝ) :
       ∀ d, b ≤ d → probability h d < probability g d :=
   AfterCrossing.direction (interpolation (by decide)) z
 theorem one :
-    (∀ᶠ n in atTop, Even n → IsGreatest (locations probability (show 0 < 1 by decide) n)
-      (latest probability (show 0 < 1 by decide) n)) ∧
+    (∀ᶠ n in atTop, Even n → IsGreatest (locations probability Nat.zero_lt_one n)
+      (latest probability Nat.zero_lt_one n)) ∧
     (∃ e : ℕ → ℝ, Tendsto e evens (𝓝 0) ∧ ∀ᶠ n : ℕ in atTop, Even n →
-      (latest probability (show 0 < 1 by decide) n : ℝ) =
+      (latest probability Nat.zero_lt_one n : ℝ) =
         (n:ℝ)/2 * (log n - log 6 + e n)) :=
   SpecialRanks.one (interpolation (by decide))
 theorem two :
-    (∀ᶠ n in atTop, Even n → IsGreatest (locations probability (show 0 < 2 by decide) n)
-      (latest probability (show 0 < 2 by decide) n)) ∧
+    (∀ᶠ n in atTop, Even n → IsGreatest (locations probability Nat.zero_lt_two n)
+      (latest probability Nat.zero_lt_two n)) ∧
     (∃ e : ℕ → ℝ, Tendsto e evens (𝓝 0) ∧ ∀ᶠ n : ℕ in atTop, Even n →
-      (latest probability (show 0 < 2 by decide) n : ℝ) =
+      (latest probability Nat.zero_lt_two n : ℝ) =
         (n:ℝ)/4 * (log n - log 8 + e n)) :=
   SpecialRanks.two (interpolation (by decide))
 theorem square_positions :
