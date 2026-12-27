@@ -1,4 +1,5 @@
 module
+public import Mathlib.Algebra.Polynomial.Roots
 public import Mathlib.Analysis.Analytic.OfScalars
 public import Mathlib.Analysis.Analytic.Uniqueness
 public import Mathlib.Analysis.Calculus.DSlope
@@ -403,6 +404,50 @@ def atLeast (f : Nat → Int) (r : Nat) : Prop := r = 0 ∨ ∃ s, Alt f (r+1) s
 def changeCount (f : Nat → Int) (r : Nat) : Prop :=
   atLeast f r ∧ ∀ q, atLeast f q → q ≤ r
 end Coupon.GraphVariation
+namespace Coupon.Deletion
+variable {α : Type}
+def block (heads : List α) (tails : List (List α)) : List (List α) :=
+  heads.flatMap fun a => tails.map (List.cons a)
+def words (A : List α) : Nat → List (List α)
+  | 0 => [[]]
+  | s+1 => block A (words A s)
+def count (A : List α) (ok : List α → Bool) (s : Nat) : Nat :=
+  (words A s).countP ok
+def SupportOnly (ok : List α → Bool) : Prop :=
+  ∀ u v : List α, (∀ a, a ∈ u ↔ a ∈ v) → ok u = ok v
+def cuts : List α → List (List α)
+  | [] => []
+  | a :: w => w :: (cuts w).map (List.cons a)
+def sameSupport [DecidableEq α] (w v : List α) : Bool :=
+  w.all (fun a => v.contains a) && v.all (fun a => w.contains a)
+def covers [DecidableEq α] (clauses : List (List α)) (w : List α) : Bool :=
+  clauses.all fun C => C.any fun a => w.contains a
+def falling (d : Nat) : Nat → Nat
+  | 0 => 1
+  | k+1 => d * falling (d-1) k
+def sumTo (L : Nat) (f : Nat → Nat) : Nat :=
+  match L with
+  | 0 => 0
+  | i+1 => sumTo i f + f (i+1)
+def scaledTerm (L N z i : Nat) : Nat :=
+  falling L (L-i) * N^(L-i) * z^i
+def insertTerm (L d : Nat) (D : Nat → Nat) (a b : Nat) : Nat :=
+  falling L (L-a) * falling L (L-b) * falling d (a+b) * D (d-(a+b))
+def extend (A : List α) : List (Option α) := none :: A.map some
+def multiplicity : List (Option α) → Nat
+  | [] => 0
+  | none :: w => multiplicity w + 1
+  | some _ :: w => multiplicity w
+def strip : List (Option α) → List α
+  | [] => []
+  | none :: w => strip w
+  | some a :: w => a :: strip w
+def exactly (i : Nat) (ok : List α → Bool) (w : List (Option α)) : Bool :=
+  (multiplicity w == i) && ok (strip w)
+def required (ok : List α → Bool) (w : List (Option α)) : Bool :=
+  decide (0 < multiplicity w) && ok (strip w)
+def fac (i : Nat) := falling i i
+end Coupon.Deletion
 namespace Coupon.WordBridgeTest
 open WordSeries Unions Real
 noncomputable section
@@ -432,33 +477,300 @@ def coefficient (g : List ℕ) (d : ℕ) :=
   iteratedDeriv d (fun t : ℝ => LogSwitch.coverProduct (exp t-1) g) 0 / (d.factorial:ℝ)
 end
 end Coupon.ProbabilityBridge
-namespace Coupon.ModelAudit
-open Unions GraphVariation ProbabilityBridge TailWindow Real Filter
-open scoped Topology
+namespace Coupon
+open Lean.Grind
+variable {R : Type} [Lean.Grind.CommRing R]
+def cycle (y : R) : Nat → R
+  | 0 => 2
+  | 1 => y
+  | r+2 => y*(cycle y (r+1) + cycle y r)
+def pairs : List Nat → List (Nat × Nat)
+  | [] => [(0,0)]
+  | r::rs => (pairs rs).map (fun (i,j) => (r+i,j)) ++
+      (pairs rs).map (fun (i,j) => (i,r+j))
+def termSum (w : Nat × Nat → R) : List (Nat × Nat) → R
+  | [] => 0
+  | p::ps => w p + termSum w ps
+def coverProduct (y : R) : List Nat → R
+  | [] => 1
+  | r::rs => cycle y r * coverProduct y rs
+end Coupon
+namespace Coupon.TailCounts
+open Deletion TailWindow Real Filter Finset
 noncomputable section
-theorem marginal (g : List ℕ) (hg : admissible g) (v : Fin g.sum) :
-    (((Finset.range g.sum).filter (fun x => left g v = x ∨ right g v = x)).card : ℝ)
-        / g.sum = 2 / (g.sum:ℝ) := by sorry
-theorem transfer (g h : List ℕ) (hg : admissible g) (hh : admissible h)
-    (he : g.sum = h.sum) (hm : ∀ j ≤ g.sum/2, m g j ≤ m h j) (d : ℕ) :
-    probability g d ≤ probability h d := by sorry
-def linked (g : List ℕ) (keep : Finset ℕ) (u v : Fin g.sum) : Prop :=
-  ∃ x ∈ keep, incident g x u ∧ incident g x v
-def connected (g : List ℕ) (keep : Finset ℕ) : Prop :=
-  ∀ u v, Relation.ReflTransGen (linked g keep) u v
-theorem sides (n : ℕ) (g : List ℕ) (x : ℕ) (v : Fin (n::g).sum)
-    (hv : incident (n::g) x v) : x < n ↔ v.val < n := by sorry
-theorem disconnected (n : ℕ) (g : List ℕ) (hn : 0 < n) (hg : 0 < g.sum)
-    (keep : Finset ℕ) : ¬ connected (n::g) keep := by sorry
-open scoped Classical in
-theorem reliability (n : ℕ) (g : List ℕ) (hn : 0 < n) (hg : 0 < g.sum)
-    (mass : Finset ℕ → ℝ) :
-    (∑ keep ∈ (Finset.range (n::g).sum).powerset,
-      if connected (n::g) keep then mass keep else 0) = 0 := by sorry
-def loss (n : ℕ) := 2*(cut n:ℝ)/n
-theorem vanishing : Tendsto loss atTop (𝓝 0) := by sorry
-theorem sharp_rate (B : ℝ) :
-    ∀ᶠ n : ℕ in atTop, ∀ N : ℕ, n ≤ 2*N → N ≤ n →
-      (log n+B)/2-1-loss n ≤ rate n N B ∧ rate n N B ≤ log n+B := by sorry
+variable {α : Type} [DecidableEq α]
 end
-end Coupon.ModelAudit
+end Coupon.TailCounts
+namespace Coupon.TailOnto
+open Deletion TailWindow Real Filter
+noncomputable section
+variable {α : Type}
+def codeLetter (f : α → ℕ) : Option α → ℕ
+  | none => 0
+  | some a => f a + 1
+def singletons (A : List ℕ) := A.map fun i => [i]
+def weight (d k : ℕ) : ℝ := (k.factorial : ℝ) * WordSeries.stirling d k
+end
+end Coupon.TailOnto
+namespace Coupon.TailTrace
+open TailWindow TailOnto Real Filter
+noncomputable section
+def tr (W : ℕ → ℝ) : ℕ → ℕ → ℝ
+  | 0, j => W j + W j
+  | 1, j => W (j+1)
+  | r+2, j => tr W (r+1) (j+1) + tr W r (j+1)
+def prod (W : ℕ → ℝ) : List ℕ → ℕ → ℝ
+  | [] => W
+  | r :: g => tr (prod W g) r
+def rest (g : List ℕ) (r : ℕ) := if r = 0 then g else r :: g
+def K (g : List ℕ) (j r d : ℕ) := prod (weight d) (rest g r) j
+end
+end Coupon.TailTrace
+namespace Coupon.TailKernel
+open TailTrace TailWindow TailOnto Real Filter
+noncomputable section
+def egf (W : ℕ → ℝ) (t v : ℝ) :=
+  HasSum (fun d : ℕ => W d * t^d / d.factorial) v
+def Bfun (g : List ℕ) (j r : ℕ) (t : ℝ) :=
+  let y := exp t - 1
+  coverProduct y g * y^j * (if r = 0 then 1 else Coupon.cycle y r)
+def kernel (g : List ℕ) (j r d : ℕ) :=
+  (d.factorial : ℝ) * (iteratedDeriv d (Bfun g j r) 0 / d.factorial)
+end
+end Coupon.TailKernel
+namespace Coupon.TailWords
+open TailKernel WordSeries WordBridgeTest Unions Real
+noncomputable section
+def blocks (g : List ℕ) (j r : ℕ) := List.replicate j 1 ++ TailTrace.rest g r
+def clauses (g : List ℕ) :=
+  (List.finRange g.sum).map fun v => [left g v, right g v]
+def hits (g : List ℕ) (P : ℕ → Prop) := Words.covered (left g) (right g) P
+open TailOnto
+def renumber := codeLetter (codeLetter (id : ℕ → ℕ))
+end
+end Coupon.TailWords
+namespace Coupon.TailSign
+open Finset Real Filter TailKernel TailWindow
+noncomputable section
+def sequence (g : List ℕ) (m k d i : ℕ) :=
+  kernel g (k+2*i) (m-2*(k+2*i)) d
+end
+end Coupon.TailSign
+namespace Coupon.TailSubsets
+open Finset Filter
+noncomputable section
+def choices (g : List ℕ) (j : ℕ) :=
+  (pairs g).countP (fun p => decide (p.2 = j))
+def diff (l r : List ℕ) (j : ℕ) := (choices l j:ℝ) - choices r j
+end
+end Coupon.TailSubsets
+namespace Coupon.TailPair
+open Finset TailSubsets
+noncomputable section
+def fold (m : ℕ) (F : ℕ → ℂ) (j : ℕ) :=
+  (if 2*j ≤ m then F j else 0) + (if 2*j < m then F (m-j) else 0)
+def part (l r : List ℕ) (u v : ℂ) (i : ℕ) :=
+  (diff l r i:ℂ) * (u^(l.sum-i)*v^i)
+end
+end Coupon.TailPair
+namespace Coupon.TailDifference
+open TailKernel TailSubsets TailPair Finset Unions Real Filter
+noncomputable section
+def good (g : List ℕ) (k : ℕ) := ∀ i ∈ g, k ≤ i ∧ i%2 = 0
+def sum (g l r : List ℕ) (k d : ℕ) :=
+  ∑ i ∈ Finset.range ((l.sum-2*k)/4+1),
+    diff l r (k+2*i) * TailSign.sequence g l.sum k d i
+def value (g l r : List ℕ) (t : ℝ) :=
+  let y := exp t-1
+  Coupon.coverProduct y g * (Coupon.coverProduct y l - Coupon.coverProduct y r)
+end
+end Coupon.TailDifference
+namespace Coupon
+def coeff : Nat → Nat → Nat
+  | 0, k => if k = 0 then 2 else 0
+  | 1, k => if k = 1 then 1 else 0
+  | _+2, 0 => 0
+  | r+2, k+1 => coeff (r+1) k + coeff r k
+def trimmed (r k : Nat) : Nat :=
+  if r = 0 then (if k = 0 then 1 else 0) else coeff r k
+end Coupon
+namespace Coupon.PolyKernel
+open Polynomial
+noncomputable section
+def cover (g : List ℕ) : ℝ[X] := Coupon.coverProduct X g
+def core (r : ℕ) : ℝ[X] := if r=0 then 1 else Coupon.cycle X r
+def line (g : List ℕ) (j r : ℕ) : ℝ[X] := X^j * (cover g * core r)
+def width (g : List ℕ) (j r : ℕ) := j + g.sum + r + 1
+end
+end Coupon.PolyKernel
+namespace Coupon.BasisChange
+open Polynomial
+noncomputable section
+def cover (g : List ℕ) := Coupon.coverProduct (X:ℤ[X]) g
+def shifted (g : List ℕ) := Coupon.coverProduct (X-1:ℤ[X]) g
+def signals (g : List ℕ) (d : ℕ) :=
+  ∑ j ∈ Finset.range (g.sum+1), (shifted g).coeff j * (j:ℤ)^d
+end
+end Coupon.BasisChange
+namespace Coupon.PackCode
+open Polynomial
+noncomputable section
+def square (y : ℕ) (p : ℕ × ℕ) :=
+  let w := y * p.1 * p.1
+  (w + 2 * p.1 * p.2, w + p.2 * p.2)
+def power (y : ℕ) : ℕ → ℕ → ℕ × ℕ
+  | 0, _ => (0,1)
+  | i+1, r =>
+    if r = 0 then (0,1) else
+    let p := square y (power y i (r/2))
+    if r % 2 = 0 then p else (y*p.1+p.2,y*p.1)
+def trace (y r : ℕ) :=
+  let p := power y r r
+  y*p.1+2*p.2
+def atNat (y : ℕ) : List ℕ → ℕ
+  | [] => 1
+  | r :: g => trace y r * atNat y g
+def unpack (k : ℕ) : ℕ → ℕ → ℕ → List ℕ
+  | 0, _, v => [v]
+  | i+1, n, v =>
+    if n ≤ 1 then [v] else
+    let s := k*(n/2)
+    unpack k i (n/2) (v &&& ((1 <<< s)-1)) ++ unpack k i (n-n/2) (v >>> s)
+def bias (k n : ℕ) :=
+  ((1 <<< (k*n))-1) / ((1 <<< k)-1) * (1 <<< (k-1))
+def packed (g h : List ℕ) (shift : ℕ) :=
+  let n := g.sum+1
+  let k := 2*n+3
+  let y := (1 <<< k) - shift
+  let v := atNat y g + bias k n - atNat y h
+  unpack k n n v
+def sumPow (a d : ℕ) : ℕ → List ℕ → ℤ
+  | _, [] => 0
+  | j, x::l => ((x:ℤ) - a)*(j^d:ℕ) + sumPow a d (j+1) l
+def signal (g h : List ℕ) (d : ℕ) :=
+  sumPow (1 <<< (2*(g.sum+1)+2)) d 0 (packed g h 1)
+def walk (y : ℕ) : ℕ → ℕ × ℕ
+  | 0 => (0,1)
+  | n+1 => let p := walk y n; (y*p.1+p.2,y*p.1)
+theorem doubled (y n : ℕ) : walk y (2*n) = square y (walk y n) := by sorry
+theorem ladder (y d n : ℕ) (h : n ≤ d) : power y d n = walk y n := by sorry
+theorem trace_eq (y n : ℕ) : (trace y n : ℤ) = Coupon.cycle (y:ℤ) n := by sorry
+theorem product_eq (y : ℕ) (g : List ℕ) :
+    (atNat y g : ℤ) = Coupon.coverProduct (y:ℤ) g := by sorry
+theorem evaluated (p : ℤ[X]) (y : ℤ) (g : List ℕ) :
+    (Coupon.coverProduct p g).eval y = Coupon.coverProduct (p.eval y) g := by sorry
+end
+end Coupon.PackCode
+namespace Coupon.PackDigits
+open PackCode Finset
+noncomputable section
+def block (b n : ℕ) (f : ℕ → ℕ) := ∑ i ∈ range n, f i * b^i
+theorem limited (b n : ℕ) (f : ℕ → ℕ) (h : ∀ i < n, f i < b) :
+    block b n f < b^n := by sorry
+theorem split (b n m : ℕ) (f : ℕ → ℕ) :
+    block b (n+m) f = block b n f + b^n * block b m (fun i => f (n+i)) := by sorry
+theorem recover (k d n : ℕ) (f : ℕ → ℕ)
+    (pos : 0 < n) (dep : n ≤ d) (h : ∀ i < n, f i < 2^k) :
+    unpack k d n (block (2^k) n f) = (List.range n).map f := by sorry
+theorem offset (k n : ℕ) (p : 0 < k) :
+    bias k n = block (2^k) n (fun _ => 2^(k-1)) := by sorry
+theorem coeff_block (b n : ℕ) (f : ℕ → ℕ) :
+    (block b n f:ℤ) = ∑ i ∈ range n, (f i:ℤ)*(b:ℤ)^i := by sorry
+theorem signed (k n : ℕ) (p : 0 < k) (z : ℕ → ℤ)
+    (h : ∀ i < n, |z i| < (2:ℤ)^(k-1)) (u v : ℕ)
+    (e : (u:ℤ)-v = ∑ i ∈ range n, z i * ((2:ℤ)^k)^i) :
+    let f := fun i => (z i + (2:ℤ)^(k-1)).toNat
+    (u+bias k n-v = block (2^k) n f) ∧
+    (∀ i < n, f i < 2^k) ∧ (∀ i < n, (f i:ℤ)-2^(k-1) = z i) := by sorry
+end
+end Coupon.PackDigits
+namespace Coupon.PackBounds
+open PackCode PackDigits Polynomial GraphVariation
+noncomputable section
+def poly (g : List ℕ) (s : ℕ) := Coupon.coverProduct (X+C (-(s:ℤ))) g
+theorem cycle_le (r : ℕ) (hr : 0 < r) : Coupon.cycle (2:ℤ) r ≤ 4^r := by sorry
+theorem product_le (g : List ℕ) (h : ∀ i ∈ g, 0 < i) :
+    Coupon.coverProduct (2:ℤ) g ≤ 4^g.sum := by sorry
+theorem major (g : List ℕ) (h : ∀ i ∈ g, 0 < i) :
+    ∑ i ∈ Finset.range (g.sum+1), (m g i:ℤ) * 2^(g.sum-i) ≤ 4^g.sum := by sorry
+theorem expansion (g : List ℕ) (h : ∀ i ∈ g, 0 < i) (s j : ℕ) :
+    (poly g s).coeff j = ∑ i ∈ Finset.range (g.sum+1),
+        (m g i:ℤ) * ((g.sum-i).choose j:ℤ) * (-(s:ℤ))^(g.sum-i-j) := by sorry
+theorem bounded (g : List ℕ) (h : ∀ i ∈ g, 0 < i) (s j : ℕ) (hs : s ≤ 1) :
+    |(poly g s).coeff j| ≤ 4^g.sum := by sorry
+theorem degree (g : List ℕ) (h : ∀ i ∈ g, 0 < i) (s : ℕ) :
+    (poly g s).natDegree < g.sum+1 := by sorry
+def delta (g h : List ℕ) (s i : ℕ) : ℤ :=
+  (poly g s).coeff i - (poly h s).coeff i
+theorem difference (g h : List ℕ) (a : ∀ i ∈ g, 0 < i) (b : ∀ i ∈ h, 0 < i)
+    (e : g.sum = h.sum) (s i : ℕ) (hs : s ≤ 1) :
+    |delta g h s i| < (2:ℤ)^(2*(g.sum+1)+3-1) := by sorry
+theorem value (g : List ℕ) (a : ∀ i ∈ g, 0 < i) (s k : ℕ) (hs : s ≤ 1) :
+    (atNat ((1 <<< k)-s) g:ℤ) =
+    ∑ i ∈ Finset.range (g.sum+1), (poly g s).coeff i * ((2:ℤ)^k)^i := by sorry
+theorem correct (g h : List ℕ) (a : ∀ i ∈ g, 0 < i) (b : ∀ i ∈ h, 0 < i)
+    (e : g.sum = h.sum) (s : ℕ) (hs : s ≤ 1) :
+    ∃ f : ℕ → ℕ, packed g h s = (List.range (g.sum+1)).map f ∧
+      ∀ i < g.sum+1, (f i:ℤ) - ((1 <<< (2*(g.sum+1)+2) : ℕ):ℤ) = delta g h s i := by sorry
+theorem terms (a d : ℕ) (f : ℕ → ℕ) (n j : ℕ) :
+    sumPow a d j ((List.range' j n).map f) =
+      ∑ i ∈ Finset.range n, ((f (j+i):ℤ) - a) * ((j+i:ℕ):ℤ)^d := by sorry
+theorem actual (g h : List ℕ) (a : ∀ i ∈ g, 0 < i) (b : ∀ i ∈ h, 0 < i)
+    (e : g.sum = h.sum) (d : ℕ) : signal g h d = drawDiff g h d := by sorry
+end
+end Coupon.PackBounds
+namespace Coupon.PackSigns
+open PackCode PackBounds GraphVariation Unions
+noncomputable section
+def profile (n a b i : ℕ) (x : ℤ) : Prop :=
+  if i < n/2 ∨ n < i+4 then x = 0 else
+    if i < a then 0 < x else if i < b then x < 0 else 0 < x
+def compareAt (n a b i : ℕ) (x : ℤ) : Bool :=
+  if i < n/2 ∨ n < i+4 then decide (x=0) else
+    if i < a then decide (0 < x) else if i < b then decide (x < 0) else decide (0 < x)
+def scans (n a b : ℕ) : ℕ → List ℕ → Bool
+  | _, [] => true
+  | i, u::l =>
+    compareAt n a b i ((u:ℤ) - ((1 <<< (2*(n+1)+2):ℕ):ℤ)) && scans n a b (i+1) l
+def test (g h : List ℕ) (a b : ℕ) := scans g.sum a b 0 (packed g h 0)
+theorem reads (n a b : ℕ) (f : ℕ → ℕ) (i d t : ℕ) (u : i ≤ t) (v : t < i+d)
+    (p : scans n a b i ((List.range' i d).map f) = true) :
+    profile n a b t ((f t:ℤ) - ((1 <<< (2*(n+1)+2):ℕ):ℤ)) := by sorry
+theorem verified (g h : List ℕ) (hg : admissible g) (hh : admissible h)
+    (e : g.sum = h.sum) (a b : ℕ) (p : test g h a b = true) (i : ℕ) :
+    profile g.sum a b i (reversedDiff g h i) := by sorry
+def centerG (n : ℕ) := [4,n-4]
+def centerH (n : ℕ) := List.replicate (n/6) 6
+def complete (n : ℕ) (l : List ℕ) := l ++ [n-l.sum]
+def squareG (n : ℕ) := complete n (4 :: List.replicate (n/16) 8)
+def squareH (n v : ℕ) := complete n (List.replicate (5*v/8) 6)
+def central (n b d : ℕ) : Prop :=
+  let g := centerG n
+  let h := centerH n
+  test g h (n/2) b = true ∧ signal g h (n/2) < 0 ∧
+    signal g h (d-1) < 0 ∧ 0 < signal g h d
+def squareCheck (n v a b d e : ℕ) : Prop :=
+  let g := squareG n
+  let h := squareH n v
+  test g h a b = true ∧ 0 < signal g h (n/2) ∧
+    0 < signal g h (d-1) ∧ signal g h d < 0 ∧
+    signal g h (e-1) < 0 ∧ 0 < signal g h e
+theorem at60 : central 60 44 66 := by sorry
+end
+end Coupon.PackSigns
+namespace Coupon.PackedCenters
+open PackSigns
+noncomputable section
+theorem at120 : central 120 96 170 := by sorry
+theorem at240 : central 240 204 424 := by sorry
+theorem at480 : central 480 429 1019 := by sorry
+end
+end Coupon.PackedCenters
+namespace Coupon.PackedSquares
+open PackSigns
+noncomputable section
+theorem at256 : squareCheck 256 16 149 188 158 271 := by sorry
+theorem at576 : squareCheck 576 24 363 445 414 708 := by sorry
+theorem at1024 : squareCheck 1024 32 680 817 827 1392 := by sorry
+end
+end Coupon.PackedSquares

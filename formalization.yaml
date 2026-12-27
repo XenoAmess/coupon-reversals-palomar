@@ -2,7 +2,7 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    One-draw marginal, coefficientwise transfer, all-terminal disconnection and a uniform vanishing error for the deletion rate.
+    Certified signed-digit evaluation of two graph polynomials. All seven finite instances with exact coefficient signs and integer differences around the specified draws.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -21,7 +21,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 7 declarations listed in theorems.json. The independent
+    All 31 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -41,4 +41,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    The vanishing error holds for each fixed real offset and every admissible denominator simultaneously.
+    Finite witnesses and exact graph counts. Strict signs at the intervening draws are a separate verification target.
