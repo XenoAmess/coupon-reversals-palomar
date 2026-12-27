@@ -2,7 +2,7 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Local normalized contour modes, the integrated finite cycle expansion, bounded first-discrepancy scaling and the uniform limit on the late band.
+    Analytic continuation under both integrals, conjugation symmetry, endpoint branches and a single uniform late-band result for the moving-saddle argument.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -21,7 +21,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 27 declarations listed in theorems.json. The independent
+    All 38 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -41,4 +41,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    The uniform conclusion fixes positive k and indices r and s. The paper uses a finite range of these indices. The holomorphic dependence and symmetry of these errors are separate goals.
+    The scope is the continuous interpolation argument of the bounded first discrepancy case, in addition to the finite-splitting proof of the late theorem checked earlier. Each target is a mechanical assertion with its displayed hypotheses.

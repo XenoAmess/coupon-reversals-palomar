@@ -7173,282 +7173,6 @@ theorem local_mode {K : ℝ} (a : ℝ) (hu : 0 < u) (hd : 0 < δ) (hr : δ ≤ 1
     (lt_div_iff₀ (by positivity : 0 < 2*C)).mp (lt_min_iff.mp (t _ v).2).2]
 end
 end Coupon.PathShift
-namespace Coupon.PathEnds
-open Set Metric Real PathGaussian PathBoundary PathLog
-open ContourAnalytic SaddleArcs ConvexFamily PathSlope UniformSaddle FamilyLog LogConjugate
-open scoped Interval
-noncomputable section
-theorem log_pair {x y q : ℂ} (hq : 0 ≤ q.re)
-    (hy : ‖y*q-1‖ ≤ 1/2) (he : ‖x-y‖*‖q‖ ≤ 1/4) :
-    ‖Complex.log x - Complex.log y‖ ≤ 4*‖q‖*‖x-y‖ := by
-  let f (s : ℝ) := y + s*(x-y)
-  have z (s : ℝ) (hs : s ∈ Icc (0:ℝ) 1) : ‖f s*q - 1‖ ≤ 3/4 := by
-    rw [show f s*q - 1 = y*q - 1 + s*((x-y)*q) by unfold f; ring]
-    apply (norm_add_le _ _).trans
-    rw [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hs.1,norm_mul]
-    linarith [mul_le_of_le_one_left (mul_nonneg (norm_nonneg (x-y)) (norm_nonneg q)) hs.2]
-  have ne (s : ℝ) (hs : s ∈ Icc (0:ℝ) 1) : f s ∈ Complex.slitPlane :=
-    slit_of_relative hq ((z s hs).trans_lt (by norm_num))
-  have h (s : ℝ) (hs : s ∈ Icc (0:ℝ) 1) :
-      HasDerivWithinAt (fun t => Complex.log (f t)) ((f s)⁻¹*(x-y)) (Icc (0:ℝ) 1) s := by
-    have a : HasDerivAt f (x-y) s := by
-      simpa only [Complex.ofReal_one, one_mul] using (((hasDerivAt_id' s).ofReal_comp.mul_const (x-y)).const_add y)
-    exact ((Complex.hasDerivAt_log (ne s hs)).comp s a).hasDerivWithinAt
-  have bound (s : ℝ) (hs : s ∈ Ico (0:ℝ) 1) :
-      ‖(f s)⁻¹*(x-y)‖ ≤ 4*‖q‖*‖x-y‖ := by
-    rw [norm_mul,norm_inv]
-    apply mul_le_mul_of_nonneg_right _ (norm_nonneg _)
-    have b := Ico_subset_Icc_self hs
-    rw [inv_le_iff_one_le_mul₀ (norm_pos_iff.mpr (Complex.slitPlane_ne_zero (ne s b)))]
-    have l := norm_sub_norm_le (1:ℂ) (f s*q)
-    rw [norm_one,norm_mul,norm_sub_rev] at l
-    linarith [z s b]
-  simpa [f] using norm_image_sub_le_of_norm_deriv_le_segment_01' h bound
-def kappa (u : ℝ) := (u/2)/(8*π^2)
-variable {a u c δ d ε b : ℝ} {i : Ici a} {m : ℕ} {P Q : Model (2*m)}
-  {α : ℂ} {w : ℝ}
-theorem cut_arc (p : PathSlope.Path P Q i u c δ) (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
-    (hw : w ∈ Icc (0:ℝ) 1) (R : Model (2*m)) (eq : L P Q w = F (params R))
-    (hd : 0 < d) (bl : d/size a i ≤ b) (bu : b ≤ δ/(4*size a i))
-    (h₀ : ε ≤ c*d/4) (h₁ : ε ≤ kappa u*d/4)
-    (h₂ : SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4)
-    (heps : ‖α-(centers a i:ℂ)‖ ≤ ε) :
-    ‖IB (B (params R)) (B (params R)) (2*m) (Complex.exp ∘ p.Z w) α -
-       localMass (L P Q w) (p.Z w α) b‖ ≤
-      Real.exp (-(2*(m:ℝ)*kappa u*size a i)*b^2/2) := by
-  have hn := p.hn
-  have hm : 0 < m := by omega
-  have hu := p.hu
-  have hc := p.hc
-  have hr := p.hr
-  have dd := p.hd
-  have ha := params_bounds R
-  have hl : (params R).length ≤ 2*m := by rw [params_length];omega
-  obtain ⟨s,r,hp,hj,er⟩ := OuterIntegral.representation R.l R.g R.even hm R.size_eq (params_product R)
-  obtain ⟨q,lb,ub,_,_,data⟩ := (p.data w hw).2 i
-  obtain ⟨_,_,_,_,hi,_⟩ := data α (ball_subset_ball
-    (by linarith [show 0 < δ*c by positivity] : δ*c/8 ≤ δ*c/2) h)
-  have hs : 0 < size a i := by linarith
-  have hu' : Real.exp (p.X w i) ≤ 2*size a i := ub.trans (by unfold centers size;linarith)
-  have step : δ/(4*size a i) < 1/64 := by rw [div_lt_iff₀ (by positivity)]; linarith
-  have hz : ‖p.Z w α-(p.X w i:ℂ)‖ < 1/64 := by
-    have a' := (data_point p hw h).1
-    rw [mem_ball,dist_eq_norm] at a'
-    exact a'.trans step
-  have eq' : deriv (F (params R)) (p.Z w α) = ((2*m:ℕ):ℂ)*α :=
-    eq ▸ (data_point p hw h).2.1
-  have hi' := hi.trans (div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left heps
-    (by norm_num : (0:ℝ) ≤ 2)) (by positivity))
-  have a' : |α.im| ≤ ε := by
-    simpa using (Complex.abs_im_le_norm (α-(centers a i:ℂ))).trans heps
-  let f := integrand (B (params R)) (B (params R)) (fun β => Complex.exp (p.Z w β)) (2*m) α
-  have hf : Continuous f := by
-    have hB := (entire (params R)).continuous
-    unfold f integrand rotation ContourAnalytic.phase
-    exact ((hB.comp (continuous_const.mul (by fun_prop))).div_const _).mul (by fun_prop)
-  have bp : 0 < b := lt_of_lt_of_le (by positivity) bl
-  have small := bu.trans_lt step
-  have k : 0 < kappa u := by unfold kappa; positivity
-  have out := OuterIntegral.decay hf bp.le (by linarith [Real.two_le_pi])
-    (show 0 ≤ 2*(m:ℝ)*kappa u*size a i by positivity)
-    (fun θ ht ht' => by
-      have t := (div_le_iff₀' hs).mp (bl.trans ht)
-      simpa only [neg_mul, f, kappa] using
-        OuterIntegral.self_bound hu hc q lb hu' ha hl hz hi' a' hd h₀ h₁ h₂ t ht' s r hp hj er)
-  have j : (∫ θ in -b..b, f θ) / (2*(π:ℂ)) = localMass (L P Q w) (p.Z w α) b := by
-    rw [eq,localMass]
-    congr 1
-    apply intervalIntegral.integral_congr
-    intro θ hθ
-    rw [uIcc_of_le (by linarith : -b ≤ b)] at hθ
-    exact exact_phase _ ha hz eq' θ ((abs_le.mpr hθ).trans_lt small)
-  rw [j] at out
-  rw [IB,one_div,mul_comm,← div_eq_mul_inv]
-  exact out
-def outerRate (N u d V : ℝ) :=
-  √(2*π*V) * (RelativeError.budget 1 (2*kappa u*d^2/4/2) *
-    rate N (2*kappa u*d^2/4/4))
-theorem weighted {N H V : ℝ} {x y q : ℂ}
-    (hn : 1 ≤ N) (hl : 1 ≤ Real.log N) (hh : 1 ≤ H) (h : H ≤ 1+Real.log N)
-    (hu : 0 < u) (hd : 0 < d) (hb : d/H ≤ b) (hv : 0 < V)
-    (he : ‖x-y‖ ≤ Real.exp (-(N*kappa u*H)*b^2/2)) (hq : ‖q^2‖ ≤ 2*π*V*(N*H)) :
-    ‖x-y‖*‖q‖ ≤ outerRate N u d V := by
-  have hp : 0 < kappa u := by unfold kappa; positivity
-  have sh := shrink hn hl hh h (show 0 < 2*kappa u by positivity) hd hb
-  have s : ‖q‖ ≤ √(2*π*V)*√(N*H) := by
-    rw [← Real.sqrt_mul (show 0 ≤ 2*π*V by positivity)]
-    apply Real.le_sqrt_of_sq_le
-    rwa [norm_pow] at hq
-  refine (mul_le_mul he s (by positivity) (by positivity)).trans ?_
-  rw [show -(N*kappa u*H)*b^2/2 = -(2*kappa u*(N*H))*b^2/4 by ring]
-  convert mul_le_mul_of_nonneg_left sh (Real.sqrt_nonneg (2*π*V)) using 1
-  ring
-  rfl
-theorem comparing {K : ℝ} (p : PathSlope.Path P Q i u c δ)
-    (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
-    (hw : w ∈ Icc (0:ℝ) 1) (R : Model (2*m)) (eq : L P Q w = F (params R))
-    (hl : 1 ≤ Real.log ((2*m:ℕ):ℝ)) (l : Real.log ((2*m:ℕ):ℝ) ≤ K*size a i)
-    (upper : size a i ≤ 1+Real.log ((2*m:ℕ):ℝ)) (hk : 0 < K)
-    (hd : d = δ/(8*K)) (h₀ : ε ≤ c*d/4) (h₁ : ε ≤ kappa u*d/4)
-    (h₂ : SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4)
-    (heps : ‖α-(centers a i:ℂ)‖ ≤ ε)
-    (hnn : 4*PathGaussian.cost 1 d (c/2) (coef u 3) (coef u 2) ^ 2 < ((2*m:ℕ):ℝ))
-    (hs : outerRate ((2*m:ℕ):ℝ) u d (coef u 2) ≤ 1/4) :
-    let n := 2*m
-    let B₁ := B (params R)
-    ‖LB B₁ (F (params R)) (p.Z w) n α -
-      logJ (L P Q w) (n*α) (p.Z w α) (δ/8/Real.log n)‖ ≤
-        4*outerRate n u d (coef u 2) := by
-  have dd := p.hd
-  have hn : (1:ℝ) ≤ ((2*m:ℕ):ℝ) := by exact_mod_cast p.hn
-  have hH := ((p.data w hw).2 i).1
-  obtain ⟨bp,bl,bu⟩ := width hl hH l upper dd hk
-  rw [← hd] at bl
-  have t : 0 < d := by rw [hd]; positivity
-  have q := PathGaussian.family p hw h bp bu
-  have hv := coef_pos p.hu 2
-  have e := nonzero q hn hH zero_le_one (by simpa using upper) t bl hv hnn
-  have cut := cut_arc p h hw R eq t bl bu h₀ h₁ h₂ heps
-  have f := weighted hn hl hH upper p.hu t bl hv
-    (x:=IB (B (params R)) (B (params R)) (2*m) (Complex.exp ∘ p.Z w) α)
-    (y:=localMass (L P Q w) (p.Z w α) (δ/8/Real.log ((2*m:ℕ):ℝ)))
-    (by simpa only [Nat.cast_mul,Nat.cast_ofNat] using cut)
-    (square q).2
-  have a := log_pair (root_nonneg _) e.le (f.trans hs)
-  dsimp only [LB,logJ]
-  rw [← eq, add_sub_add_left_eq_sub]
-  unfold scale at f
-  exact a.trans (by linarith only [f])
-def loss (N u c d : ℝ) :=
-  8*outerRate N u d (coef u 2) +
-    multiplier (c/2) (coef u 2) d (4*coef u 1/c) * rate N (c/2*d^2/4/4)
-theorem endpoints {K : ℝ} (p : PathSlope.Path P Q i u c δ)
-    (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
-    (hl : 1 ≤ Real.log ((2*m:ℕ):ℝ)) (l : Real.log ((2*m:ℕ):ℝ) ≤ K*size a i)
-    (upper : size a i ≤ 1+Real.log ((2*m:ℕ):ℝ)) (hk : 0 < K)
-    (hd : d = δ/(8*K)) (h₀ : ε ≤ c*d/4) (h₁ : ε ≤ kappa u*d/4)
-    (h₂ : SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4)
-    (heps : ‖α-(centers a i:ℂ)‖ ≤ ε)
-    (hnn : 4*PathGaussian.cost 1 d (c/2) (coef u 3) (coef u 2) ^ 2 < ((2*m:ℕ):ℝ))
-    (hs : outerRate ((2*m:ℕ):ℝ) u d (coef u 2) ≤ 1/4) :
-    let n := 2*m
-    let Z := fun v => p.Z v α
-    let A := LB (B (params P)) (F (params P)) (p.Z 0) n α
-    let D := LB (B (params Q)) (F (params Q)) (p.Z 1) n α
-    ‖D - A - (∫ w in (0:ℝ)..1, term P Q (n*α) Z (δ/8/Real.log n) w)‖ ≤ loss n u c d := by
-  subst d
-  have x := comparing p h (left_mem_Icc.mpr zero_le_one) P
-    (by ext z; simp [L,blend]) hl l upper hk rfl h₀ h₁ h₂ heps hnn hs
-  have y := comparing p h (right_mem_Icc.mpr zero_le_one) Q
-    (by ext z; simp [L,blend]) hl l upper hk rfl h₀ h₁ h₂ heps hnn hs
-  have z := PathLog.estimate p h hl l upper hk hnn
-  have t {X Y A D I : ℂ} {e r : ℝ}
-      (i : ‖X-A‖ ≤ 4*e) (j : ‖Y-D‖ ≤ 4*e) (k : ‖D-A-I‖ ≤ r) :
-      ‖Y-X-I‖ ≤ 8*e+r := by
-    rw [show Y-X-I = (Y-D)-(X-A)+(D-A-I) by ring]
-    linarith [norm_add_le ((Y-D)-(X-A)) (D-A-I),norm_sub_le (Y-D) (X-A)]
-  exact t x y z
-end
-end Coupon.PathEnds
-namespace Coupon.PathRate
-open Set Filter Metric Real PathGaussian PathBoundary PathLog PathEnds
-open ContourAnalytic SaddleArcs ConvexFamily PathSlope UniformSaddle FamilyLog LogConjugate
-open scoped Interval Topology
-noncomputable section
-theorem scaled {k : ℝ} (hk : 0 < k) (A : ℝ) :
-    Tendsto (fun N : ℝ => Real.exp (A*log N)*rate N k) atTop (𝓝 0) := by
-  have h : Tendsto (fun N : ℝ => (A+1)*(log N^2/N)) atTop (𝓝 0) := by
-    simpa using (Real.tendsto_pow_log_div_mul_add_atTop 1 0 2 one_ne_zero).const_mul (A+1)
-  apply squeeze_zero' (Eventually.of_forall fun N => by unfold rate; positivity) _
-    (tendsto_inv_atTop_zero (𝕜:=ℝ))
-  filter_upwards [eventually_gt_atTop (1:ℝ), h.eventually (gt_mem_nhds hk)] with N hn hq
-  have hp : 0 < N := by linarith
-  have hl := Real.log_pos hn
-  rw [rate,← Real.exp_add,show N⁻¹ = Real.exp (-log N) by rw [Real.exp_neg,Real.exp_log hp],
-    Real.exp_le_exp]
-  have q : (A+1)*log N^2 < k*N := by
-    rw [← div_lt_iff₀ hp, mul_div_assoc]
-    exact hq
-  rw [← sub_eq_add_neg,sub_le_iff_le_add, ← sub_le_iff_le_add',le_div_iff₀ hl]
-  linarith
-theorem outer {u d : ℝ} (hu : 0 < u) (hd : 0 < d) (V A : ℝ) :
-    Tendsto (fun N : ℝ => Real.exp (A*log N)*outerRate N u d V) atTop (𝓝 0) := by
-  have h : 0 < kappa u := by unfold kappa; positivity
-  have t := (scaled (show 0 < 2*kappa u*d^2/4/4 by positivity) A).const_mul
-    (√(2*π*V)*RelativeError.budget 1 (2*kappa u*d^2/4/2))
-  rw [mul_zero] at t
-  apply t.congr'
-  filter_upwards with N
-  unfold outerRate
-  ring
-theorem total {u c d : ℝ} (hu : 0 < u) (hc : 0 < c) (hd : 0 < d) (A : ℝ) :
-    Tendsto (fun N : ℝ => Real.exp (A*log N)*loss N u c d) atTop (𝓝 0) := by
-  have t := ((outer hu hd (coef u 2) A).const_mul 8).add
-    ((scaled (show 0 < c/2*d^2/4/4 by positivity) A).const_mul
-       (multiplier (c/2) (coef u 2) d (4*coef u 1/c)))
-  rw [mul_zero,mul_zero,add_zero] at t
-  apply t.congr'
-  filter_upwards with N
-  unfold loss
-  ring
-theorem radius {u c δ d : ℝ} (hu : 0 < u) (hc : 0 < c) (hr : 0 < δ) (hd : 0 < d) :
-    ∃ ε : ℝ, 0 < ε ∧ ε ≤ δ*c/8 ∧ ε ≤ 1 ∧ ε ≤ c*d/4 ∧ ε ≤ kappa u*d/4 ∧
-      SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4 := by
-  have k : 0 < kappa u := by unfold kappa; positivity
-  have t : Tendsto (fun x : ℝ => SaddleDecay.cost u c * x^2) (𝓝[>] 0) (𝓝 0) := by
-    have q : Tendsto (fun x : ℝ => x) (𝓝[>] 0) (𝓝 0) := nhdsWithin_le_nhds
-    simpa using (q.pow 2).const_mul (SaddleDecay.cost u c)
-  have ok (v : ℝ) (hv : 0 < v) : ∀ᶠ x in 𝓝[>] (0:ℝ), x ≤ v :=
-    eventually_nhdsWithin_of_eventually_nhds (ge_mem_nhds hv)
-  exact (show ∀ᶠ x in 𝓝[>] (0:ℝ), 0 < x ∧ x ≤ δ*c/8 ∧ x ≤ 1 ∧ x ≤ c*d/4 ∧
-      x ≤ kappa u*d/4 ∧ SaddleDecay.cost u c * x^2 ≤ kappa u*d^2/4 from
-    (show ∀ᶠ x in 𝓝[>] (0:ℝ), 0 < x from self_mem_nhdsWithin).and ((ok _ (by positivity)).and ((ok _ one_pos).and
-      ((ok _ (by positivity)).and ((ok _ (by positivity)).and
-      (t.eventually (ge_mem_nhds (by positivity)))))))).exists
-def discrepancy {m : ℕ} {P Q : Model (2*m)} {u c δ a : ℝ} {i : Ici a}
-    (p : PathSlope.Path P Q i u c δ) (α : ℂ) :=
-  let n := 2*m
-  LB (B (params Q)) (F (params Q)) (p.Z 1) n α -
-    LB (B (params P)) (F (params P)) (p.Z 0) n α -
-    (∫ w in (0:ℝ)..1, term P Q (n*α) (fun v => p.Z v α) (δ/8/Real.log n) w)
-theorem uniform {a K u c δ : ℝ} (hu : 0 < u) (hc : 0 < c) (hr : 0 < δ)
-    (hk : 0 < K) (J : ℕ) :
-    ∃ ε : ℝ, 0 < ε ∧ ∀ η : ℝ, 0 < η →
-      ∀ᶠ N : ℝ in atTop, ∀ m : ℕ, ((2*m:ℕ):ℝ) = N →
-      ∀ (P Q : Model (2*m)) (i : Ici a) (p : PathSlope.Path P Q i u c δ),
-      Real.log N ≤ K*size a i → size a i ≤ 1+Real.log N →
-      ∀ α ∈ ball (centers a i:ℂ) ε, ∀ j : ℕ, j ≤ J →
-      ‖Complex.exp (j*α) * discrepancy p α‖ < η := by
-  let d := δ/(8*K)
-  have hd : 0 < d := by unfold d; positivity
-  obtain ⟨ε,hε,s,w,x,y,z⟩ := radius hu hc hr hd
-  refine ⟨ε,hε,?_⟩
-  intro η hη
-  have low : Tendsto (fun N => outerRate N u d (coef u 2)) atTop (𝓝 0) := by
-    simpa using outer hu hd (coef u 2) 0
-  filter_upwards [Real.tendsto_log_atTop.eventually (eventually_ge_atTop 1),
-     (total hu hc hd (2*J)).eventually (gt_mem_nhds hη),
-     low.eventually (ge_mem_nhds (by norm_num : (0:ℝ) < 1/4)),
-     eventually_gt_atTop (4*PathGaussian.cost 1 d (c/2) (coef u 3) (coef u 2)^2)]
-    with N hl ht hs hn
-  intro m hm P Q i p l upper α h j hj
-  subst N
-  have b := ball_subset_ball s h
-  rw [mem_ball,dist_eq_norm] at h
-  have q := endpoints p b hl l upper hk rfl x y z h.le hn hs
-  rw [norm_mul,Complex.norm_exp,Complex.mul_re,Complex.natCast_re,Complex.natCast_im,zero_mul,sub_zero]
-  apply lt_of_le_of_lt _ ht
-  apply mul_le_mul _ q (norm_nonneg _) (Real.exp_pos _).le
-  apply Real.exp_le_exp.mpr
-  have t := (Complex.re_le_norm _).trans h.le
-  rw [Complex.sub_re,Complex.ofReal_re] at t
-  unfold size at upper
-  unfold centers at t
-  have r : (j:ℝ) ≤ J := by exact_mod_cast hj
-  linarith [mul_le_mul_of_nonneg_left (show α.re ≤ 2*Real.log ((2*m:ℕ):ℝ) by linarith)
-    (show (0:ℝ) ≤ j by positivity),mul_le_mul_of_nonneg_right r (show 0 ≤ Real.log ((2*m:ℕ):ℝ) by linarith)]
-end
-end Coupon.PathRate
 namespace Coupon.PathMode
 open Set Filter Metric Real PathAverage UniformSaddle PathGaussian PathDerivative PathSlope ConvexFamily
 open scoped Topology Interval
@@ -7751,6 +7475,282 @@ theorem rest_bound {K : ℝ} (a : ℝ) (hu : 0 < u) (hd : 0 < δ) (hr : δ ≤ 1
   exact remainder p hw z hb bu (e P Q p w hw α z) s q.le j hj
 end
 end Coupon.PathWeight
+namespace Coupon.PathEnds
+open Set Metric Real PathGaussian PathBoundary PathLog
+open ContourAnalytic SaddleArcs ConvexFamily PathSlope UniformSaddle FamilyLog LogConjugate
+open scoped Interval
+noncomputable section
+theorem log_pair {x y q : ℂ} (hq : 0 ≤ q.re)
+    (hy : ‖y*q-1‖ ≤ 1/2) (he : ‖x-y‖*‖q‖ ≤ 1/4) :
+    ‖Complex.log x - Complex.log y‖ ≤ 4*‖q‖*‖x-y‖ := by
+  let f (s : ℝ) := y + s*(x-y)
+  have z (s : ℝ) (hs : s ∈ Icc (0:ℝ) 1) : ‖f s*q - 1‖ ≤ 3/4 := by
+    rw [show f s*q - 1 = y*q - 1 + s*((x-y)*q) by unfold f; ring]
+    apply (norm_add_le _ _).trans
+    rw [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hs.1,norm_mul]
+    linarith [mul_le_of_le_one_left (mul_nonneg (norm_nonneg (x-y)) (norm_nonneg q)) hs.2]
+  have ne (s : ℝ) (hs : s ∈ Icc (0:ℝ) 1) : f s ∈ Complex.slitPlane :=
+    slit_of_relative hq ((z s hs).trans_lt (by norm_num))
+  have h (s : ℝ) (hs : s ∈ Icc (0:ℝ) 1) :
+      HasDerivWithinAt (fun t => Complex.log (f t)) ((f s)⁻¹*(x-y)) (Icc (0:ℝ) 1) s := by
+    have a : HasDerivAt f (x-y) s := by
+      simpa only [Complex.ofReal_one, one_mul] using (((hasDerivAt_id' s).ofReal_comp.mul_const (x-y)).const_add y)
+    exact ((Complex.hasDerivAt_log (ne s hs)).comp s a).hasDerivWithinAt
+  have bound (s : ℝ) (hs : s ∈ Ico (0:ℝ) 1) :
+      ‖(f s)⁻¹*(x-y)‖ ≤ 4*‖q‖*‖x-y‖ := by
+    rw [norm_mul,norm_inv]
+    apply mul_le_mul_of_nonneg_right _ (norm_nonneg _)
+    have b := Ico_subset_Icc_self hs
+    rw [inv_le_iff_one_le_mul₀ (norm_pos_iff.mpr (Complex.slitPlane_ne_zero (ne s b)))]
+    have l := norm_sub_norm_le (1:ℂ) (f s*q)
+    rw [norm_one,norm_mul,norm_sub_rev] at l
+    linarith [z s b]
+  simpa [f] using norm_image_sub_le_of_norm_deriv_le_segment_01' h bound
+def kappa (u : ℝ) := (u/2)/(8*π^2)
+variable {a u c δ d ε b : ℝ} {i : Ici a} {m : ℕ} {P Q : Model (2*m)}
+  {α : ℂ} {w : ℝ}
+theorem cut_arc (p : PathSlope.Path P Q i u c δ) (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    (hw : w ∈ Icc (0:ℝ) 1) (R : Model (2*m)) (eq : L P Q w = F (params R))
+    (hd : 0 < d) (bl : d/size a i ≤ b) (bu : b ≤ δ/(4*size a i))
+    (h₀ : ε ≤ c*d/4) (h₁ : ε ≤ kappa u*d/4)
+    (h₂ : SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4)
+    (heps : ‖α-(centers a i:ℂ)‖ ≤ ε) :
+    ‖IB (B (params R)) (B (params R)) (2*m) (Complex.exp ∘ p.Z w) α -
+       localMass (L P Q w) (p.Z w α) b‖ ≤
+      Real.exp (-(2*(m:ℝ)*kappa u*size a i)*b^2/2) := by
+  have hn := p.hn
+  have hm : 0 < m := by omega
+  have hu := p.hu
+  have hc := p.hc
+  have hr := p.hr
+  have dd := p.hd
+  have ha := params_bounds R
+  have hl : (params R).length ≤ 2*m := by rw [params_length];omega
+  obtain ⟨s,r,hp,hj,er⟩ := OuterIntegral.representation R.l R.g R.even hm R.size_eq (params_product R)
+  obtain ⟨q,lb,ub,_,_,data⟩ := (p.data w hw).2 i
+  obtain ⟨_,_,_,_,hi,_⟩ := data α (ball_subset_ball
+    (by linarith [show 0 < δ*c by positivity] : δ*c/8 ≤ δ*c/2) h)
+  have hs : 0 < size a i := by linarith
+  have hu' : Real.exp (p.X w i) ≤ 2*size a i := ub.trans (by unfold centers size;linarith)
+  have step : δ/(4*size a i) < 1/64 := by rw [div_lt_iff₀ (by positivity)]; linarith
+  have hz : ‖p.Z w α-(p.X w i:ℂ)‖ < 1/64 := by
+    have a' := (data_point p hw h).1
+    rw [mem_ball,dist_eq_norm] at a'
+    exact a'.trans step
+  have eq' : deriv (F (params R)) (p.Z w α) = ((2*m:ℕ):ℂ)*α :=
+    eq ▸ (data_point p hw h).2.1
+  have hi' := hi.trans (div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left heps
+    (by norm_num : (0:ℝ) ≤ 2)) (by positivity))
+  have a' : |α.im| ≤ ε := by
+    simpa using (Complex.abs_im_le_norm (α-(centers a i:ℂ))).trans heps
+  let f := integrand (B (params R)) (B (params R)) (fun β => Complex.exp (p.Z w β)) (2*m) α
+  have hf : Continuous f := by
+    have hB := (entire (params R)).continuous
+    unfold f integrand rotation ContourAnalytic.phase
+    exact ((hB.comp (continuous_const.mul (by fun_prop))).div_const _).mul (by fun_prop)
+  have bp : 0 < b := lt_of_lt_of_le (by positivity) bl
+  have small := bu.trans_lt step
+  have k : 0 < kappa u := by unfold kappa; positivity
+  have out := OuterIntegral.decay hf bp.le (by linarith [Real.two_le_pi])
+    (show 0 ≤ 2*(m:ℝ)*kappa u*size a i by positivity)
+    (fun θ ht ht' => by
+      have t := (div_le_iff₀' hs).mp (bl.trans ht)
+      simpa only [neg_mul, f, kappa] using
+        OuterIntegral.self_bound hu hc q lb hu' ha hl hz hi' a' hd h₀ h₁ h₂ t ht' s r hp hj er)
+  have j : (∫ θ in -b..b, f θ) / (2*(π:ℂ)) = localMass (L P Q w) (p.Z w α) b := by
+    rw [eq,localMass]
+    congr 1
+    apply intervalIntegral.integral_congr
+    intro θ hθ
+    rw [uIcc_of_le (by linarith : -b ≤ b)] at hθ
+    exact exact_phase _ ha hz eq' θ ((abs_le.mpr hθ).trans_lt small)
+  rw [j] at out
+  rw [IB,one_div,mul_comm,← div_eq_mul_inv]
+  exact out
+def outerRate (N u d V : ℝ) :=
+  √(2*π*V) * (RelativeError.budget 1 (2*kappa u*d^2/4/2) *
+    rate N (2*kappa u*d^2/4/4))
+theorem weighted {N H V : ℝ} {x y q : ℂ}
+    (hn : 1 ≤ N) (hl : 1 ≤ Real.log N) (hh : 1 ≤ H) (h : H ≤ 1+Real.log N)
+    (hu : 0 < u) (hd : 0 < d) (hb : d/H ≤ b) (hv : 0 < V)
+    (he : ‖x-y‖ ≤ Real.exp (-(N*kappa u*H)*b^2/2)) (hq : ‖q^2‖ ≤ 2*π*V*(N*H)) :
+    ‖x-y‖*‖q‖ ≤ outerRate N u d V := by
+  have hp : 0 < kappa u := by unfold kappa; positivity
+  have sh := shrink hn hl hh h (show 0 < 2*kappa u by positivity) hd hb
+  have s : ‖q‖ ≤ √(2*π*V)*√(N*H) := by
+    rw [← Real.sqrt_mul (show 0 ≤ 2*π*V by positivity)]
+    apply Real.le_sqrt_of_sq_le
+    rwa [norm_pow] at hq
+  refine (mul_le_mul he s (by positivity) (by positivity)).trans ?_
+  rw [show -(N*kappa u*H)*b^2/2 = -(2*kappa u*(N*H))*b^2/4 by ring]
+  convert mul_le_mul_of_nonneg_left sh (Real.sqrt_nonneg (2*π*V)) using 1
+  ring
+  rfl
+theorem comparing {K : ℝ} (p : PathSlope.Path P Q i u c δ)
+    (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    (hw : w ∈ Icc (0:ℝ) 1) (R : Model (2*m)) (eq : L P Q w = F (params R))
+    (hl : 1 ≤ Real.log ((2*m:ℕ):ℝ)) (l : Real.log ((2*m:ℕ):ℝ) ≤ K*size a i)
+    (upper : size a i ≤ 1+Real.log ((2*m:ℕ):ℝ)) (hk : 0 < K)
+    (hd : d = δ/(8*K)) (h₀ : ε ≤ c*d/4) (h₁ : ε ≤ kappa u*d/4)
+    (h₂ : SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4)
+    (heps : ‖α-(centers a i:ℂ)‖ ≤ ε)
+    (hnn : 4*PathGaussian.cost 1 d (c/2) (coef u 3) (coef u 2) ^ 2 < ((2*m:ℕ):ℝ))
+    (hs : outerRate ((2*m:ℕ):ℝ) u d (coef u 2) ≤ 1/4) :
+    let n := 2*m
+    let B₁ := B (params R)
+    ‖LB B₁ (F (params R)) (p.Z w) n α -
+      logJ (L P Q w) (n*α) (p.Z w α) (δ/8/Real.log n)‖ ≤
+        4*outerRate n u d (coef u 2) := by
+  have dd := p.hd
+  have hn : (1:ℝ) ≤ ((2*m:ℕ):ℝ) := by exact_mod_cast p.hn
+  have hH := ((p.data w hw).2 i).1
+  obtain ⟨bp,bl,bu⟩ := width hl hH l upper dd hk
+  rw [← hd] at bl
+  have t : 0 < d := by rw [hd]; positivity
+  have q := PathGaussian.family p hw h bp bu
+  have hv := coef_pos p.hu 2
+  have e := nonzero q hn hH zero_le_one (by simpa using upper) t bl hv hnn
+  have cut := cut_arc p h hw R eq t bl bu h₀ h₁ h₂ heps
+  have f := weighted hn hl hH upper p.hu t bl hv
+    (x:=IB (B (params R)) (B (params R)) (2*m) (Complex.exp ∘ p.Z w) α)
+    (y:=localMass (L P Q w) (p.Z w α) (δ/8/Real.log ((2*m:ℕ):ℝ)))
+    (by simpa only [Nat.cast_mul,Nat.cast_ofNat] using cut)
+    (square q).2
+  have a := log_pair (root_nonneg _) e.le (f.trans hs)
+  dsimp only [LB,logJ]
+  rw [← eq, add_sub_add_left_eq_sub]
+  unfold scale at f
+  exact a.trans (by linarith only [f])
+def loss (N u c d : ℝ) :=
+  8*outerRate N u d (coef u 2) +
+    multiplier (c/2) (coef u 2) d (4*coef u 1/c) * rate N (c/2*d^2/4/4)
+theorem endpoints {K : ℝ} (p : PathSlope.Path P Q i u c δ)
+    (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    (hl : 1 ≤ Real.log ((2*m:ℕ):ℝ)) (l : Real.log ((2*m:ℕ):ℝ) ≤ K*size a i)
+    (upper : size a i ≤ 1+Real.log ((2*m:ℕ):ℝ)) (hk : 0 < K)
+    (hd : d = δ/(8*K)) (h₀ : ε ≤ c*d/4) (h₁ : ε ≤ kappa u*d/4)
+    (h₂ : SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4)
+    (heps : ‖α-(centers a i:ℂ)‖ ≤ ε)
+    (hnn : 4*PathGaussian.cost 1 d (c/2) (coef u 3) (coef u 2) ^ 2 < ((2*m:ℕ):ℝ))
+    (hs : outerRate ((2*m:ℕ):ℝ) u d (coef u 2) ≤ 1/4) :
+    let n := 2*m
+    let Z := fun v => p.Z v α
+    let A := LB (B (params P)) (F (params P)) (p.Z 0) n α
+    let D := LB (B (params Q)) (F (params Q)) (p.Z 1) n α
+    ‖D - A - (∫ w in (0:ℝ)..1, term P Q (n*α) Z (δ/8/Real.log n) w)‖ ≤ loss n u c d := by
+  subst d
+  have x := comparing p h (left_mem_Icc.mpr zero_le_one) P
+    (by ext z; simp [L,blend]) hl l upper hk rfl h₀ h₁ h₂ heps hnn hs
+  have y := comparing p h (right_mem_Icc.mpr zero_le_one) Q
+    (by ext z; simp [L,blend]) hl l upper hk rfl h₀ h₁ h₂ heps hnn hs
+  have z := PathLog.estimate p h hl l upper hk hnn
+  have t {X Y A D I : ℂ} {e r : ℝ}
+      (i : ‖X-A‖ ≤ 4*e) (j : ‖Y-D‖ ≤ 4*e) (k : ‖D-A-I‖ ≤ r) :
+      ‖Y-X-I‖ ≤ 8*e+r := by
+    rw [show Y-X-I = (Y-D)-(X-A)+(D-A-I) by ring]
+    linarith [norm_add_le ((Y-D)-(X-A)) (D-A-I),norm_sub_le (Y-D) (X-A)]
+  exact t x y z
+end
+end Coupon.PathEnds
+namespace Coupon.PathRate
+open Set Filter Metric Real PathGaussian PathBoundary PathLog PathEnds
+open ContourAnalytic SaddleArcs ConvexFamily PathSlope UniformSaddle FamilyLog LogConjugate
+open scoped Interval Topology
+noncomputable section
+theorem scaled {k : ℝ} (hk : 0 < k) (A : ℝ) :
+    Tendsto (fun N : ℝ => Real.exp (A*log N)*rate N k) atTop (𝓝 0) := by
+  have h : Tendsto (fun N : ℝ => (A+1)*(log N^2/N)) atTop (𝓝 0) := by
+    simpa using (Real.tendsto_pow_log_div_mul_add_atTop 1 0 2 one_ne_zero).const_mul (A+1)
+  apply squeeze_zero' (Eventually.of_forall fun N => by unfold rate; positivity) _
+    (tendsto_inv_atTop_zero (𝕜:=ℝ))
+  filter_upwards [eventually_gt_atTop (1:ℝ), h.eventually (gt_mem_nhds hk)] with N hn hq
+  have hp : 0 < N := by linarith
+  have hl := Real.log_pos hn
+  rw [rate,← Real.exp_add,show N⁻¹ = Real.exp (-log N) by rw [Real.exp_neg,Real.exp_log hp],
+    Real.exp_le_exp]
+  have q : (A+1)*log N^2 < k*N := by
+    rw [← div_lt_iff₀ hp, mul_div_assoc]
+    exact hq
+  rw [← sub_eq_add_neg,sub_le_iff_le_add, ← sub_le_iff_le_add',le_div_iff₀ hl]
+  linarith
+theorem outer {u d : ℝ} (hu : 0 < u) (hd : 0 < d) (V A : ℝ) :
+    Tendsto (fun N : ℝ => Real.exp (A*log N)*outerRate N u d V) atTop (𝓝 0) := by
+  have h : 0 < kappa u := by unfold kappa; positivity
+  have t := (scaled (show 0 < 2*kappa u*d^2/4/4 by positivity) A).const_mul
+    (√(2*π*V)*RelativeError.budget 1 (2*kappa u*d^2/4/2))
+  rw [mul_zero] at t
+  apply t.congr'
+  filter_upwards with N
+  unfold outerRate
+  ring
+theorem total {u c d : ℝ} (hu : 0 < u) (hc : 0 < c) (hd : 0 < d) (A : ℝ) :
+    Tendsto (fun N : ℝ => Real.exp (A*log N)*loss N u c d) atTop (𝓝 0) := by
+  have t := ((outer hu hd (coef u 2) A).const_mul 8).add
+    ((scaled (show 0 < c/2*d^2/4/4 by positivity) A).const_mul
+       (multiplier (c/2) (coef u 2) d (4*coef u 1/c)))
+  rw [mul_zero,mul_zero,add_zero] at t
+  apply t.congr'
+  filter_upwards with N
+  unfold loss
+  ring
+theorem radius {u c δ d : ℝ} (hu : 0 < u) (hc : 0 < c) (hr : 0 < δ) (hd : 0 < d) :
+    ∃ ε : ℝ, 0 < ε ∧ ε ≤ δ*c/8 ∧ ε ≤ 1 ∧ ε ≤ c*d/4 ∧ ε ≤ kappa u*d/4 ∧
+      SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4 := by
+  have k : 0 < kappa u := by unfold kappa; positivity
+  have t : Tendsto (fun x : ℝ => SaddleDecay.cost u c * x^2) (𝓝[>] 0) (𝓝 0) := by
+    have q : Tendsto (fun x : ℝ => x) (𝓝[>] 0) (𝓝 0) := nhdsWithin_le_nhds
+    simpa using (q.pow 2).const_mul (SaddleDecay.cost u c)
+  have ok (v : ℝ) (hv : 0 < v) : ∀ᶠ x in 𝓝[>] (0:ℝ), x ≤ v :=
+    eventually_nhdsWithin_of_eventually_nhds (ge_mem_nhds hv)
+  exact (show ∀ᶠ x in 𝓝[>] (0:ℝ), 0 < x ∧ x ≤ δ*c/8 ∧ x ≤ 1 ∧ x ≤ c*d/4 ∧
+      x ≤ kappa u*d/4 ∧ SaddleDecay.cost u c * x^2 ≤ kappa u*d^2/4 from
+    (show ∀ᶠ x in 𝓝[>] (0:ℝ), 0 < x from self_mem_nhdsWithin).and ((ok _ (by positivity)).and ((ok _ one_pos).and
+      ((ok _ (by positivity)).and ((ok _ (by positivity)).and
+      (t.eventually (ge_mem_nhds (by positivity)))))))).exists
+def discrepancy {m : ℕ} {P Q : Model (2*m)} {u c δ a : ℝ} {i : Ici a}
+    (p : PathSlope.Path P Q i u c δ) (α : ℂ) :=
+  let n := 2*m
+  LB (B (params Q)) (F (params Q)) (p.Z 1) n α -
+    LB (B (params P)) (F (params P)) (p.Z 0) n α -
+    (∫ w in (0:ℝ)..1, term P Q (n*α) (fun v => p.Z v α) (δ/8/Real.log n) w)
+theorem uniform {a K u c δ : ℝ} (hu : 0 < u) (hc : 0 < c) (hr : 0 < δ)
+    (hk : 0 < K) (J : ℕ) :
+    ∃ ε : ℝ, 0 < ε ∧ ∀ η : ℝ, 0 < η →
+      ∀ᶠ N : ℝ in atTop, ∀ m : ℕ, ((2*m:ℕ):ℝ) = N →
+      ∀ (P Q : Model (2*m)) (i : Ici a) (p : PathSlope.Path P Q i u c δ),
+      Real.log N ≤ K*size a i → size a i ≤ 1+Real.log N →
+      ∀ α ∈ ball (centers a i:ℂ) ε, ∀ j : ℕ, j ≤ J →
+      ‖Complex.exp (j*α) * discrepancy p α‖ < η := by
+  let d := δ/(8*K)
+  have hd : 0 < d := by unfold d; positivity
+  obtain ⟨ε,hε,s,w,x,y,z⟩ := radius hu hc hr hd
+  refine ⟨ε,hε,?_⟩
+  intro η hη
+  have low : Tendsto (fun N => outerRate N u d (coef u 2)) atTop (𝓝 0) := by
+    simpa using outer hu hd (coef u 2) 0
+  filter_upwards [Real.tendsto_log_atTop.eventually (eventually_ge_atTop 1),
+     (total hu hc hd (2*J)).eventually (gt_mem_nhds hη),
+     low.eventually (ge_mem_nhds (by norm_num : (0:ℝ) < 1/4)),
+     eventually_gt_atTop (4*PathGaussian.cost 1 d (c/2) (coef u 3) (coef u 2)^2)]
+    with N hl ht hs hn
+  intro m hm P Q i p l upper α h j hj
+  subst N
+  have b := ball_subset_ball s h
+  rw [mem_ball,dist_eq_norm] at h
+  have q := endpoints p b hl l upper hk rfl x y z h.le hn hs
+  rw [norm_mul,Complex.norm_exp,Complex.mul_re,Complex.natCast_re,Complex.natCast_im,zero_mul,sub_zero]
+  apply lt_of_le_of_lt _ ht
+  apply mul_le_mul _ q (norm_nonneg _) (Real.exp_pos _).le
+  apply Real.exp_le_exp.mpr
+  have t := (Complex.re_le_norm _).trans h.le
+  rw [Complex.sub_re,Complex.ofReal_re] at t
+  unfold size at upper
+  unfold centers at t
+  have r : (j:ℝ) ≤ J := by exact_mod_cast hj
+  linarith [mul_le_mul_of_nonneg_left (show α.re ≤ 2*Real.log ((2*m:ℕ):ℝ) by linarith)
+    (show (0:ℝ) ≤ j by positivity),mul_le_mul_of_nonneg_right r (show 0 ≤ Real.log ((2*m:ℕ):ℝ) by linarith)]
+end
+end Coupon.PathRate
 namespace Coupon.PathScale
 open Real Set Filter Metric MeasureTheory PathGaussian PathDerivative PathSlope PathMode
 open UniformSaddle ConvexFamily PathAssembly PathGap PathLog PathWeight
@@ -7960,3 +7960,672 @@ theorem limits {a K u c δ : ℝ} (hu : 0 < u) (hc : 0 < c) (hd : 0 < δ)
     (first k lead)).trans_lt (by linarith [bnd.2])
 end
 end Coupon.PathUniform
+namespace Coupon.PathHol
+open Real Set Metric Filter MeasureTheory
+open scoped Topology Interval ComplexConjugate
+noncomputable section
+variable {U : Set ℂ} {F : ℂ → ℝ → ℂ} {a b : ℝ}
+theorem measurable_derivative (hU : IsOpen U)
+    (cf : ∀ z ∈ U, ContinuousOn (F z) [[a,b]])
+    (df : ∀ t ∈ [[a,b]], DifferentiableOn ℂ (fun z => F z t) U)
+    {x : ℂ} (hx : x ∈ U) :
+    AEStronglyMeasurable (fun t => deriv (fun z => F z t) x) (volume.restrict (Ι a b)) := by
+  classical
+  let G (z : ℂ) (t : ℝ) := if z ∈ U then slope (fun v => F v t) x z else (0:ℂ)
+  apply aestronglyMeasurable_of_tendsto_ae (𝓝[≠] x) (f:=G)
+  · intro z
+    have c : ContinuousOn (G z) [[a,b]] := by
+      by_cases h : z ∈ U
+      · simp only [G,ite_eq_left h,slope_def_field]
+        exact ((cf z h).sub (cf x hx)).div_const _
+      · simp only [G,ite_eq_right h]
+        exact continuousOn_const
+    have l : IntervalIntegrable (G z) volume a b := c.intervalIntegrable
+    exact (intervalIntegrable_iff.mp l).aestronglyMeasurable
+  · filter_upwards [ae_restrict_mem measurableSet_uIoc] with t ht
+    have d := ((df t (uIoc_subset_uIcc ht)).differentiableAt (hU.mem_nhds hx)).hasDerivAt
+    apply (hasDerivAt_iff_tendsto_slope.mp d).congr'
+    filter_upwards [mem_nhdsWithin_of_mem_nhds (hU.mem_nhds hx)] with z hz
+    simp only [G,ite_eq_left hz]
+theorem analytic (hU : IsOpen U)
+    (cf : ∀ z ∈ U, ContinuousOn (F z) [[a,b]])
+    (df : ∀ t ∈ [[a,b]], DifferentiableOn ℂ (fun z => F z t) U)
+    (bound : ∀ x ∈ U, ∃ R C : ℝ, 0 < R ∧ closedBall x R ⊆ U ∧
+      ∀ z ∈ closedBall x R, ∀ t ∈ [[a,b]], ‖F z t‖ ≤ C) :
+    AnalyticOnNhd ℂ (fun z => ∫ t in a..b, F z t) U := by
+  apply DifferentiableOn.analyticOnNhd _ hU
+  intro x hx
+  obtain ⟨R,C,hR,sub,h⟩ := bound x hx
+  let D (z : ℂ) (t : ℝ) := deriv (fun w => F w t) z
+  have hi (z : ℂ) (hz : z ∈ U) : IntervalIntegrable (F z) volume a b := (cf z hz).intervalIntegrable
+  have hρ := half_pos hR
+  have q (z : ℂ) (hz : z ∈ closedBall x (R/2)) : closedBall z (R/2) ⊆ closedBall x R := by
+    intro y hy
+    rw [mem_closedBall] at hz hy ⊢
+    linarith [dist_triangle y z x]
+  have d (t : ℝ) (ht : t ∈ [[a,b]]) (z : ℂ) (hz : z ∈ closedBall x (R/2)) :
+      ‖D z t‖ ≤ C/(R/2) := by
+    apply Complex.norm_deriv_le_of_forall_mem_sphere_norm_le hρ
+      ((df t ht).diffContOnCl_ball ((q z hz).trans sub))
+    exact fun y hy => h y (q z hz (sphere_subset_closedBall hy)) t ht
+  have k : IntervalIntegrable (D x) volume a b ∧
+      HasDerivAt (fun z => ∫ t in a..b, F z t) (∫ t in a..b, D x t) x := by
+    apply intervalIntegral.hasDerivAt_integral_of_dominated_loc_of_deriv_le
+      (bound:=fun _ => C/(R/2)) (F':=D) (closedBall_mem_nhds x hρ)
+    · filter_upwards [hU.mem_nhds hx] with z hz
+      exact (intervalIntegrable_iff.mp (hi z hz)).aestronglyMeasurable
+    · exact hi _ hx
+    · exact measurable_derivative hU cf df hx
+    · exact Eventually.of_forall fun t ht => d t (uIoc_subset_uIcc ht)
+    · exact intervalIntegrable_const
+    · exact Eventually.of_forall fun t ht z hz => ((df t (uIoc_subset_uIcc ht)).differentiableAt
+        (hU.mem_nhds (sub (q z hz (mem_closedBall_self hρ.le))))).hasDerivAt
+  exact k.2.differentiableAt.differentiableWithinAt
+theorem rectangle (hU : IsOpen U)
+    (cf : ContinuousOn (Function.uncurry F) (U ×ˢ [[a,b]]))
+    (df : ∀ t ∈ [[a,b]], DifferentiableOn ℂ (fun z => F z t) U) :
+    AnalyticOnNhd ℂ (fun z => ∫ t in a..b, F z t) U := by
+  apply analytic hU (fun z hz => cf.uncurry_left z hz) df
+  intro x hx
+  obtain ⟨R,hR,sub⟩ := nhds_basis_closedBall.mem_iff.mp (hU.mem_nhds hx)
+  have h : closedBall x R ×ˢ [[a,b]] ⊆ U ×ˢ [[a,b]] := fun _ p => ⟨sub p.1,p.2⟩
+  obtain ⟨C,t⟩ := ((isCompact_closedBall x R).prod isCompact_uIcc).exists_bound_of_continuousOn
+    (cf.mono h)
+  exact ⟨R,C,hR,sub,fun z hz v hv => t (z,v) ⟨hz,hv⟩⟩
+open ConvexFamily UniformSaddle PathSlope PathGaussian PathDerivative PathWeight
+variable {u c δ r : ℝ} {n : ℕ} {P Q : Model n} {i : Ici a}
+  (p : PathSlope.Path P Q i u c δ) {w : ℝ}
+theorem theta (hw : w ∈ Icc (0:ℝ) 1)
+    {α : ℂ} (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    (hb : 0 < b) (bd : b ≤ δ/(4*size a i)) {θ : ℝ} (hθ : θ ∈ [[-b,b]]) :
+    p.Z w α + Complex.I*θ ∈ ball (p.X w i:ℂ) (1/16) := by
+  have hs := ((p.data w hw).2 i).1
+  have q : δ/(4*size a i) ≤ 1/32 := by
+    rw [div_le_iff₀ (show 0 < 4*size a i by linarith)]
+    linarith [p.hr]
+  rw [uIcc_of_le (by linarith : -b ≤ b)] at hθ
+  rw [mem_ball,dist_eq_norm,add_sub_right_comm]
+  apply (norm_add_le _ _).trans_lt
+  rw [norm_mul, Complex.norm_I, one_mul, Complex.norm_real, Real.norm_eq_abs]
+  linarith [local_small p hw h,abs_le.mpr hθ]
+theorem complex_branch (hw : w ∈ Icc (0:ℝ) 1) (hr : r ≤ δ*c/8) :
+    AnalyticOnNhd ℂ (p.Z w) (ball (centers a i:ℂ) r) := by
+  have hd := p.hd
+  have hc := p.hc
+  exact (p.data w hw).1.mono (fun _ h => mem_iUnion.mpr ⟨i,ball_subset_ball
+    (by linarith [show 0 < δ*c by positivity] : r ≤ δ*c/2) h⟩)
+def integrand (P Q : Model n) (w : ℝ) (Z G : ℂ → ℂ) (α : ℂ) (θ : ℝ) :=
+  raw (L P Q w) (n*α) (Z α) θ * G (Z α + Complex.I*θ)
+theorem local_int (hw : w ∈ Icc (0:ℝ) 1) (hr : r ≤ δ*c/8)
+    (hb : 0 < b) (bd : b ≤ δ/(4*size a i))
+    {G : ℂ → ℂ} (hg : DifferentiableOn ℂ G (ball (p.X w i:ℂ) (1/16))) :
+    AnalyticOnNhd ℂ (fun α => ∫ θ in -b..b, integrand P Q w (p.Z w) G α θ)
+      (ball (centers a i:ℂ) r) := by
+  have f := ConvexFamily.hol w (params_bounds P) (params_bounds Q) (p.X w i)
+  have z := complex_branch p hw hr
+  let T (x : ℂ × ℝ) := p.Z w x.1 + Complex.I*x.2
+  let E := ball (centers a i:ℂ) r ×ˢ [[-b,b]]
+  have l : MapsTo T E (ball (p.X w i:ℂ) (1/16)) :=
+    fun _ hx => theta p hw (ball_subset_ball hr hx.1) hb bd hx.2
+  apply rectangle isOpen_ball
+  · have proj : MapsTo Prod.fst E (ball (centers a i:ℂ) r) := fun _ hx => hx.1
+    have j : ContinuousOn T E :=
+      (z.continuousOn.comp continuous_fst.continuousOn proj).add
+        (continuousOn_const.mul (Complex.continuous_ofReal.comp continuous_snd).continuousOn)
+    exact ((f.continuousOn.comp j l).sub ((continuousOn_const.mul
+      continuous_fst.continuousOn).mul j)).cexp.mul (hg.continuousOn.comp j l)
+  · intro θ hθ α hα
+    have h : p.Z w α + Complex.I*θ ∈ ball (p.X w i:ℂ) (1/16) := theta p hw (ball_subset_ball hr hα) hb bd hθ
+    have dz := (z α hα).differentiableAt.add_const (Complex.I*θ)
+    have df := (f.differentiableAt (isOpen_ball.mem_nhds h)).comp α dz
+    have dg := (hg.differentiableAt (isOpen_ball.mem_nhds h)).comp α dz
+    exact ((df.sub ((differentiableAt_id.const_mul (n:ℂ)).mul dz)).cexp.mul dg).differentiableWithinAt
+theorem J_analytic (hw : w ∈ Icc (0:ℝ) 1) (hr : r ≤ δ*c/8)
+    (hb : 0 < b) (bd : b ≤ δ/(4*size a i)) :
+    AnalyticOnNhd ℂ (fun α => J (L P Q w) (n*α) (p.Z w α) b)
+      (ball (centers a i:ℂ) r) := by
+  have v := local_int p hw hr hb bd (G:=fun _ => 1) (differentiableOn_const _)
+  simp only [integrand,mul_one] at v
+  exact fun z hz => (v z hz).div analyticAt_const (by exact_mod_cast (show (2:ℝ)*π ≠ 0 by positivity))
+theorem entry_analytic (hw : w ∈ Icc (0:ℝ) 1) (hr : r ≤ δ*c/8)
+    (hb : 0 < b) (bd : b ≤ δ/(4*size a i))
+    (ne : ∀ α ∈ ball (centers a i:ℂ) r, J (L P Q w) (n*α) (p.Z w α) b ≠ 0)
+    {G : ℂ → ℂ} (hg : DifferentiableOn ℂ G (ball (p.X w i:ℂ) (1/16))) :
+    AnalyticOnNhd ℂ (fun α => entry P Q G α (fun v => p.Z v α) b w)
+      (ball (centers a i:ℂ) r) := by
+  intro z hz
+  have d := local_int p hw hr hb bd hg z hz
+  have t := J_analytic p hw hr hb bd z hz
+  have a : (2:ℂ)*π ≠ 0 := by exact_mod_cast (show (2:ℝ)*π ≠ 0 by positivity)
+  exact (d.div analyticAt_const a).div t (ne z hz)
+def Valid (C : ℝ) (G : ℂ → ℂ) :=
+  ∀ z : ℂ, 12 ≤ (Complex.exp z).re → AnalyticAt ℂ G z ∧ ‖G z‖ ≤ C
+structure Good (p : PathSlope.Path P Q i u c δ) (r b : ℝ) : Prop where
+  hP : P.l = 0
+  hQ : Q.l = 0
+  hr : r ≤ δ*c/8
+  ht : 16 ≤ u*size a i
+  hb : 0 < b
+  bd : b ≤ δ/(4*size a i)
+  e : ∀ w ∈ Icc (0:ℝ) 1, ∀ α ∈ ball (centers a i:ℂ) r,
+    ‖localMass (L P Q w) (p.Z w α) b * scale (L P Q w) (p.Z w α) - 1‖ ≤ 1/2
+variable {p}
+theorem whole (l : Good p r b) {C : ℝ} {G : ℂ → ℂ} (hc : 0 ≤ C) (hg : Valid C G) :
+    AnalyticOnNhd ℂ (fun α => ∫ w in (0:ℝ)..1, entry P Q G α (fun v => p.Z v α) b w)
+      (ball (centers a i:ℂ) r) := by
+  have tp (w : ℝ) (hw : w ∈ [[(0:ℝ),1]]) : w ∈ Icc (0:ℝ) 1 := by
+    rwa [uIcc_of_le zero_le_one] at hw
+  apply analytic isOpen_ball
+  · intro α h
+    rw [uIcc_of_le zero_le_one]
+    exact PathWeight.continuous p l.hP l.hQ (ball_subset_ball l.hr h) l.ht l.hb l.bd
+      (fun w hw => l.e w hw α h) G (fun _ t => (hg _ t).1)
+  · intro w hw
+    have h := tp w hw
+    apply AnalyticOnNhd.differentiableOn
+    apply entry_analytic p h l.hr l.hb l.bd
+    · intro α hα
+      have hm := ball_subset_ball l.hr hα
+      rw [← (data_point p h hm).2.1]
+      exact raw_nonzero (PathGaussian.family p h hm l.hb l.bd) (l.e w h _ hα)
+    · intro z hz
+      rw [mem_ball,dist_eq_norm] at hz
+      have ht := l.ht.trans ((p.data w h).2 i).2.1
+      exact (hg z (by linarith [(AtomStrip.exp_parts _ _ hz).1])).1.differentiableAt.differentiableWithinAt
+  · intro x hx
+    obtain ⟨R,hR,sub⟩ := nhds_basis_closedBall.mem_iff.mp (isOpen_ball.mem_nhds hx)
+    refine ⟨R,C*PathAverage.gain (c/2) (coef u 2),hR,sub,?_⟩
+    intro α h w hw
+    have hm := ball_subset_ball l.hr (sub h)
+    have v := tp w hw
+    unfold entry
+    rw [← (data_point p v hm).2.1, PathAverage.centered]
+    apply PathAverage.bounded (PathGaussian.family p v hm l.hb l.bd) (l.e w v _ (sub h)) hc
+    intro θ ht
+    have ht' : θ ∈ [[-b,b]] := by
+      rw [uIcc_of_le (by linarith [l.hb] : -b ≤ b)]
+      exact abs_le.mp ht
+    exact (hg _ (PathGap.actual P Q p l.hP l.hQ v hm l.ht l.hb l.bd ht').2).2
+end
+end Coupon.PathHol
+namespace Coupon.PathConj
+open Real Set Metric Filter MeasureTheory PathHol PathGaussian PathDerivative PathSlope
+open UniformSaddle ConvexFamily FamilyLog LogConjugate PathWeight
+open scoped Topology Interval ComplexConjugate
+noncomputable section
+variable {r x b : ℝ}
+def Sym (G : ℂ → ℂ) (x r : ℝ) := ∀ z ∈ ball (x:ℂ) r, G (conj z) = conj (G z)
+theorem member {z : ℂ} (h : z ∈ ball (x:ℂ) r) : conj z ∈ ball (x:ℂ) r := by
+  rw [mem_ball,dist_eq_norm] at h ⊢
+  rwa [← Complex.conj_ofReal x,← map_sub,Complex.norm_conj]
+theorem reflect {G : ℂ → ℂ} (hr : 0 < r)
+    (h : AnalyticOnNhd ℂ G (ball (x:ℂ) r))
+    (re : ∀ t : ℝ, (t:ℂ) ∈ ball (x:ℂ) r → conj (G t) = G t) :
+    Sym G x r := by
+  have d : DifferentiableOn ℂ (conj ∘ G ∘ conj) (ball (x:ℂ) r) := by
+    intro z hz
+    have a := (h (conj z) (member hz)).differentiableAt.conj_conj
+    simpa only [starRingEnd_self_apply] using a.differentiableWithinAt (s:=ball (x:ℂ) r)
+  have e : EqOn G (conj ∘ G ∘ conj) (ball (x:ℂ) r) := by
+    apply h.eqOn_of_preconnected_of_mem_closure (d.analyticOnNhd isOpen_ball)
+      (convex_ball _ _).isPreconnected (mem_ball_self hr)
+    rw [Metric.mem_closure_iff]
+    intro ε hε
+    let t := min ε r/2
+    have tp : 0 < t := by unfold t; positivity
+    have a : t < r := by unfold t; linarith [min_le_right ε r]
+    have l : t < ε := by unfold t; linarith [min_le_left ε r]
+    have q : dist (x:ℂ) ((x+t:ℝ):ℂ) = t := by
+      rw [dist_eq_norm,← Complex.ofReal_sub,Complex.norm_real,Real.norm_eq_abs,
+        show x-(x+t) = -t by ring,abs_neg, abs_of_pos tp]
+    have m : ((x+t:ℝ):ℂ) ∈ ball (x:ℂ) r := by rwa [mem_ball,dist_comm,q]
+    refine ⟨((x+t:ℝ):ℂ),⟨?_,?_⟩,q.trans_lt l⟩
+    · simp only [mem_ofPred_eq,Function.comp_apply,Complex.conj_ofReal,re _ m]
+    · rw [mem_singleton_iff]
+      exact_mod_cast (by linarith : x+t ≠ x)
+  intro z hz
+  simpa only [Function.comp_apply,starRingEnd_self_apply] using e (member hz)
+theorem mode_sym (h : 16 ≤ exp x) (j : ℕ) : Sym (PathGap.atom j) x (1/16) := by
+  apply reflect (by norm_num)
+  · intro z hz
+    rw [mem_ball,dist_eq_norm] at hz
+    exact PathGap.smooth (by linarith [(AtomStrip.exp_parts _ _ hz).1]) j
+  · intro t _
+    have e : RemoteRoots.ratio (Complex.exp (t:ℂ)) = (RootSmall.rho (exp t):ℂ) := by
+      rw [← Complex.ofReal_exp]
+      exact (RemoteRoots.real_axis (exp_pos t)).2.2
+    have p := (RootSmall.rho_bounds (exp_pos t)).1
+    have eq : PathGap.atom j t = (log (1+RootSmall.rho (exp t)^j):ℂ) := by
+      rw [PathGap.atom,e,Complex.ofReal_log (by positivity)]
+      simp
+    rw [eq,Complex.conj_ofReal]
+variable {a u c δ : ℝ} {n : ℕ} {P Q : Model n} {i : Ici a}
+  (p : PathSlope.Path P Q i u c δ) {w : ℝ}
+theorem saddle (hw : w ∈ Icc (0:ℝ) 1) (hr : r ≤ δ*c/8) :
+    Sym (p.Z w) (centers a i) r := by
+  intro z hz
+  have hc := p.hc
+  have hd := p.hd
+  have sub : ball (centers a i:ℂ) r ⊆ ball (centers a i:ℂ) (δ*c/2) :=
+    ball_subset_ball (by linarith [show 0 < δ*c by positivity])
+  obtain ⟨_,_,_,_,_,f⟩ := (p.data w hw).2 i
+  obtain ⟨mem,d,_⟩ := f z (sub hz)
+  have t := local_small p hw (ball_subset_ball hr hz)
+  have q := ConvexFamily.symmetry w (params_bounds P) (params_bounds Q) (x:=p.X w i)
+    (z:=p.Z w z) (by linarith)
+  symm
+  apply (f _ (sub (member hz))).2.2.1 _ (member mem)
+  rw [q,d,map_mul,map_natCast]
+theorem flip {g : ℝ → ℂ} (h : ContinuousOn g [[-b,b]])
+    (t : ∀ θ ∈ [[-b,b]], conj (g θ) = g (-θ)) :
+    conj (∫ θ in -b..b, g θ) = ∫ θ in -b..b, g θ := by
+  have d := (Complex.conjCLE : ℂ →L[ℝ] ℂ).intervalIntegral_comp_comm
+    (h.intervalIntegrable (μ := volume))
+  change (∫ θ in -b..b, conj (g θ)) = conj (∫ θ in -b..b, g θ) at d
+  rw [← d,intervalIntegral.integral_congr t,intervalIntegral.integral_comp_neg,neg_neg]
+theorem raw_real (hw : w ∈ Icc (0:ℝ) 1)
+    (h : (x:ℂ) ∈ ball (centers a i:ℂ) (δ*c/8)) (hb : 0 < b) (bd : b ≤ δ/(4*size a i))
+    (θ : ℝ) (hθ : θ ∈ [[-b,b]]) :
+    conj (raw (L P Q w) (n*x) (p.Z w x) θ) = raw (L P Q w) (n*x) (p.Z w x) (-θ) := by
+  have z := saddle p hw le_rfl _ h
+  rw [Complex.conj_ofReal] at z
+  have t := theta p hw h hb bd hθ
+  rw [mem_ball,dist_eq_norm] at t
+  have f (R : Model n) := conj_val _ (params_bounds R) _ _ t
+  simp only [raw,L,blend,← Complex.exp_conj,map_sub,map_add,map_mul,
+    Complex.conj_ofReal,← f P,← f Q,map_natCast,Complex.ofReal_neg]
+  simp only [Complex.conj_I,← z,neg_mul,mul_neg]
+variable {p}
+theorem entry_real (l : Good p r b) (hw : w ∈ Icc (0:ℝ) 1)
+    (h : (x:ℂ) ∈ ball (centers a i:ℂ) r) {C : ℝ} {G : ℂ → ℂ}
+    (hg : Valid C G) (sg : Sym G (p.X w i) (1/16)) :
+    conj (entry P Q G x (fun v => p.Z v x) b w) = entry P Q G x (fun v => p.Z v x) b w := by
+  have m := ball_subset_ball l.hr h
+  have z := saddle p hw l.hr _ h
+  rw [Complex.conj_ofReal] at z
+  have cz : ContinuousOn (fun v => p.Z v x) (Icc (0:ℝ) 1) :=
+    fun _ hv => PathSlope.parameter p hv m
+  have cf := (joint P Q (n*x) cz (velocity_cont p m) (arc p m l.hb l.bd)).1.uncurry_left w hw
+  have f : ContinuousOn (raw (L P Q w) (n*x) (p.Z w x)) [[-b,b]] := cf
+  have rg := PathMode.regular (G:=G) p l.hP l.hQ hw m l.ht l.hb l.bd (fun _ t => (hg _ t).1)
+  have t : ∀ θ ∈ [[-b,b]], conj (PathAverage.eval G (p.Z w x) θ) =
+      PathAverage.eval G (p.Z w x) (-θ) := by
+    intro θ hθ
+    rw [PathAverage.eval,PathAverage.eval,← sg _ (theta p hw m l.hb l.bd hθ)]
+    simp only [map_add,map_mul,Complex.conj_I,Complex.conj_ofReal,Complex.ofReal_neg,← z,
+      mul_neg,neg_mul]
+  have d := raw_real p hw m l.hb l.bd
+  have j := flip f d
+  have a := flip (g:=fun θ => raw (L P Q w) (n*x) (p.Z w x) θ * PathAverage.eval G (p.Z w x) θ) (f.mul rg) (fun θ hθ => by
+    rw [map_mul,d θ hθ,t θ hθ])
+  unfold PathAverage.eval at a
+  simp only [entry,inserted,J,map_div₀,map_mul,map_ofNat,Complex.conj_ofReal,j,a]
+structure Nice (x r : ℝ) (G : ℂ → ℂ) : Prop where
+  hol : AnalyticOnNhd ℂ G (ball (x:ℂ) r)
+  sym : Sym G x r
+theorem average_nice (l : Good p r b) (hr : 0 < r) {C : ℝ} {G : ℂ → ℂ} (hc : 0 ≤ C)
+    (hg : Valid C G) (sg : ∀ x : ℝ, 16 ≤ exp x → Sym G x (1/16)) :
+    Nice (centers a i) r (fun α => ∫ w in (0:ℝ)..1, entry P Q G α (fun v => p.Z v α) b w) := by
+  have h := whole l hc hg
+  refine ⟨h,reflect hr h ?_⟩
+  intro y hy
+  have m := ball_subset_ball l.hr hy
+  have c := PathWeight.continuous p l.hP l.hQ m l.ht l.hb l.bd
+    (fun _ hw => l.e _ hw _ hy) G (fun _ t => (hg _ t).1)
+  let f := entry P Q G y (fun v => p.Z v y) b
+  have it : IntervalIntegrable f volume 0 1 := by
+    apply ContinuousOn.intervalIntegrable
+    rw [uIcc_of_le zero_le_one]
+    exact c
+  have d := (Complex.conjCLE : ℂ →L[ℝ] ℂ).intervalIntegral_comp_comm it
+  change (∫ w in (0:ℝ)..1, conj (f w)) = conj (∫ w in (0:ℝ)..1, f w) at d
+  change conj (∫ w in (0:ℝ)..1, f w) = _
+  rw [← d]
+  apply intervalIntegral.integral_congr
+  intro w hw
+  rw [uIcc_of_le zero_le_one] at hw
+  exact entry_real l hw hy hg (sg _ (l.ht.trans ((p.data w hw).2 i).2.1))
+theorem single (j : ℕ) : Valid 1 (PathGap.atom j) := by
+  intro z h
+  refine ⟨PathGap.smooth h _,?_⟩
+  by_cases hj : j = 0
+  · subst j
+    simp only [PathGap.atom,pow_zero,one_add_one_eq_two]
+    have f : Complex.log 2 = (log 2 : ℝ) := by
+      rw [Complex.ofReal_log (by norm_num)]
+      norm_num
+    rw [f,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg (Real.log_nonneg (by norm_num))]
+    linarith [Real.log_le_sub_one_of_pos (by norm_num : (0:ℝ)<2)]
+  have t := (PathGap.ratio_small h).2
+  have q : ‖RemoteRoots.ratio (Complex.exp z)^j‖ ≤ 1/2 := by
+    rw [norm_pow]
+    exact (pow_le_of_le_one (norm_nonneg _) (by linarith) hj).trans t
+  exact (PathPoint.linear q).2.trans (by linarith)
+theorem list (g : List ℕ) : Valid g.length (PathGap.sum g) := by
+  intro z h
+  refine ⟨PathGap.analytic h _,?_⟩
+  induction g with
+  | nil => simp [PathGap.sum]
+  | cons j g ih =>
+    rw [show PathGap.sum (j::g) z = PathGap.atom j z+PathGap.sum g z by simp [PathGap.sum],
+      List.length_cons,Nat.cast_add,Nat.cast_one]
+    exact (norm_add_le _ _).trans (by linarith [(single j z h).2])
+theorem list_sym (h : 16 ≤ exp x) (g : List ℕ) : Sym (PathGap.sum g) x (1/16) := by
+  intro z hz
+  induction g with
+  | nil => simp [PathGap.sum]
+  | cons j g ih =>
+    simp only [PathGap.sum,List.map_cons,List.sum_cons,map_add,mode_sym h j z hz] at ih ⊢
+    rw [ih]
+theorem mode (l : Good p r b) (hr : 0 < r) (j : ℕ) :
+    Nice (centers a i) r (fun α => average P Q j α (fun v => p.Z v α) b) :=
+  average_nice l hr zero_le_one (single j) (fun _ h => mode_sym h j)
+theorem tail (l : Good p r b) (hr : 0 < r) (j : ℕ) :
+    Nice (centers a i) r (fun α => rest P Q j α (fun v => p.Z v α) b) := by
+  let A := PathGap.last Q.g j
+  let B := PathGap.last P.g j
+  apply average_nice l hr (G:=PathAssembly.residue P Q j)
+    (show 0 ≤ (A.length:ℝ)+B.length by positivity)
+  · intro z hz
+    exact ⟨((list A z hz).1.sub (list B z hz).1),
+      (norm_sub_le _ _).trans (add_le_add (list A z hz).2 (list B z hz).2)⟩
+  · intro y h z hz
+    rw [PathAssembly.residue,PathAssembly.residue,map_sub,list_sym h _ z hz,list_sym h _ z hz]
+end
+end Coupon.PathConj
+namespace Coupon.PathFinal
+open Real Set Metric Filter MeasureTheory PathHol PathGaussian PathDerivative PathSlope
+open UniformSaddle ConvexFamily FamilyLog LogConjugate PathWeight PathConj
+open ContourAnalytic SaddleArcs PathMode PathEnds
+open scoped Topology Interval ComplexConjugate
+noncomputable section
+variable {a u c δ r b : ℝ} {m : ℕ} {P Q : Model (2*m)} {i : Ici a}
+  {p : PathSlope.Path P Q i u c δ} {w : ℝ}
+def Suitable (p : PathSlope.Path P Q i u c δ) (r w : ℝ) (R : Model (2*m)) :=
+  ∀ α ∈ ball (centers a i:ℂ) r,
+    ‖IB (B (params R)) (B (params R)) (2*m) (Complex.exp ∘ p.Z w) α *
+      gaussian (F (params R)) (p.Z w) α - 1‖ < 1
+theorem endpoint (l : Good p r b) (hr : 0 < r) (hw : w ∈ Icc (0:ℝ) 1)
+    (R : Model (2*m)) (h : Suitable p r w R) :
+    Nice (centers a i) r (LB (B (params R)) (F (params R)) (p.Z w) (2*m)) := by
+  have t (α : ℂ) (ha : α ∈ ball (centers a i:ℂ) r) :
+      ‖p.Z w α - (p.X w i:ℂ)‖ < 1/16 := by
+    linarith [local_small p hw (ball_subset_ball l.hr ha)]
+  have d := (saddle_log isOpen_ball (entire (params R)) (entire (params R))
+    (complex_branch p hw l.hr)
+    (ψ:=F (params R))
+    (fun α ha => (LogConjugate.hol _ (params_bounds R) (p.X w i)).analyticOnNhd isOpen_ball _
+      (by rw [mem_ball,dist_eq_norm];exact t α ha))
+    (fun α ha => (exponential _ (params_bounds R) _ (t α ha)).symm) _ h).2.1
+  refine ⟨d,reflect hr d ?_⟩
+  intro x hx
+  have s := saddle p hw l.hr _ hx
+  rw [Complex.conj_ofReal] at s
+  have z := (Complex.conj_eq_iff_re.mp s.symm).symm
+  have g (t : ℝ) : F (params R) t = (ExactInterpolation.psi (B (params R)) t:ℂ) := by
+    rw [ExactInterpolation.psi,Complex.ofReal_exp,
+      exponential _ (params_bounds R) t (by simp),real_value,← Complex.ofReal_exp,
+      Complex.ofReal_re,Real.log_exp]
+  rw [LB_real (entire (params R)) (TubeInterpolation.conjugate _) (2*m) z (g _) (h x hx),
+    Complex.conj_ofReal]
+theorem cutoff {K d : ℝ} (l : Good p r (angle δ (2*m))) (hw : w ∈ Icc (0:ℝ) 1)
+    (R : Model (2*m)) (eq : L P Q w = F (params R))
+    (hl : 1 ≤ Real.log ((2*m:ℕ):ℝ)) (k : Real.log ((2*m:ℕ):ℝ) ≤ K*size a i)
+    (upper : size a i ≤ 1+Real.log ((2*m:ℕ):ℝ)) (hk : 0 < K)
+    (hd : d = δ/(8*K)) (h₀ : r ≤ c*d/4) (h₁ : r ≤ kappa u*d/4)
+    (h₂ : SaddleDecay.cost u c * r^2 ≤ kappa u*d^2/4)
+    (hs : outerRate ((2*m:ℕ):ℝ) u d (coef u 2) ≤ 1/4) :
+    Suitable p r w R := by
+  intro α hα
+  have dd := p.hd
+  have hn : (1:ℝ) ≤ ((2*m:ℕ):ℝ) := by exact_mod_cast p.hn
+  have hH := ((p.data w hw).2 i).1
+  have h := ball_subset_ball l.hr hα
+  obtain ⟨bp,bl,bu⟩ := PathBoundary.width hl hH k upper dd hk
+  rw [← hd] at bl
+  have t : 0 < d := by rw [hd]; positivity
+  have q := PathGaussian.family p hw h bp bu
+  have hv := coef_pos p.hu 2
+  have cut := cut_arc p h hw R eq t bl bu h₀ h₁ h₂
+    (by rw [← dist_eq_norm];exact (mem_ball.mp hα).le)
+  have f := weighted hn hl hH upper p.hu t bl hv
+    (x:=IB (B (params R)) (B (params R)) (2*m) (Complex.exp ∘ p.Z w) α)
+    (y:=localMass (L P Q w) (p.Z w α) (angle δ (2*m)))
+    (by simpa only [angle,Nat.cast_mul,Nat.cast_ofNat] using cut) (square q).2
+  have e := l.e w hw α hα
+  rw [ContourAnalytic.gaussian, ← eq]
+  apply lt_of_le_of_lt (norm_sub_le_norm_sub_add_norm_sub _
+    (localMass (L P Q w) (p.Z w α) (angle δ (2*m))*scale (L P Q w) (p.Z w α)) _) _
+  change ‖_ * scale (L P Q w) (p.Z w α) - _ * scale (L P Q w) (p.Z w α)‖ + _ < 1
+  rw [← sub_mul,norm_mul]
+  linarith only [f,e,hs]
+theorem available {K : ℝ} (a : ℝ) (hu : 0 < u) (hc : 0 < c) (hd : 0 < δ) (hk : 0 < K) :
+    ∃ r : ℝ, 0 < r ∧ ∀ᶠ m : ℕ in atTop,
+    ∀ (P Q : Model (2*m)) (i : Ici a) (p : PathSlope.Path P Q i u c δ),
+    P.l = 0 → Q.l = 0 → Real.log ((2*m:ℕ):ℝ) ≤ K*size a i →
+    size a i ≤ 1+Real.log ((2*m:ℕ):ℝ) →
+    Good p r (angle δ (2*m)) ∧ Suitable p r 0 P ∧ Suitable p r 1 Q := by
+  let d := δ/(8*K)
+  have hp : 0 < d := by unfold d; positivity
+  obtain ⟨r,hr,l,_,x,y,z⟩ := PathRate.radius hu hc hd hp
+  refine ⟨r,hr,?_⟩
+  have low : Tendsto (fun N => outerRate N u d (coef u 2)) atTop (𝓝 0) := by
+    simpa using PathRate.outer hu hp (coef u 2) 0
+  have h : Tendsto (fun m : ℕ => ((2*m:ℕ):ℝ)) atTop atTop :=
+    tendsto_natCast_atTop_atTop.comp PathUniform.even_lim
+  filter_upwards [PathUniform.even_lim.eventually (usable a hu hd hk c),
+    (low.comp h).eventually (ge_mem_nhds (by norm_num : (0:ℝ) < 1/4)),
+    (Real.tendsto_log_atTop.comp h).eventually (eventually_ge_atTop 1)]
+      with m u₁ h₁ h₂
+  intro P Q i p hP hQ k upper
+  have hl := left_mem_Icc.mpr (show (0:ℝ) ≤ 1 from zero_le_one)
+  have hh := right_mem_Icc.mpr (show (0:ℝ) ≤ 1 from zero_le_one)
+  obtain ⟨ht,hb,bu,e⟩ := u₁ i ((p.data 0 hl).2 i).1 k upper
+  have v : Good p r (angle δ (2*m)) := ⟨hP,hQ,l,ht,hb,bu,
+    fun w hw α t => e P Q p w hw _ (ball_subset_ball l t)⟩
+  exact ⟨v,cutoff v hl P (by ext; simp [L,blend]) h₂ k upper hk rfl x y z h₁,
+    cutoff v hh Q (by ext; simp [L,blend]) h₂ k upper hk rfl x y z h₁⟩
+variable {x : ℝ} {g h : ℂ → ℂ}
+theorem constant {v : ℂ} (hv : conj v = v) : Nice x r (fun _ => v) :=
+  ⟨fun _ _ => analyticAt_const,fun _ _ => hv.symm⟩
+theorem add (g₁ : Nice x r g) (h₁ : Nice x r h) : Nice x r (fun z => g z + h z) := by
+  refine ⟨fun z hz => (g₁.hol z hz).add (h₁.hol z hz),?_⟩
+  intro z hz
+  dsimp only
+  rw [map_add,g₁.sym z hz,h₁.sym z hz]
+theorem sub (g₁ : Nice x r g) (h₁ : Nice x r h) : Nice x r (fun z => g z - h z) := by
+  refine ⟨fun z hz => (g₁.hol z hz).sub (h₁.hol z hz),?_⟩
+  intro z hz
+  dsimp only
+  rw [map_sub,g₁.sym z hz,h₁.sym z hz]
+theorem mul (g₁ : Nice x r g) (h₁ : Nice x r h) : Nice x r (fun z => g z*h z) := by
+  refine ⟨fun z hz => (g₁.hol z hz).mul (h₁.hol z hz),?_⟩
+  intro z hz
+  dsimp only
+  rw [map_mul,g₁.sym z hz,h₁.sym z hz]
+theorem cexp (g₁ : Nice x r g) : Nice x r (fun z => Complex.exp (g z)) := by
+  refine ⟨fun z hz => (show AnalyticAt ℂ Complex.exp (g z) by fun_prop).comp
+    (f:=g) (g₁.hol z hz),?_⟩
+  intro z hz
+  dsimp only
+  rw [g₁.sym z hz,Complex.exp_conj]
+theorem finite (G : ℕ → ℂ → ℂ) (q : ℕ) (hG : ∀ j, Nice x r (G j)) :
+    Nice x r (fun z => ∑ j ∈ Finset.range q, G j z) := by
+  induction q with
+  | zero =>
+    simp only [Finset.range_zero,Finset.sum_empty]
+    exact constant (map_zero _)
+  | succ q ih =>
+    simp_rw [Finset.sum_range_succ]
+    exact add ih (hG q)
+theorem same (v : Nice x r g) (e : EqOn h g (ball (x:ℂ) r)) : Nice x r h := by
+  constructor
+  · intro z hz
+    apply (v.hol z hz).congr
+    filter_upwards [isOpen_ball.mem_nhds hz] with t ht
+    exact (e ht).symm
+  · intro z hz
+    rw [e (member hz),e hz,v.sym _ hz]
+theorem joined (l : Good p r (angle δ (2*m))) (hr : 0 < r)
+    (h₀ : Suitable p r 0 P) (h₁ : Suitable p r 1 Q) (k j : ℕ)
+    (hk : k%2=0) (head : ∀ t < k, Q.g.count t = P.g.count t) :
+    Nice (centers a i) r (PathRate.discrepancy p) ∧
+      Nice (centers a i) r (PathScale.leftOver p k j) := by
+  have D : Nice (centers a i) r (PathScale.target p) :=
+    sub (endpoint l hr (right_mem_Icc.mpr zero_le_one) Q h₁)
+      (endpoint l hr (left_mem_Icc.mpr zero_le_one) P h₀)
+  let S (s : ℕ) (z : ℂ) := PathScale.delta P Q k s * PathScale.term p k z s
+  have T : Nice (centers a i) r (fun z => ∑ s ∈ Finset.range (j+1), S s z) := by
+    apply finite
+    intro s
+    exact mul (constant (by simp [PathScale.delta,PathGap.mult])) (PathConj.mode l hr (k+2*s))
+  have U := PathConj.tail l hr (k+2*(j+1))
+  have C : Nice (centers a i) r (PathRate.discrepancy p) := by
+    apply same (sub D (add T U))
+    intro z hz
+    have v := full p l.hP l.hQ (ball_subset_ball l.hr hz) l.ht l.hb l.bd
+      (fun w hw => l.e w hw z hz) k j hk head
+    exact congrArg (PathScale.target p z - ·) v
+  refine ⟨C,mul ?_ (add C U)⟩
+  exact cexp (mul (constant (by simp)) (show Nice (centers a i) r (fun z => z) from
+    ⟨fun _ _ => analyticAt_id, fun _ _ => rfl⟩))
+theorem error (l : Good p r (angle δ (2*m))) (hr : 0 < r)
+    (h₀ : Suitable p r 0 P) (h₁ : Suitable p r 1 Q) (τ : ℝ) (k j s : ℕ)
+    (hk : k%2=0) (head : ∀ t < k, Q.g.count t = P.g.count t) :
+    Nice (centers a i) r (PathScale.error p τ k j s) := by
+  have id : Nice (centers a i) r (fun z => z) := ⟨fun _ _ => analyticAt_id,fun _ _ => rfl⟩
+  have X : Nice (centers a i) r (fun α => PathScale.expansion (k+2*s) α * PathScale.term p k α s) :=
+    mul (cexp (mul (constant (by simp [map_ofNat])) id)) (PathConj.mode l hr _)
+  have W : Nice (centers a i) r
+      (fun α => Complex.exp (((τ-1:ℝ):ℂ)*α*(2*s))) :=
+    cexp (mul (mul (constant (by simp)) id) (constant (by simp [map_ofNat])))
+  have H : Nice (centers a i) r (fun α =>
+      if s=0 then PathScale.leftOver p k j α / PathScale.delta P Q k 0 else 0) := by
+    by_cases hs : s = 0
+    · simp only [ite_eq_left hs,div_eq_mul_inv]
+      exact mul (joined l hr h₀ h₁ k j hk head).2
+        (constant (by simp [PathScale.delta,PathGap.mult]))
+    · simp only [ite_eq_right hs]
+      exact constant (map_zero _)
+  exact add (sub (mul W X) (constant (map_one _))) H
+end
+end Coupon.PathFinal
+namespace Coupon.PathBand
+open Real Set Filter Metric UniformSaddle ConvexFamily PathSlope PathMode
+open PathHol PathFinal PathConj
+open scoped Topology
+noncomputable section
+def origin : Ici (1:ℝ) := ⟨1,by simp⟩
+def atCenter {u c δ : ℝ} {n : ℕ} {P Q : Model n} (p : PathSlope.Path P Q origin u c δ)
+    (i : Ici (1:ℝ)) : PathSlope.Path P Q i u c δ :=
+  ⟨p.hn,p.hu,p.hc,p.hd,p.hr,p.hs,p.X,p.Z,p.data⟩
+def band (A : ℝ) (j n : ℕ) := Icc (log n/(2*j) + A/2) (log n)
+theorem geometry (A : ℝ) (j : ℕ) (hj : 0 < j) :
+    ∀ᶠ m : ℕ in atTop, ∀ y ∈ band A j (2*m),
+    1 ≤ y ∧ log ((2*m:ℕ):ℝ) ≤ 4*j*(1+y) ∧ y ≤ log ((2*m:ℕ):ℝ) ∧
+    ∀ α ∈ ball (y:ℂ) 1, log ((2*m:ℕ):ℝ) ≤ 2*j*α.re+(2*j-j*A) := by
+  have t : Tendsto (fun m : ℕ => log ((2*m:ℕ):ℝ)) atTop atTop :=
+    Real.tendsto_log_atTop.comp (tendsto_natCast_atTop_atTop.comp PathUniform.even_lim)
+  filter_upwards [t.eventually (eventually_ge_atTop (2*j*(1-A/2))),
+    t.eventually (eventually_ge_atTop (-(2:ℝ)*j*A))] with m hl hs
+  intro y hy
+  have p := (div_le_iff₀ (by positivity : 0 < 2*(j:ℝ))).mp
+    (le_sub_iff_add_le.mpr hy.1)
+  refine ⟨?_,?_,hy.2,?_⟩
+  · apply le_of_mul_le_mul_left _ (show 0 < 2*(j:ℝ) by positivity)
+    linarith
+  · linarith [Nat.cast_nonneg (α:=ℝ) j]
+  · intro α h
+    rw [mem_ball,dist_eq_norm] at h
+    have q := (Complex.abs_re_le_norm _).trans_lt h
+    rw [Complex.sub_re,Complex.ofReal_re] at q
+    linarith [mul_lt_mul_of_pos_left (abs_lt.mp q).1 (by positivity : 0 < (j:ℝ))]
+def Conclusion {u c δ : ℝ} {m : ℕ} {P Q : Model (2*m)}
+    (p : PathSlope.Path P Q origin u c δ) (k j s : ℕ) (y ε η : ℝ) :=
+  let τ := PathUniform.τ k (2*m)
+  Nice y ε (PathScale.error p τ k j s) ∧ ∀ α ∈ ball (y:ℂ) ε,
+    ‖PathScale.error p τ k j s α‖ < η ∧
+    (∑ t ∈ Finset.range (j+1), PathScale.delta P Q k t * PathScale.wave τ t α *
+      (1+PathScale.error p τ k j t α)) =
+    PathScale.expansion k α * PathScale.target p α
+theorem common {u c δ : ℝ} (hu : 0 < u) (hc : 0 < c) (hd : 0 < δ) (hr : δ ≤ 1/64)
+    (A : ℝ) (k j s : ℕ) (hp : 0 < k) (hj : 0 < j) :
+    ∃ ε : ℝ, 0 < ε ∧ ∀ η : ℝ, 0 < η → ∀ᶠ m : ℕ in atTop,
+      ∀ (P Q : Model (2*m)) (p : PathSlope.Path P Q origin u c δ),
+      P.l = 0 → Q.l = 0 → k%2 = 0 → (∀ t < k, Q.g.count t = P.g.count t) →
+      P.g.count k < Q.g.count k → ∀ y ∈ band A j (2*m), Conclusion p k j s y ε η := by
+  have hK : 0 < 4*(j:ℝ) := by positivity
+  obtain ⟨r,rp,T⟩ := available 1 hu hc hd hK
+  obtain ⟨d,dp,H⟩ := PathUniform.limits (a:=1) hu hc hd hr hK k j s hp (2*j-j*A)
+  let ε := min 1 (min r d)
+  have e : ε ≤ 1 := min_le_left _ _
+  have f : ε ≤ r := (min_le_right _ _).trans (min_le_left _ _)
+  have g : ε ≤ d := (min_le_right _ _).trans (min_le_right _ _)
+  refine ⟨ε,by unfold ε; positivity,?_⟩
+  intro η hη
+  filter_upwards [T,H η hη,geometry A j hj] with m t h l
+  intro P Q p hP hQ hk head lead y hy
+  obtain ⟨m₀,m₁,m₂,m₃⟩ := l y hy
+  let i : Ici (1:ℝ) := ⟨y,m₀⟩
+  let q := atCenter p i
+  have u₂ : size 1 i ≤ 1+log ((2*m:ℕ):ℝ) := add_le_add le_rfl m₂
+  obtain ⟨a,b,c₁⟩ := t P Q i q hP hQ m₁ u₂
+  have v := error a rp b c₁ (PathUniform.τ k (2*m)) k j s hk head
+  refine ⟨⟨v.hol.mono (ball_subset_ball f),fun z hz => v.sym z (ball_subset_ball f hz)⟩,?_⟩
+  intro α hz
+  have z := ball_subset_ball f hz
+  exact ⟨h P Q i q hP hQ lead m₁ u₂ α (ball_subset_ball g hz) (m₃ α (ball_subset_ball e hz)),
+    PathScale.actual q hP hQ (ball_subset_ball a.hr z) a.ht a.hb a.bd
+      (fun w hw => a.e w hw _ z) _ k j hk head lead⟩
+theorem together {ι : Type} (T : Finset ι) (h : ι → ℝ → ℝ → ℕ → Prop)
+    (shrink : ∀ i r d η m, d ≤ r → h i r η m → h i d η m)
+    (ok : ∀ i ∈ T, ∃ r : ℝ, 0 < r ∧ ∀ η : ℝ, 0 < η → ∀ᶠ m in atTop, h i r η m) :
+    ∃ r : ℝ, 0 < r ∧ ∀ η : ℝ, 0 < η → ∀ᶠ m in atTop, ∀ i ∈ T, h i r η m := by
+  classical
+  induction T using Finset.induction_on with
+  | empty => exact ⟨1,one_pos,by simp⟩
+  | @insert i T hi ih =>
+    obtain ⟨r,p,a⟩ := ok i (Finset.mem_insert_self _ _)
+    obtain ⟨d,q,b⟩ := ih (fun j hj => ok _ (Finset.mem_insert_of_mem hj))
+    refine ⟨min r d,by positivity,?_⟩
+    intro η hη
+    filter_upwards [a η hη,b η hη] with m x y
+    intro j hj
+    rcases Finset.mem_insert.mp hj with h₁|h₂
+    · subst j
+      exact shrink _ _ _ _ _ (min_le_left _ _) x
+    · exact shrink _ _ _ _ _ (min_le_right _ _) (y _ h₂)
+def success (u c δ A : ℝ) (j : ℕ) (t : ℕ × ℕ) (r η : ℝ) (m : ℕ) :=
+  let k := t.1
+  ∀ (P Q : Model (2*m)) (p : PathSlope.Path P Q origin u c δ),
+    P.l = 0 → Q.l = 0 → k%2 = 0 → (∀ i < k, Q.g.count i = P.g.count i) →
+    P.g.count k < Q.g.count k → ∀ y ∈ band A j (2*m), Conclusion p k j t.2 y r η
+theorem verified (A : ℝ) (j : ℕ) (hj : 0 < j) :
+    ∃ u c δ ε : ℝ, 0 < ε ∧
+    (∀ n : ℕ, 0 < n → ∀ P Q : Model n, Nonempty (PathSlope.Path P Q origin u c δ)) ∧
+    ∀ η : ℝ, 0 < η → ∀ᶠ m : ℕ in atTop,
+    ∀ k : ℕ, 0 < k → k < 4*j+4 → ∀ s : ℕ, s ≤ j → success u c δ A j (k,s) ε η m := by
+  obtain ⟨u,c,δ,hu,hc,hd,hr,hs,H⟩ := ConvexFamily.uniform (a:=1) (by norm_num)
+  let T := Finset.Ico 1 (4*j+4) ×ˢ Finset.range (j+1)
+  have l : ∀ i r d η m, d ≤ r → success u c δ A j i r η m → success u c δ A j i d η m := by
+    intro t r d η m h ht P Q p hP hQ he head lead y hy
+    obtain ⟨f,x⟩ := ht P Q p hP hQ he head lead y hy
+    exact ⟨⟨f.hol.mono (ball_subset_ball h),fun z hz => f.sym z (ball_subset_ball h hz)⟩,
+      fun z hz => x z (ball_subset_ball h hz)⟩
+  have v : ∀ i ∈ T, ∃ r : ℝ, 0 < r ∧ ∀ η : ℝ, 0 < η →
+      ∀ᶠ m in atTop, success u c δ A j i r η m := by
+    rintro ⟨k,s⟩ ht
+    have hp := (Finset.mem_Ico.mp (Finset.mem_product.mp ht).1).1
+    exact common hu hc hd hr A k j s hp hj
+  obtain ⟨ε,e,t⟩ := together T _ l v
+  refine ⟨u,c,δ,ε,e,?_,?_⟩
+  · intro n hn P Q
+    choose! X Z g using H n hn P Q
+    exact ⟨⟨hn,hu,hc,hd,hr,hs,X,Z,g⟩⟩
+  · intro η hη
+    filter_upwards [t η hη] with m hm
+    intro k hp hk s hsj
+    exact hm (k,s) (Finset.mem_product.mpr
+      ⟨Finset.mem_Ico.mpr ⟨hp,hk⟩,Finset.mem_range.mpr (by dsimp;omega)⟩)
+end
+end Coupon.PathBand
