@@ -2,13 +2,20 @@
   "challenge_module": "Challenge",
   "solution_module": "Solution",
   "theorem_names": [
-    "Coupon.LateTheorem.interpolation",
-    "Coupon.LateTheorem.band",
-    "Coupon.LateTheorem.final_positions",
-    "Coupon.LateTheorem.direction",
-    "Coupon.LateTheorem.one",
-    "Coupon.LateTheorem.two",
-    "Coupon.LateTheorem.square_positions"
+    "Coupon.Census.empty",
+    "Coupon.Census.fork",
+    "Coupon.Census.enumerate",
+    "Coupon.Census.complete",
+    "Coupon.Census.bit",
+    "Coupon.Census.accepted",
+    "Coupon.Missing.partner",
+    "Coupon.Missing.unique",
+    "Coupon.Missing.low_row",
+    "Coupon.Missing.occur",
+    "Coupon.Missing.correct",
+    "Coupon.Missing.high_row",
+    "Coupon.CensusTotal.small_counts",
+    "Coupon.CensusTotal.missing_counts"
   ],
   "definition_names": [],
   "permitted_axioms": [

@@ -1,51 +1,100 @@
 {
-  "Coupon.LateTheorem.interpolation": {
-    "source": "LateTheorem.lean",
-    "source_sha256": "dcc71ac08ad825dcef308501bdb1b9007db3c4860eb14ab13dc3573d1d5bd233",
-    "line": 9,
-    "Solution": 8337,
-    "Challenge": 916
+  "Coupon.Census.empty": {
+    "source": "Census.lean",
+    "source_sha256": "5554381a8fa9a4a870761d49c6bbc5709e2496934edbb12c90edc7525bf27f2d",
+    "line": 39,
+    "Solution": 27,
+    "Challenge": 27
   },
-  "Coupon.LateTheorem.band": {
-    "source": "LateTheorem.lean",
-    "source_sha256": "dcc71ac08ad825dcef308501bdb1b9007db3c4860eb14ab13dc3573d1d5bd233",
-    "line": 12,
-    "Solution": 8339,
-    "Challenge": 917
+  "Coupon.Census.fork": {
+    "source": "Census.lean",
+    "source_sha256": "5554381a8fa9a4a870761d49c6bbc5709e2496934edbb12c90edc7525bf27f2d",
+    "line": 47,
+    "Solution": 34,
+    "Challenge": 28
   },
-  "Coupon.LateTheorem.final_positions": {
-    "source": "LateTheorem.lean",
-    "source_sha256": "dcc71ac08ad825dcef308501bdb1b9007db3c4860eb14ab13dc3573d1d5bd233",
-    "line": 15,
-    "Solution": 8341,
-    "Challenge": 918
+  "Coupon.Census.enumerate": {
+    "source": "Census.lean",
+    "source_sha256": "5554381a8fa9a4a870761d49c6bbc5709e2496934edbb12c90edc7525bf27f2d",
+    "line": 74,
+    "Solution": 60,
+    "Challenge": 30
   },
-  "Coupon.LateTheorem.direction": {
-    "source": "LateTheorem.lean",
-    "source_sha256": "dcc71ac08ad825dcef308501bdb1b9007db3c4860eb14ab13dc3573d1d5bd233",
+  "Coupon.Census.complete": {
+    "source": "Census.lean",
+    "source_sha256": "5554381a8fa9a4a870761d49c6bbc5709e2496934edbb12c90edc7525bf27f2d",
+    "line": 107,
+    "Solution": 92,
+    "Challenge": 32
+  },
+  "Coupon.Census.bit": {
+    "source": "Census.lean",
+    "source_sha256": "5554381a8fa9a4a870761d49c6bbc5709e2496934edbb12c90edc7525bf27f2d",
+    "line": 111,
+    "Solution": 95,
+    "Challenge": 34
+  },
+  "Coupon.Census.accepted": {
+    "source": "Census.lean",
+    "source_sha256": "5554381a8fa9a4a870761d49c6bbc5709e2496934edbb12c90edc7525bf27f2d",
+    "line": 117,
+    "Solution": 100,
+    "Challenge": 35
+  },
+  "Coupon.Missing.partner": {
+    "source": "Missing.lean",
+    "source_sha256": "cfaf866791ffcff00af2470dac9946e8597f4c6e2597292c8f671a243dadb7a4",
     "line": 29,
-    "Solution": 8354,
-    "Challenge": 919
+    "Solution": 139,
+    "Challenge": 58
   },
-  "Coupon.LateTheorem.one": {
-    "source": "LateTheorem.lean",
-    "source_sha256": "dcc71ac08ad825dcef308501bdb1b9007db3c4860eb14ab13dc3573d1d5bd233",
-    "line": 36,
-    "Solution": 8360,
-    "Challenge": 920
+  "Coupon.Missing.unique": {
+    "source": "Missing.lean",
+    "source_sha256": "cfaf866791ffcff00af2470dac9946e8597f4c6e2597292c8f671a243dadb7a4",
+    "line": 33,
+    "Solution": 142,
+    "Challenge": 60
   },
-  "Coupon.LateTheorem.two": {
-    "source": "LateTheorem.lean",
-    "source_sha256": "dcc71ac08ad825dcef308501bdb1b9007db3c4860eb14ab13dc3573d1d5bd233",
-    "line": 44,
-    "Solution": 8367,
-    "Challenge": 921
+  "Coupon.Missing.low_row": {
+    "source": "Missing.lean",
+    "source_sha256": "cfaf866791ffcff00af2470dac9946e8597f4c6e2597292c8f671a243dadb7a4",
+    "line": 37,
+    "Solution": 145,
+    "Challenge": 62
   },
-  "Coupon.LateTheorem.square_positions": {
-    "source": "LateTheorem.lean",
-    "source_sha256": "dcc71ac08ad825dcef308501bdb1b9007db3c4860eb14ab13dc3573d1d5bd233",
+  "Coupon.Missing.occur": {
+    "source": "Missing.lean",
+    "source_sha256": "cfaf866791ffcff00af2470dac9946e8597f4c6e2597292c8f671a243dadb7a4",
     "line": 52,
-    "Solution": 8374,
-    "Challenge": 922
+    "Solution": 158,
+    "Challenge": 73
+  },
+  "Coupon.Missing.correct": {
+    "source": "Missing.lean",
+    "source_sha256": "cfaf866791ffcff00af2470dac9946e8597f4c6e2597292c8f671a243dadb7a4",
+    "line": 63,
+    "Solution": 168,
+    "Challenge": 75
+  },
+  "Coupon.Missing.high_row": {
+    "source": "Missing.lean",
+    "source_sha256": "cfaf866791ffcff00af2470dac9946e8597f4c6e2597292c8f671a243dadb7a4",
+    "line": 68,
+    "Solution": 172,
+    "Challenge": 77
+  },
+  "Coupon.CensusTotal.small_counts": {
+    "source": "CensusTotal.lean",
+    "source_sha256": "8c13fc4f75a2664aa7a40a3f1eb448e1d561bc6cccd6316409893b3cbfe562b8",
+    "line": 9,
+    "Solution": 191,
+    "Challenge": 85
+  },
+  "Coupon.CensusTotal.missing_counts": {
+    "source": "CensusTotal.lean",
+    "source_sha256": "8c13fc4f75a2664aa7a40a3f1eb448e1d561bc6cccd6316409893b3cbfe562b8",
+    "line": 13,
+    "Solution": 194,
+    "Challenge": 86
   }
 }

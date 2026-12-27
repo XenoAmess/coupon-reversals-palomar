@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Late-window reversal counts, the extremal draw and the complete limit region, strict direction, constants for one and two reversals and the square example. Both holomorphic interpolation branches are proved.
+Canonical enumeration of even cycle lists, disjoint residual supports and exact totals for the kernel and missing-index census.
 
-This verifies the mathematical results in the theorem statements. It does not certify separate finite data files or alternative intermediate derivations.
+This part checks the enumeration primitives and finite sums. The graph decomposition and coefficient identities are separate targets.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
