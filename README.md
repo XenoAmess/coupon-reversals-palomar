@@ -2,12 +2,12 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Ordered neighborhoods of simple roots, transfer to the rounded draw
-    grid, diagonal realization and the example of two prescribed roots
-    on squares of multiples of eight.
+The reduction of Theorem 3 to the interpolation in Lemma 8. The proof
+    connects the actual probabilities, uniform counting, compactness,
+    extrema over graph pairs, coordinate limits and the two-root example.
 
-The final positions for a given probability law assume its tail count
-    and the model sign identity for the constructed graph family.
+The specified real sign interpolation and its derivative estimates
+    remain hypotheses. This is not an unconditional proof of Theorem 3.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

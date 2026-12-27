@@ -1,198 +1,170 @@
 {
-  "Coupon.StrictSigns.remove": {
-    "source": "StrictSigns.lean",
-    "source_sha256": "70d2cea761f56d338c8911847b44de5c33426281287257be834e035fbbed3cfe",
-    "line": 15,
-    "Solution": 1736,
-    "Challenge": 184
-  },
-  "Coupon.StrictSigns.nonzero": {
-    "source": "StrictSigns.lean",
-    "source_sha256": "70d2cea761f56d338c8911847b44de5c33426281287257be834e035fbbed3cfe",
-    "line": 20,
-    "Solution": 1740,
-    "Challenge": 186
-  },
-  "Coupon.StrictSigns.persist": {
-    "source": "StrictSigns.lean",
-    "source_sha256": "70d2cea761f56d338c8911847b44de5c33426281287257be834e035fbbed3cfe",
-    "line": 29,
-    "Solution": 1748,
-    "Challenge": 188
-  },
-  "Coupon.StrictSigns.simultaneous": {
-    "source": "StrictSigns.lean",
-    "source_sha256": "70d2cea761f56d338c8911847b44de5c33426281287257be834e035fbbed3cfe",
-    "line": 50,
-    "Solution": 1768,
-    "Challenge": 190
-  },
-  "Coupon.Endpoint.rounded": {
-    "source": "Endpoint.lean",
-    "source_sha256": "dcbcd8eb3788cda08f49dad871ae1e17766f0be4ac310914db50069c7f8736ff",
-    "line": 10,
-    "Solution": 1794,
-    "Challenge": 200
-  },
-  "Coupon.Endpoint.centered": {
-    "source": "Endpoint.lean",
-    "source_sha256": "dcbcd8eb3788cda08f49dad871ae1e17766f0be4ac310914db50069c7f8736ff",
-    "line": 26,
-    "Solution": 1809,
-    "Challenge": 203
-  },
-  "Coupon.Endpoint.below": {
-    "source": "Endpoint.lean",
-    "source_sha256": "dcbcd8eb3788cda08f49dad871ae1e17766f0be4ac310914db50069c7f8736ff",
-    "line": 34,
-    "Solution": 1816,
-    "Challenge": 205
-  },
-  "Coupon.Endpoint.parameter": {
-    "source": "Endpoint.lean",
-    "source_sha256": "dcbcd8eb3788cda08f49dad871ae1e17766f0be4ac310914db50069c7f8736ff",
-    "line": 44,
-    "Solution": 1825,
-    "Challenge": 207
-  },
-  "Coupon.Endpoint.increasing": {
-    "source": "Endpoint.lean",
-    "source_sha256": "dcbcd8eb3788cda08f49dad871ae1e17766f0be4ac310914db50069c7f8736ff",
-    "line": 61,
-    "Solution": 1841,
-    "Challenge": 209
-  },
-  "Coupon.Endpoint.approach": {
-    "source": "Endpoint.lean",
-    "source_sha256": "dcbcd8eb3788cda08f49dad871ae1e17766f0be4ac310914db50069c7f8736ff",
-    "line": 66,
-    "Solution": 1845,
-    "Challenge": 211
-  },
-  "Coupon.Endpoint.transfer": {
-    "source": "Endpoint.lean",
-    "source_sha256": "dcbcd8eb3788cda08f49dad871ae1e17766f0be4ac310914db50069c7f8736ff",
-    "line": 78,
-    "Solution": 1856,
-    "Challenge": 215
-  },
-  "Coupon.Attainment.at_grid": {
-    "source": "Attainment.lean",
-    "source_sha256": "18fa681f64f9f77aaaf475d7f968eb809ea3a634913c380b5102265c352a29b7",
-    "line": 10,
-    "Solution": 1880,
-    "Challenge": 232
-  },
-  "Coupon.Attainment.endpoint_signs": {
-    "source": "Attainment.lean",
-    "source_sha256": "18fa681f64f9f77aaaf475d7f968eb809ea3a634913c380b5102265c352a29b7",
-    "line": 61,
-    "Solution": 1930,
-    "Challenge": 240
-  },
-  "Coupon.TwoRoots.order": {
-    "source": "TwoRoots.lean",
-    "source_sha256": "3d597cc93e431716fdccc810aac6426422b7f3234baf50020a29b12ac46a13e7",
-    "line": 14,
-    "Solution": 1956,
-    "Challenge": 257
-  },
-  "Coupon.TwoRoots.budget": {
-    "source": "TwoRoots.lean",
-    "source_sha256": "3d597cc93e431716fdccc810aac6426422b7f3234baf50020a29b12ac46a13e7",
-    "line": 22,
-    "Solution": 1963,
-    "Challenge": 258
-  },
-  "Coupon.TwoRoots.factors": {
-    "source": "TwoRoots.lean",
-    "source_sha256": "3d597cc93e431716fdccc810aac6426422b7f3234baf50020a29b12ac46a13e7",
+  "Coupon.Latest.upper": {
+    "source": "Latest.lean",
+    "source_sha256": "38e959a201fdc62ef421185e2020935276bea360bb09cc6be9fbfc5a08532448",
     "line": 28,
-    "Solution": 1968,
-    "Challenge": 259
+    "Solution": 8398,
+    "Challenge": 847
   },
-  "Coupon.TwoRoots.coefficients": {
-    "source": "TwoRoots.lean",
-    "source_sha256": "3d597cc93e431716fdccc810aac6426422b7f3234baf50020a29b12ac46a13e7",
-    "line": 35,
-    "Solution": 1974,
-    "Challenge": 261
+  "Coupon.Latest.bounded": {
+    "source": "Latest.lean",
+    "source_sha256": "38e959a201fdc62ef421185e2020935276bea360bb09cc6be9fbfc5a08532448",
+    "line": 46,
+    "Solution": 8415,
+    "Challenge": 849
   },
-  "Coupon.TwoRoots.growth": {
-    "source": "TwoRoots.lean",
-    "source_sha256": "3d597cc93e431716fdccc810aac6426422b7f3234baf50020a29b12ac46a13e7",
-    "line": 42,
-    "Solution": 1980,
-    "Challenge": 262
+  "Coupon.Latest.lower": {
+    "source": "Latest.lean",
+    "source_sha256": "38e959a201fdc62ef421185e2020935276bea360bb09cc6be9fbfc5a08532448",
+    "line": 54,
+    "Solution": 8422,
+    "Challenge": 851
   },
-  "Coupon.TwoRoots.integers": {
-    "source": "TwoRoots.lean",
-    "source_sha256": "3d597cc93e431716fdccc810aac6426422b7f3234baf50020a29b12ac46a13e7",
-    "line": 47,
-    "Solution": 1984,
-    "Challenge": 263
+  "Coupon.Latest.maximum": {
+    "source": "Latest.lean",
+    "source_sha256": "38e959a201fdc62ef421185e2020935276bea360bb09cc6be9fbfc5a08532448",
+    "line": 64,
+    "Solution": 8431,
+    "Challenge": 853
   },
-  "Coupon.TwoRoots.specification": {
-    "source": "TwoRoots.lean",
-    "source_sha256": "3d597cc93e431716fdccc810aac6426422b7f3234baf50020a29b12ac46a13e7",
-    "line": 63,
-    "Solution": 1999,
-    "Challenge": 266
+  "Coupon.Latest.limit": {
+    "source": "Latest.lean",
+    "source_sha256": "38e959a201fdc62ef421185e2020935276bea360bb09cc6be9fbfc5a08532448",
+    "line": 73,
+    "Solution": 8438,
+    "Challenge": 856
   },
-  "Coupon.TwoRoots.square_form": {
-    "source": "TwoRoots.lean",
-    "source_sha256": "3d597cc93e431716fdccc810aac6426422b7f3234baf50020a29b12ac46a13e7",
-    "line": 74,
-    "Solution": 2009,
-    "Challenge": 269
+  "Coupon.Latest.formula": {
+    "source": "Latest.lean",
+    "source_sha256": "38e959a201fdc62ef421185e2020935276bea360bb09cc6be9fbfc5a08532448",
+    "line": 93,
+    "Solution": 8457,
+    "Challenge": 858
   },
-  "Coupon.TwoRoots.scale_limit": {
-    "source": "TwoRoots.lean",
-    "source_sha256": "3d597cc93e431716fdccc810aac6426422b7f3234baf50020a29b12ac46a13e7",
-    "line": 83,
-    "Solution": 2017,
-    "Challenge": 273
+  "Coupon.Latest.necessary": {
+    "source": "Latest.lean",
+    "source_sha256": "38e959a201fdc62ef421185e2020935276bea360bb09cc6be9fbfc5a08532448",
+    "line": 106,
+    "Solution": 8469,
+    "Challenge": 861
   },
-  "Coupon.Families.sequence": {
-    "source": "Families.lean",
-    "source_sha256": "a3839a6797a998c2a7dd623efd14d52346eb67351f29246bcb82d5566da2c7c3",
-    "line": 36,
-    "Solution": 2058,
-    "Challenge": 303
+  "Coupon.Sequential.bounds": {
+    "source": "Sequential.lean",
+    "source_sha256": "ab6bc9345b257f15b2160a5d96e44cdac44d832f5cdd6fc800e0e56122fcd685",
+    "line": 30,
+    "Solution": 8515,
+    "Challenge": 890
   },
-  "Coupon.Families.given": {
-    "source": "Families.lean",
-    "source_sha256": "a3839a6797a998c2a7dd623efd14d52346eb67351f29246bcb82d5566da2c7c3",
-    "line": 49,
-    "Solution": 2069,
-    "Challenge": 307
+  "Coupon.Sequential.prepare": {
+    "source": "Sequential.lean",
+    "source_sha256": "ab6bc9345b257f15b2160a5d96e44cdac44d832f5cdd6fc800e0e56122fcd685",
+    "line": 48,
+    "Solution": 8532,
+    "Challenge": 892
   },
-  "Coupon.Families.strict": {
-    "source": "Families.lean",
-    "source_sha256": "a3839a6797a998c2a7dd623efd14d52346eb67351f29246bcb82d5566da2c7c3",
-    "line": 67,
-    "Solution": 2086,
-    "Challenge": 311
+  "Coupon.Sequential.uniform": {
+    "source": "Sequential.lean",
+    "source_sha256": "ab6bc9345b257f15b2160a5d96e44cdac44d832f5cdd6fc800e0e56122fcd685",
+    "line": 72,
+    "Solution": 8554,
+    "Challenge": 907
   },
-  "Coupon.Families.boundary": {
-    "source": "Families.lean",
-    "source_sha256": "a3839a6797a998c2a7dd623efd14d52346eb67351f29246bcb82d5566da2c7c3",
-    "line": 77,
-    "Solution": 2095,
-    "Challenge": 314
+  "Coupon.Sequential.orient_witness": {
+    "source": "Sequential.lean",
+    "source_sha256": "ab6bc9345b257f15b2160a5d96e44cdac44d832f5cdd6fc800e0e56122fcd685",
+    "line": 96,
+    "Solution": 8577,
+    "Challenge": 908
   },
-  "Coupon.PairLimit.even_size": {
-    "source": "PairLimit.lean",
-    "source_sha256": "fab4ad29700fdb5afa38bdde9728b55b9fabb633208234a393c92eab946200e8",
-    "line": 8,
-    "Solution": 2106,
-    "Challenge": 324
+  "Coupon.Sequential.tightness": {
+    "source": "Sequential.lean",
+    "source_sha256": "ab6bc9345b257f15b2160a5d96e44cdac44d832f5cdd6fc800e0e56122fcd685",
+    "line": 107,
+    "Solution": 8587,
+    "Challenge": 911
   },
-  "Coupon.PairLimit.pair": {
-    "source": "PairLimit.lean",
-    "source_sha256": "fab4ad29700fdb5afa38bdde9728b55b9fabb633208234a393c92eab946200e8",
+  "Coupon.BandLimit.monotone": {
+    "source": "BandLimit.lean",
+    "source_sha256": "c6ea91d39764583fc9419ba29f530760aa335b3af0d83b620ae5b3b3b5d6337d",
+    "line": 18,
+    "Solution": 8652,
+    "Challenge": 926
+  },
+  "Coupon.BandLimit.approx": {
+    "source": "BandLimit.lean",
+    "source_sha256": "c6ea91d39764583fc9419ba29f530760aa335b3af0d83b620ae5b3b3b5d6337d",
+    "line": 23,
+    "Solution": 8656,
+    "Challenge": 927
+  },
+  "Coupon.BandLimit.regular": {
+    "source": "BandLimit.lean",
+    "source_sha256": "c6ea91d39764583fc9419ba29f530760aa335b3af0d83b620ae5b3b3b5d6337d",
+    "line": 37,
+    "Solution": 8669,
+    "Challenge": 930
+  },
+  "Coupon.BandLimit.fixed": {
+    "source": "BandLimit.lean",
+    "source_sha256": "c6ea91d39764583fc9419ba29f530760aa335b3af0d83b620ae5b3b3b5d6337d",
+    "line": 75,
+    "Solution": 8706,
+    "Challenge": 933
+  },
+  "Coupon.BandLimit.conclusions": {
+    "source": "BandLimit.lean",
+    "source_sha256": "c6ea91d39764583fc9419ba29f530760aa335b3af0d83b620ae5b3b3b5d6337d",
+    "line": 100,
+    "Solution": 8730,
+    "Challenge": 934
+  },
+  "Coupon.GraphBand.valid": {
+    "source": "GraphBand.lean",
+    "source_sha256": "ea5ef8780256eabc47880dd88ffd584b5f0cc207b5e171f4d886a23821c9071b",
+    "line": 9,
+    "Solution": 8753,
+    "Challenge": 952
+  },
+  "Coupon.GraphBand.first": {
+    "source": "GraphBand.lean",
+    "source_sha256": "ea5ef8780256eabc47880dd88ffd584b5f0cc207b5e171f4d886a23821c9071b",
     "line": 12,
-    "Solution": 2109,
-    "Challenge": 325
+    "Solution": 8755,
+    "Challenge": 953
+  },
+  "Coupon.GraphBand.orient": {
+    "source": "GraphBand.lean",
+    "source_sha256": "ea5ef8780256eabc47880dd88ffd584b5f0cc207b5e171f4d886a23821c9071b",
+    "line": 28,
+    "Solution": 8770,
+    "Challenge": 956
+  },
+  "Coupon.GraphBand.overlap": {
+    "source": "GraphBand.lean",
+    "source_sha256": "ea5ef8780256eabc47880dd88ffd584b5f0cc207b5e171f4d886a23821c9071b",
+    "line": 47,
+    "Solution": 8787,
+    "Challenge": 958
+  },
+  "Coupon.GraphBand.transfer": {
+    "source": "GraphBand.lean",
+    "source_sha256": "ea5ef8780256eabc47880dd88ffd584b5f0cc207b5e171f4d886a23821c9071b",
+    "line": 72,
+    "Solution": 8810,
+    "Challenge": 970
+  },
+  "Coupon.GraphBand.final_positions": {
+    "source": "GraphBand.lean",
+    "source_sha256": "ea5ef8780256eabc47880dd88ffd584b5f0cc207b5e171f4d886a23821c9071b",
+    "line": 88,
+    "Solution": 8825,
+    "Challenge": 971
+  },
+  "Coupon.GraphBand.square_positions": {
+    "source": "GraphBand.lean",
+    "source_sha256": "ea5ef8780256eabc47880dd88ffd584b5f0cc207b5e171f4d886a23821c9071b",
+    "line": 102,
+    "Solution": 8838,
+    "Challenge": 983
   }
 }
