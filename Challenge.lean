@@ -62,6 +62,66 @@ def floorD (u : ℝ) := min (1-Real.exp (-(u/4))) (1/2)
 def amplitude (u : ℝ) := Real.exp 1 + (floorD u)⁻¹*3/u
 def radius (u : ℝ) := min (u/32) (Real.exp 1)⁻¹
 end Coupon.FamilyLog
+namespace Coupon.ExactInterpolation
+open Real Complex
+def coeff (P : ℂ → ℂ) (d : ℕ) : ℂ :=
+  iteratedDeriv d P 0 / (d.factorial : ℂ)
+def IB (B P : ℂ → ℂ) (n : ℕ) (α t : ℝ) : ℂ :=
+  1 / (2 * (π : ℂ)) * ∫ θ : ℝ in -π..π,
+    P ((t : ℂ) * Complex.exp ((θ : ℂ) * I)) / B t *
+      Complex.exp (-(((n : ℝ) * α : ℝ) : ℂ) * ((θ : ℂ) * I))
+def kernel (P : ℂ → ℂ) (d : ℕ) (t θ : ℝ) : ℂ :=
+  deriv (circleMap 0 t) θ * (1 / (circleMap 0 t θ)^(d+1) * P (circleMap 0 t θ))
+def psi (B : ℂ → ℂ) (z : ℝ) : ℝ := Real.log (B (Real.exp z)).re
+def LB (B : ℂ → ℂ) (n : ℕ) (α z : ℝ) : ℝ :=
+  psi B z - (n : ℝ) * α * z + Real.log (IB B B n α (Real.exp z)).re
+end Coupon.ExactInterpolation
+namespace Coupon.LocalGaussian
+open Set MeasureTheory
+noncomputable def quad (b : ℂ) (θ : ℝ) : ℂ := -b * (θ : ℂ)^2 / 2
+end Coupon.LocalGaussian
+namespace Coupon.CubicTaylor
+open Complex Metric Set LocalGaussian
+noncomputable def phase (f : ℂ → ℂ) (z : ℂ) (θ : ℝ) : ℂ :=
+  f (z + I*θ) - f z - deriv f z*(I*θ)
+end Coupon.CubicTaylor
+namespace Coupon.GaussianTail
+open Set MeasureTheory LocalGaussian
+noncomputable def gauss (b : ℂ) (x : ℝ) := Complex.exp (quad b x)
+end Coupon.GaussianTail
+namespace Coupon.QuantInverse
+open Metric Filter Set
+open scoped NNReal Topology
+def Controlled (f : ℂ → ℂ) (z₀ a : ℂ) (r : ℝ) : Prop :=
+  ∀ z ∈ ball z₀ r, DifferentiableAt ℂ f z ∧ ‖deriv f z - a‖ ≤ ‖a‖ / 2
+def linear (a : ℂ) : ℂ →L[ℂ] ℂ := a • ContinuousLinearMap.id ℂ ℂ
+variable {f : ℂ → ℂ} {z₀ a : ℂ} {r : ℝ}
+def rightInverse (ha : a ≠ 0) : (linear a).NonlinearRightInverse where
+  toFun w := a⁻¹ * w
+  nnNorm := ‖a⁻¹‖₊
+  bound' w := (norm_mul a⁻¹ w).le
+  right_inv' w := by
+    change a * (a⁻¹ * w) = w
+    rw [← mul_assoc, mul_inv_cancel₀ ha, one_mul]
+def halfNorm (a : ℂ) : ℝ≥0 := ⟨‖a‖ / 2, by positivity⟩
+open scoped ComplexConjugate
+def Branch (f g : ℂ → ℂ) (n x b R ρ : ℝ) : Prop :=
+  AnalyticOnNhd ℂ g (ball (b:ℂ) ρ) ∧
+  (∀ z ∈ ball (x:ℂ) R, f (conj z) = conj (f z)) ∧
+  ∀ α ∈ ball (b:ℂ) ρ, g α ∈ ball (x:ℂ) R ∧ f (g α) = (n:ℂ)*α ∧
+    ∀ z ∈ ball (x:ℂ) R, f z = (n:ℂ)*α → z = g α
+def tube {ι : Type*} (b : ι → ℝ) (ε : ℝ) : Set ℂ := ⋃ i, ball (b i:ℂ) ε
+end Coupon.QuantInverse
+namespace Coupon.ArcBound
+open Real
+noncomputable def ray (R θ : ℝ) : ℂ := R * Complex.exp (θ * Complex.I)
+end Coupon.ArcBound
+namespace Coupon.RelativeError
+open Real
+def budget (C b : ℝ) := 27*(1+2*C)^4/b^3
+def total (C b d v M : ℝ) :=
+  budget C (b*d^2/2) + (16*M/v^2/(2*π) + 1/(π*d*v)*budget C (v*d^2/2))
+end Coupon.RelativeError
 namespace Coupon.LogSwitch
 open Real Finset
 def F (u v : ℝ) (G : List ℕ) : ℝ :=
@@ -171,29 +231,6 @@ end Coupon.CycleFactors
 namespace Coupon.FamilyFactors
 open Real
 end Coupon.FamilyFactors
-namespace Coupon.QuantInverse
-open Metric Filter Set
-open scoped NNReal Topology
-def Controlled (f : ℂ → ℂ) (z₀ a : ℂ) (r : ℝ) : Prop :=
-  ∀ z ∈ ball z₀ r, DifferentiableAt ℂ f z ∧ ‖deriv f z - a‖ ≤ ‖a‖ / 2
-def linear (a : ℂ) : ℂ →L[ℂ] ℂ := a • ContinuousLinearMap.id ℂ ℂ
-variable {f : ℂ → ℂ} {z₀ a : ℂ} {r : ℝ}
-def rightInverse (ha : a ≠ 0) : (linear a).NonlinearRightInverse where
-  toFun w := a⁻¹ * w
-  nnNorm := ‖a⁻¹‖₊
-  bound' w := (norm_mul a⁻¹ w).le
-  right_inv' w := by
-    change a * (a⁻¹ * w) = w
-    rw [← mul_assoc, mul_inv_cancel₀ ha, one_mul]
-def halfNorm (a : ℂ) : ℝ≥0 := ⟨‖a‖ / 2, by positivity⟩
-open scoped ComplexConjugate
-def Branch (f g : ℂ → ℂ) (n x b R ρ : ℝ) : Prop :=
-  AnalyticOnNhd ℂ g (ball (b:ℂ) ρ) ∧
-  (∀ z ∈ ball (x:ℂ) R, f (conj z) = conj (f z)) ∧
-  ∀ α ∈ ball (b:ℂ) ρ, g α ∈ ball (x:ℂ) R ∧ f (g α) = (n:ℂ)*α ∧
-    ∀ z ∈ ball (x:ℂ) R, f z = (n:ℂ)*α → z = g α
-def tube {ι : Type*} (b : ι → ℝ) (ε : ℝ) : Set ℂ := ⋃ i, ball (b i:ℂ) ε
-end Coupon.QuantInverse
 namespace Coupon.UniformSaddle
 open Metric Set SaddleFamily DiskEstimates LogConjugate FamilyLog QuantInverse
 open scoped ComplexConjugate
@@ -213,20 +250,6 @@ def Estimates (a u c δ : ℝ) (n : ℕ) (A : List ℝ) (x : Ici a → ℝ) (Z :
       c*n*size a i/2 ≤ (deriv (deriv (F A)) (Z α)).re ∧
       ‖deriv (deriv (F A)) (Z α)‖ ≤ coef u 2*n*size a i
 end Coupon.UniformSaddle
-namespace Coupon.ExactInterpolation
-open Real Complex
-def coeff (P : ℂ → ℂ) (d : ℕ) : ℂ :=
-  iteratedDeriv d P 0 / (d.factorial : ℂ)
-def IB (B P : ℂ → ℂ) (n : ℕ) (α t : ℝ) : ℂ :=
-  1 / (2 * (π : ℂ)) * ∫ θ : ℝ in -π..π,
-    P ((t : ℂ) * Complex.exp ((θ : ℂ) * I)) / B t *
-      Complex.exp (-(((n : ℝ) * α : ℝ) : ℂ) * ((θ : ℂ) * I))
-def kernel (P : ℂ → ℂ) (d : ℕ) (t θ : ℝ) : ℂ :=
-  deriv (circleMap 0 t) θ * (1 / (circleMap 0 t θ)^(d+1) * P (circleMap 0 t θ))
-def psi (B : ℂ → ℂ) (z : ℝ) : ℝ := Real.log (B (Real.exp z)).re
-def LB (B : ℂ → ℂ) (n : ℕ) (α z : ℝ) : ℝ :=
-  psi B z - (n : ℝ) * α * z + Real.log (IB B B n α (Real.exp z)).re
-end Coupon.ExactInterpolation
 namespace Coupon.ContourAnalytic
 open Set Filter Metric MeasureTheory Complex Real
 open scoped Topology Interval
@@ -251,28 +274,11 @@ def LB (B ψ Z : ℂ → ℂ) (n : ℕ) (α : ℂ) :=
   ψ (Z α) - (n:ℂ)*α*Z α + Complex.log (IB B B n (Complex.exp ∘ Z) α)
 variable {ψ Z : ℂ → ℂ}
 end Coupon.ContourAnalytic
-namespace Coupon.LocalGaussian
-open Set MeasureTheory
-noncomputable def quad (b : ℂ) (θ : ℝ) : ℂ := -b * (θ : ℂ)^2 / 2
-end Coupon.LocalGaussian
-namespace Coupon.CubicTaylor
-open Complex Metric Set LocalGaussian
-noncomputable def phase (f : ℂ → ℂ) (z : ℂ) (θ : ℝ) : ℂ :=
-  f (z + I*θ) - f z - deriv f z*(I*θ)
-end Coupon.CubicTaylor
-namespace Coupon.GaussianTail
-open Set MeasureTheory LocalGaussian
-noncomputable def gauss (b : ℂ) (x : ℝ) := Complex.exp (quad b x)
-end Coupon.GaussianTail
 namespace Coupon.SaddleArcs
 open Metric Set QuantInverse UniformSaddle LogConjugate ContourAnalytic
 open scoped Interval
 def B (A : List ℝ) (w : ℂ) := (A.map fun a : ℝ => Complex.exp w + (a:ℂ)).prod
 end Coupon.SaddleArcs
-namespace Coupon.ArcBound
-open Real
-noncomputable def ray (R θ : ℝ) : ℂ := R * Complex.exp (θ * Complex.I)
-end Coupon.ArcBound
 namespace Coupon.SaddleDecay
 open Set Metric Filter UniformSaddle LogConjugate FamilyLog SaddleArcs
 open scoped Topology
@@ -289,12 +295,6 @@ def sumExp (s : Finset ℕ) (p : ℕ → ℝ) (w : ℂ) :=
 open Real
 open scoped Interval
 end Coupon.OuterIntegral
-namespace Coupon.RelativeError
-open Real
-def budget (C b : ℝ) := 27*(1+2*C)^4/b^3
-def total (C b d v M : ℝ) :=
-  budget C (b*d^2/2) + (16*M/v^2/(2*π) + 1/(π*d*v)*budget C (v*d^2/2))
-end Coupon.RelativeError
 namespace Coupon.SaddleRelative
 open Real Set Metric LogConjugate UniformSaddle SaddleArcs ContourAnalytic
 def beta (u : ℝ) := (u/2)/(8*π^2)
