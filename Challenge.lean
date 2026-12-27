@@ -1,5 +1,6 @@
 module
 public import Mathlib.Algebra.Polynomial.Splits
+public import Mathlib.Analysis.Analytic.IsolatedZeros
 public import Mathlib.Analysis.Analytic.Uniqueness
 public import Mathlib.Analysis.Calculus.DSlope
 public import Mathlib.Analysis.Calculus.Deriv.MeanValue
@@ -13,6 +14,7 @@ public import Mathlib.Analysis.Complex.RealDeriv
 public import Mathlib.Analysis.Complex.RemovableSingularity
 public import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
 public import Mathlib.Analysis.SpecialFunctions.ExpDeriv
+public import Mathlib.Analysis.SpecialFunctions.Exponential
 public import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
 public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
@@ -20,6 +22,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
+public import Mathlib.MeasureTheory.Integral.DominatedConvergence
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
 public import Mathlib.Tactic.FieldSimp
@@ -320,6 +323,37 @@ def LB (B ψ Z : ℂ → ℂ) (n : ℕ) (α : ℂ) :=
 variable {ψ Z : ℂ → ℂ}
 end
 end Coupon.ContourAnalytic
+namespace Coupon.SaddleArcs
+open Metric Set QuantInverse UniformSaddle LogConjugate ContourAnalytic
+open scoped Interval
+noncomputable section
+def B (A : List ℝ) (w : ℂ) := (A.map fun a : ℝ => Complex.exp w + (a:ℂ)).prod
+end
+end Coupon.SaddleArcs
+namespace Coupon.ArcBound
+open Real
+noncomputable def ray (R θ : ℝ) : ℂ := R * Complex.exp (θ * Complex.I)
+end Coupon.ArcBound
+namespace Coupon.SaddleDecay
+open Set Metric Filter UniformSaddle LogConjugate FamilyLog SaddleArcs
+open scoped Topology
+noncomputable section
+def K (u : ℝ) := ((floorD u)⁻¹ * 3 * Real.exp 1) / radius u
+def error (u H : ℝ) := K u * (2*H) * Real.exp (-(u/2*H))
+def cost (u c : ℝ) := coef u 2 * 4 / c^2
+open Real
+end
+end Coupon.SaddleDecay
+namespace Coupon.OuterIntegral
+open Set Metric Filter UniformSaddle LogConjugate SaddleArcs SaddleDecay ContourAnalytic
+open scoped Topology
+noncomputable section
+def sumExp (s : Finset ℕ) (p : ℕ → ℝ) (w : ℂ) :=
+  ∑ j ∈ s, (p j:ℂ) * (Complex.exp w-1)^j
+open Real
+open scoped Interval
+end
+end Coupon.OuterIntegral
 namespace Coupon.PathSlope
 open Filter Set Metric ConvexFamily
 open scoped Topology
@@ -362,131 +396,42 @@ structure Local (f : ℂ → ℂ) (z : ℂ) (b v M V R : ℝ) : Prop where
   domain : ∃ r : ℝ, b < r ∧ DifferentiableOn ℂ f (ball z r)
   bound : ∀ w ∈ closedBall z b, ‖deriv (deriv (deriv f)) w‖ ≤ M*R
 variable {a u c δ : ℝ} {n : ℕ} {P Q : Model n} {i : Ici a}
-theorem family (p : PathSlope.Path P Q i u c δ) {w : ℝ} (hw : w ∈ Icc (0:ℝ) 1)
-    {α : ℂ} (h : α ∈ ball (centers a i:ℂ) (δ*c/8)) {b : ℝ} (bp : 0 < b)
-    (bd : b ≤ δ/(4*size a i)) :
-    Local (L P Q w) (p.Z w α) b (c/2) (coef u 3) (coef u 2) (n*size a i) := by sorry
 variable {f : ℂ → ℂ} {z : ℂ} {b v M V R : ℝ}
-theorem decay (p : Local f z b v M V R) (θ : ℝ) (h : |θ| ≤ b) :
-    ‖Complex.exp (CubicTaylor.phase f z θ)‖ ≤ Real.exp (-(v*R)*θ^2/4) := by sorry
-theorem gaussian (p : Local f z b v M V R) :
-    ‖localMass f z b - 1 / scale f z‖ ≤
-      (16*M/(v^2*R))/(2*π) + 1/(π*b*v*R)*Real.exp (-(v*R)*b^2/2) := by sorry
-theorem square (p : Local f z b v M V R) : scale f z ≠ 0 ∧
-    ‖(scale f z)^2‖ ≤ (2*π*V)*R := by sorry
 open RelativeError
 def cost (C d v M V : ℝ) := total C v d v M * √(2*π*V)
-theorem relative_mass {N H C d : ℝ}
-    (p : Local f z b v M V (N*H)) (hn : 1 ≤ N) (hH : 0 < H)
-    (hC : 0 ≤ C) (h : H ≤ 1+C*Real.log N) (hd : 0 < d) (hb : d/H ≤ b) (hp : 0 < V) :
-    ‖localMass f z b * scale f z - 1‖ ≤ cost C d v M V / √(N*H) := by sorry
-theorem lower (p : Local f z b v M V R)
-    (e : ‖localMass f z b * scale f z - 1‖ ≤ 1/2) :
-    localMass f z b ≠ 0 ∧ ‖localMass f z b‖⁻¹ ≤ 2*√(2*π*V*R) := by sorry
-theorem nonzero {N H C d : ℝ}
-    (p : Local f z b v M V (N*H)) (hn : 1 ≤ N) (hH : 1 ≤ H)
-    (hC : 0 ≤ C) (h : H ≤ 1+C*Real.log N) (hd : 0 < d) (hb : d/H ≤ b) (hp : 0 < V)
-    (hnn : 4*cost C d v M V ^ 2 < N) :
-    ‖localMass f z b * scale f z - 1‖ < 1/2 := by sorry
 def raw (f : ℂ → ℂ) (t z : ℂ) (θ : ℝ) :=
   Complex.exp (f (z+Complex.I*θ) - t*(z+Complex.I*θ))
 def J (f : ℂ → ℂ) (t z : ℂ) (b : ℝ) :=
   (∫ θ : ℝ in -b..b, raw f t z θ) / (2*(π:ℂ))
-theorem point (f : ℂ → ℂ) (z : ℂ) (θ : ℝ) :
-    raw f (deriv f z) z θ =
-      Complex.exp (f z - deriv f z*z) * Complex.exp (CubicTaylor.phase f z θ) := by sorry
-theorem factor (f : ℂ → ℂ) (z : ℂ) (b : ℝ) :
-    J f (deriv f z) z b = Complex.exp (f z - deriv f z*z) * localMass f z b := by sorry
-theorem raw_nonzero (p : Local f z b v M V R)
-    (e : ‖localMass f z b * scale f z - 1‖ ≤ 1/2) :
-    J f (deriv f z) z b ≠ 0 := by sorry
 end
 end Coupon.PathGaussian
 namespace Coupon.PathBoundary
 open Real Set Metric MeasureTheory PathGaussian
 open scoped Interval Topology
 noncomputable section
-theorem width {N H δ K : ℝ} (h : 1 ≤ Real.log N) (hH : 1 ≤ H)
-    (l : Real.log N ≤ K*H) (u : H ≤ 1+Real.log N) (hp : 0 < δ) (hk : 0 < K) :
-    0 < δ/8/Real.log N ∧ δ/(8*K)/H ≤ δ/8/Real.log N ∧ δ/8/Real.log N ≤ δ/(4*H) := by sorry
 def edge (f : ℂ → ℂ) (t z s : ℂ) (b : ℝ) :=
   s / Complex.I * ((raw f t z b - raw f t z (-b)) / (2*(π:ℂ))) / J f t z b
 variable {f : ℂ → ℂ} {z : ℂ} {b v M V R : ℝ}
-theorem cancel (f : ℂ → ℂ) (z s : ℂ) (b : ℝ) :
-    edge f (deriv f z) z s b =
-      s / Complex.I * ((Complex.exp (CubicTaylor.phase f z b) -
-        Complex.exp (CubicTaylor.phase f z (-b))) / (2*(π:ℂ))) / localMass f z b := by sorry
-theorem bound (p : Local f z b v M V R) (s : ℂ)
-    (e : ‖localMass f z b * scale f z - 1‖ ≤ 1/2) :
-    ‖edge f (deriv f z) z s b‖ ≤
-      ‖s‖ * (2*Real.exp (-(v*R)*b^2/4)/(2*π)) * (2*√(2*π*V*R)) := by sorry
 open RelativeError
 def rate (N k : ℝ) := Real.exp (-(k*N/Real.log N))
-theorem absorb {N H k : ℝ} (hn : 1 ≤ N) (hl : 1 ≤ Real.log N)
-    (hh : 1 ≤ H) (h : H ≤ 1+Real.log N) (hk : 0 < k) :
-    √(N*H)*Real.exp (-(k*N/H)) ≤ budget 1 (k/2) * rate N (k/4) := by sorry
-theorem shrink {N H d : ℝ} (hn : 1 ≤ N) (hl : 1 ≤ Real.log N)
-    (hh : 1 ≤ H) (h : H ≤ 1+Real.log N) (hv : 0 < v) (hd : 0 < d) (hb : d/H ≤ b) :
-    √(N*H)*Real.exp (-(v*(N*H))*b^2/4) ≤
-      budget 1 (v*d^2/4/2) * rate N (v*d^2/4/4) := by sorry
 def multiplier (v V d U : ℝ) :=
   U * (2/(2*π)) * (2*√(2*π*V)) * budget 1 (v*d^2/4/2)
-theorem exponential_edge {N H d U : ℝ} (p : Local f z b v M V (N*H))
-    (s : ℂ) (hs : ‖s‖ ≤ U) (hn : 1 ≤ N) (hl : 1 ≤ Real.log N)
-    (hh : 1 ≤ H) (h : H ≤ 1+Real.log N) (hd : 0 < d) (hb : d/H ≤ b)
-    (e : ‖localMass f z b * scale f z - 1‖ ≤ 1/2) (hV : 0 < V) :
-    ‖edge f (deriv f z) z s b‖ ≤ multiplier v V d U * rate N (v*d^2/4/4) := by sorry
 open UniformSaddle ConvexFamily PathSlope
-theorem movement {a u c δ K : ℝ} {n : ℕ} {P Q : Model n} {i : Ici a}
-    (p : PathSlope.Path P Q i u c δ) {w : ℝ} (hw : w ∈ Icc (0:ℝ) 1)
-    {α : ℂ} (h : α ∈ ball (centers a i:ℂ) (δ*c/8)) (hl : 1 ≤ Real.log n)
-    (l : Real.log n ≤ K*size a i) (upper : size a i ≤ 1+Real.log n) (hk : 0 < K)
-    (hnn : 4*cost 1 (δ/(8*K)) (c/2) (coef u 3) (coef u 2) ^ 2 < n) :
-    let z := p.Z w α
-    let b := δ/8/Real.log n
-    let d := δ/(8*K)
-    J (L P Q w) (n*α) z b ≠ 0 ∧
-    ‖edge (L P Q w) (n*α) z (speed P Q w z) b‖ ≤
-      multiplier (c/2) (coef u 2) d (4*coef u 1/c) * rate n (c/2*d^2/4/4) := by sorry
 end
 end Coupon.PathBoundary
 namespace Coupon.PathDerivative
 open Set Filter Metric MeasureTheory Real PathGaussian PathBoundary
 open scoped Interval Topology
 noncomputable section
-theorem under {F D : ℝ → ℝ → ℂ} {a b : ℝ}
-    (hF : ContinuousOn (Function.uncurry F) (Icc (0:ℝ) 1 ×ˢ [[a,b]]))
-    (hD : ContinuousOn (Function.uncurry D) (Icc (0:ℝ) 1 ×ˢ [[a,b]]))
-    (hd : ∀ u ∈ Ioo (0:ℝ) 1, ∀ θ ∈ [[a,b]], HasDerivAt (fun z => F z θ) (D u θ) u)
-    {w : ℝ} (hw : w ∈ Ioo (0:ℝ) 1) :
-    IntervalIntegrable (D w) volume a b ∧
-    HasDerivAt (fun z => ∫ θ in a..b, F z θ) (∫ θ in a..b, D w θ) w := by sorry
 def twist (f : ℂ → ℂ) (t z : ℂ) (θ : ℝ) :=
   raw f t z θ * ((deriv f (z+Complex.I*θ) - t)*Complex.I)
-theorem angular (f : ℂ → ℂ) (t z : ℂ) (θ : ℝ)
-    (h : DifferentiableAt ℂ f (z+Complex.I*θ)) :
-    HasDerivAt (raw f t z) (twist f t z θ) θ := by sorry
 open FamilyLog LogConjugate ConvexFamily UniformSaddle PathSlope
 variable {n : ℕ} (P Q : Model n)
 def gap (z : ℂ) := F (params Q) z - F (params P) z
 def delta (t : ℂ) (Z S : ℝ → ℂ) (w θ : ℝ) :=
   raw (L P Q w) t (Z w) θ * gap P Q (Z w+Complex.I*θ) +
     S w / Complex.I * twist (L P Q w) t (Z w) θ
-theorem parameter (t : ℂ) (Z S : ℝ → ℂ) (w θ x : ℝ)
-    (p : HasDerivAt Z (S w) w) (small : ‖Z w+Complex.I*θ-x‖ < 1/16) :
-    HasDerivAt (fun u => raw (L P Q u) t (Z u) θ) (delta P Q t Z S w θ) w := by sorry
-theorem composed {E : Type} [TopologicalSpace E] {A : Set E} {z : E → ℂ}
-    (R : Model n) (hz : ContinuousOn z A)
-    (h : ∀ x ∈ A, ∃ r : ℝ, ‖z x - r‖ < 1/16) (j : ℕ) :
-    ContinuousOn (fun x => iteratedDeriv j (F (params R)) (z x)) A := by sorry
-theorem mixed {E : Type} [TopologicalSpace E] {A : Set E} {z : E → ℂ} {g : E → ℝ}
-    (hz : ContinuousOn z A) (hg : ContinuousOn g A)
-    (h : ∀ x ∈ A, ∃ r : ℝ, ‖z x - r‖ < 1/16) (j : ℕ) :
-    ContinuousOn (fun x => iteratedDeriv j (L P Q (g x)) (z x)) A := by sorry
 variable {P Q}
-theorem velocity_cont {a u c δ : ℝ} {i : Ici a} (p : PathSlope.Path P Q i u c δ)
-    {α : ℂ} (h : α ∈ ball (centers a i:ℂ) (δ*c/8)) :
-    ContinuousOn (fun w => speed P Q w (p.Z w α)) (Icc (0:ℝ) 1) := by sorry
 def box (b : ℝ) := Icc (0:ℝ) 1 ×ˢ [[-b,b]]
 def path (Z : ℝ → ℂ) (x : ℝ × ℝ) := Z x.1 + Complex.I*x.2
 def values (P Q : Model n) (t : ℂ) (Z : ℝ → ℂ) (w : ℝ) := raw (L P Q w) t (Z w)
@@ -494,36 +439,158 @@ def twists (P Q : Model n) (t : ℂ) (Z : ℝ → ℂ) (w : ℝ) := twist (L P Q
 def main (P Q : Model n) (t : ℂ) (Z : ℝ → ℂ) (w θ : ℝ) :=
   values P Q t Z w θ * gap P Q (Z w+Complex.I*θ)
 variable {b : ℝ} {Z S : ℝ → ℂ}
-theorem joint (P Q : Model n) (t : ℂ)
-    (hz : ContinuousOn Z (Icc (0:ℝ) 1)) (hs : ContinuousOn S (Icc (0:ℝ) 1))
-    (h : ∀ x ∈ box b, ∃ r : ℝ, ‖path Z x - r‖ < 1/16) :
-    ContinuousOn (Function.uncurry (values P Q t Z)) (box b) ∧
-    ContinuousOn (Function.uncurry (main P Q t Z)) (box b) ∧
-    ContinuousOn (Function.uncurry (twists P Q t Z)) (box b) ∧
-    ContinuousOn (Function.uncurry (delta P Q t Z S)) (box b) := by sorry
 def inserted (f G : ℂ → ℂ) (t z : ℂ) (b : ℝ) :=
   ((∫ θ : ℝ in -b..b, raw f t z θ * G (z+Complex.I*θ)) / (2*(π:ℂ))) / J f t z b
-theorem transport (P Q : Model n) (t : ℂ)
-    (hz : ContinuousOn Z (Icc (0:ℝ) 1)) (hs : ContinuousOn S (Icc (0:ℝ) 1))
-    (h : ∀ x ∈ box b, ∃ r : ℝ, ‖path Z x - r‖ < 1/16)
-    (dz : ∀ w ∈ Ioo (0:ℝ) 1, HasDerivAt Z (S w) w)
-    {w : ℝ} (hw : w ∈ Ioo (0:ℝ) 1) (ne : J (L P Q w) t (Z w) b ≠ 0) :
-    let f := L P Q w
-    let z := Z w
-    HasDerivAt (fun u => J (L P Q u) t (Z u) b)
-      ((inserted f (gap P Q) t z b + edge f t z (S w) b) * J f t z b) w := by sorry
-theorem arc {a u c δ : ℝ} {i : Ici a} (p : PathSlope.Path P Q i u c δ)
-    {α : ℂ} (h : α ∈ ball (centers a i:ℂ) (δ*c/8)) (hb : 0 < b)
-    (bd : b ≤ δ/(4*size a i)) :
-    ∀ x ∈ box b, ∃ r : ℝ, ‖path (fun w => p.Z w α) x - r‖ < 1/16 := by sorry
-theorem actual {a u c δ : ℝ} {i : Ici a} (p : PathSlope.Path P Q i u c δ)
-    {α : ℂ} (h : α ∈ ball (centers a i:ℂ) (δ*c/8)) (hb : 0 < b)
-    (bd : b ≤ δ/(4*size a i)) {w : ℝ} (hw : w ∈ Ioo (0:ℝ) 1)
-    (ne : J (L P Q w) (n*α) (p.Z w α) b ≠ 0) :
-    let z := p.Z w α
-    let f := L P Q w
-    let t := (n:ℂ)*α
-    HasDerivAt (fun v => J (L P Q v) t (p.Z v α) b)
-      ((inserted f (gap P Q) t z b + edge f t z (speed P Q w z) b) * J f t z b) w := by sorry
 end
 end Coupon.PathDerivative
+namespace Coupon.PathLog
+open Set Filter Metric MeasureTheory Real PathGaussian PathBoundary PathDerivative
+open scoped Interval Topology
+noncomputable section
+theorem integral_cont {a b : ℝ} {F : ℝ → ℝ → ℂ}
+    (hF : ContinuousOn (Function.uncurry F) (Icc (0:ℝ) 1 ×ˢ [[a,b]])) :
+    ContinuousOn (fun w => ∫ θ in a..b, F w θ) (Icc (0:ℝ) 1) := by sorry
+def logJ (f : ℂ → ℂ) (t z : ℂ) (b : ℝ) := f z - t*z + Complex.log (localMass f z b)
+theorem branch {f : ℂ → ℂ} {z : ℂ} {b : ℝ}
+    (h : ‖localMass f z b * scale f z - 1‖ < 1) :
+    localMass f z b ∈ Complex.slitPlane := by sorry
+theorem log_deriv {A B : ℝ → ℂ} {r a : ℂ} {w : ℝ}
+    (ha : HasDerivAt A a w) (hb : HasDerivAt B (r*B w) w)
+    (cut : B w / Complex.exp (A w) ∈ Complex.slitPlane) :
+    HasDerivAt (fun v => A v + Complex.log (B v / Complex.exp (A v))) r w := by sorry
+theorem integrate (A B F G : ℝ → ℂ)
+    (ca : ContinuousOn A (Icc (0:ℝ) 1)) (cb : ContinuousOn B (Icc (0:ℝ) 1))
+    (cf : ContinuousOn F (Icc (0:ℝ) 1)) (cg : ContinuousOn G (Icc (0:ℝ) 1))
+    (da : ∀ w ∈ Ioo (0:ℝ) 1, DifferentiableAt ℝ A w)
+    (db : ∀ w ∈ Ioo (0:ℝ) 1, HasDerivAt B ((F w + G w)*B w) w)
+    (cut : ∀ w ∈ Icc (0:ℝ) 1, B w / Complex.exp (A w) ∈ Complex.slitPlane) :
+    A 1 + Complex.log (B 1 / Complex.exp (A 1)) -
+      (A 0 + Complex.log (B 0 / Complex.exp (A 0))) =
+        (∫ w in (0:ℝ)..1, F w) + ∫ w in (0:ℝ)..1, G w := by sorry
+open UniformSaddle ConvexFamily PathSlope FamilyLog LogConjugate
+variable {a u c δ b : ℝ} {n : ℕ} {P Q : Model n} {i : Ici a} {α : ℂ}
+def phase (P Q : Model n) (t : ℂ) (Z : ℝ → ℂ) (w : ℝ) :=
+  L P Q w (Z w) - t*Z w
+theorem phase_diff (p : PathSlope.Path P Q i u c δ) (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    {w : ℝ} (hw : w ∈ Ioo (0:ℝ) 1) (t : ℂ) :
+    DifferentiableAt ℝ (phase P Q t (fun v => p.Z v α)) w := by sorry
+def term (P Q : Model n) (t : ℂ) (Z : ℝ → ℂ) (b w : ℝ) :=
+  inserted (L P Q w) (gap P Q) t (Z w) b
+def moving (P Q : Model n) (t : ℂ) (Z : ℝ → ℂ) (b w : ℝ) :=
+  edge (L P Q w) t (Z w) (speed P Q w (Z w)) b
+theorem identity (p : PathSlope.Path P Q i u c δ) (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    (hb : 0 < b) (bd : b ≤ δ/(4*size a i))
+    (err : ∀ w ∈ Icc (0:ℝ) 1,
+      ‖localMass (L P Q w) (p.Z w α) b * scale (L P Q w) (p.Z w α) - 1‖ < 1) :
+    let Z := fun w => p.Z w α
+    let t := (n:ℂ)*α
+    logJ (L P Q 1) t (Z 1) b - logJ (L P Q 0) t (Z 0) b =
+      (∫ w in (0:ℝ)..1, term P Q t Z b w) + ∫ w in (0:ℝ)..1, moving P Q t Z b w := by sorry
+theorem unit_bound (F : ℝ → ℂ) {C : ℝ} (h : ∀ w ∈ Icc (0:ℝ) 1, ‖F w‖ ≤ C) :
+    ‖∫ w in (0:ℝ)..1, F w‖ ≤ C := by sorry
+theorem estimate {K : ℝ}
+    (p : PathSlope.Path P Q i u c δ) (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    (hl : 1 ≤ Real.log n) (l : Real.log n ≤ K*size a i)
+    (upper : size a i ≤ 1+Real.log n) (hk : 0 < K)
+    (hnn : 4*cost 1 (δ/(8*K)) (c/2) (coef u 3) (coef u 2) ^ 2 < n) :
+    let Z := fun w => p.Z w α
+    let t := (n:ℂ)*α
+    let B := δ/8/Real.log n
+    let d := δ/(8*K)
+    ‖logJ (L P Q 1) t (Z 1) B - logJ (L P Q 0) t (Z 0) B -
+      (∫ w in (0:ℝ)..1, term P Q t Z B w)‖ ≤
+        multiplier (c/2) (coef u 2) d (4*coef u 1/c) * rate n (c/2*d^2/4/4) := by sorry
+end
+end Coupon.PathLog
+namespace Coupon.PathEnds
+open Set Metric Real PathGaussian PathBoundary PathLog
+open ContourAnalytic SaddleArcs ConvexFamily PathSlope UniformSaddle FamilyLog LogConjugate
+open scoped Interval
+noncomputable section
+theorem log_pair {x y q : ℂ} (hq : 0 ≤ q.re)
+    (hy : ‖y*q-1‖ ≤ 1/2) (he : ‖x-y‖*‖q‖ ≤ 1/4) :
+    ‖Complex.log x - Complex.log y‖ ≤ 4*‖q‖*‖x-y‖ := by sorry
+def kappa (u : ℝ) := (u/2)/(8*π^2)
+variable {a u c δ d ε b : ℝ} {i : Ici a} {m : ℕ} {P Q : Model (2*m)}
+  {α : ℂ} {w : ℝ}
+theorem cut_arc (p : PathSlope.Path P Q i u c δ) (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    (hw : w ∈ Icc (0:ℝ) 1) (R : Model (2*m)) (eq : L P Q w = F (params R))
+    (hd : 0 < d) (bl : d/size a i ≤ b) (bu : b ≤ δ/(4*size a i))
+    (h₀ : ε ≤ c*d/4) (h₁ : ε ≤ kappa u*d/4)
+    (h₂ : SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4)
+    (heps : ‖α-(centers a i:ℂ)‖ ≤ ε) :
+    ‖IB (B (params R)) (B (params R)) (2*m) (Complex.exp ∘ p.Z w) α -
+       localMass (L P Q w) (p.Z w α) b‖ ≤
+      Real.exp (-(2*(m:ℝ)*kappa u*size a i)*b^2/2) := by sorry
+def outerRate (N u d V : ℝ) :=
+  √(2*π*V) * (RelativeError.budget 1 (2*kappa u*d^2/4/2) *
+    rate N (2*kappa u*d^2/4/4))
+theorem weighted {N H V : ℝ} {x y q : ℂ}
+    (hn : 1 ≤ N) (hl : 1 ≤ Real.log N) (hh : 1 ≤ H) (h : H ≤ 1+Real.log N)
+    (hu : 0 < u) (hd : 0 < d) (hb : d/H ≤ b) (hv : 0 < V)
+    (he : ‖x-y‖ ≤ Real.exp (-(N*kappa u*H)*b^2/2)) (hq : ‖q^2‖ ≤ 2*π*V*(N*H)) :
+    ‖x-y‖*‖q‖ ≤ outerRate N u d V := by sorry
+theorem comparing {K : ℝ} (p : PathSlope.Path P Q i u c δ)
+    (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    (hw : w ∈ Icc (0:ℝ) 1) (R : Model (2*m)) (eq : L P Q w = F (params R))
+    (hl : 1 ≤ Real.log ((2*m:ℕ):ℝ)) (l : Real.log ((2*m:ℕ):ℝ) ≤ K*size a i)
+    (upper : size a i ≤ 1+Real.log ((2*m:ℕ):ℝ)) (hk : 0 < K)
+    (hd : d = δ/(8*K)) (h₀ : ε ≤ c*d/4) (h₁ : ε ≤ kappa u*d/4)
+    (h₂ : SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4)
+    (heps : ‖α-(centers a i:ℂ)‖ ≤ ε)
+    (hnn : 4*PathGaussian.cost 1 d (c/2) (coef u 3) (coef u 2) ^ 2 < ((2*m:ℕ):ℝ))
+    (hs : outerRate ((2*m:ℕ):ℝ) u d (coef u 2) ≤ 1/4) :
+    let n := 2*m
+    let B₁ := B (params R)
+    ‖LB B₁ (F (params R)) (p.Z w) n α -
+      logJ (L P Q w) (n*α) (p.Z w α) (δ/8/Real.log n)‖ ≤
+        4*outerRate n u d (coef u 2) := by sorry
+def loss (N u c d : ℝ) :=
+  8*outerRate N u d (coef u 2) +
+    multiplier (c/2) (coef u 2) d (4*coef u 1/c) * rate N (c/2*d^2/4/4)
+theorem endpoints {K : ℝ} (p : PathSlope.Path P Q i u c δ)
+    (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    (hl : 1 ≤ Real.log ((2*m:ℕ):ℝ)) (l : Real.log ((2*m:ℕ):ℝ) ≤ K*size a i)
+    (upper : size a i ≤ 1+Real.log ((2*m:ℕ):ℝ)) (hk : 0 < K)
+    (hd : d = δ/(8*K)) (h₀ : ε ≤ c*d/4) (h₁ : ε ≤ kappa u*d/4)
+    (h₂ : SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4)
+    (heps : ‖α-(centers a i:ℂ)‖ ≤ ε)
+    (hnn : 4*PathGaussian.cost 1 d (c/2) (coef u 3) (coef u 2) ^ 2 < ((2*m:ℕ):ℝ))
+    (hs : outerRate ((2*m:ℕ):ℝ) u d (coef u 2) ≤ 1/4) :
+    let n := 2*m
+    let Z := fun v => p.Z v α
+    let A := LB (B (params P)) (F (params P)) (p.Z 0) n α
+    let D := LB (B (params Q)) (F (params Q)) (p.Z 1) n α
+    ‖D - A - (∫ w in (0:ℝ)..1, term P Q (n*α) Z (δ/8/Real.log n) w)‖ ≤ loss n u c d := by sorry
+end
+end Coupon.PathEnds
+namespace Coupon.PathRate
+open Set Filter Metric Real PathGaussian PathBoundary PathLog PathEnds
+open ContourAnalytic SaddleArcs ConvexFamily PathSlope UniformSaddle FamilyLog LogConjugate
+open scoped Interval Topology
+noncomputable section
+theorem scaled {k : ℝ} (hk : 0 < k) (A : ℝ) :
+    Tendsto (fun N : ℝ => Real.exp (A*log N)*rate N k) atTop (𝓝 0) := by sorry
+theorem outer {u d : ℝ} (hu : 0 < u) (hd : 0 < d) (V A : ℝ) :
+    Tendsto (fun N : ℝ => Real.exp (A*log N)*outerRate N u d V) atTop (𝓝 0) := by sorry
+theorem total {u c d : ℝ} (hu : 0 < u) (hc : 0 < c) (hd : 0 < d) (A : ℝ) :
+    Tendsto (fun N : ℝ => Real.exp (A*log N)*loss N u c d) atTop (𝓝 0) := by sorry
+theorem radius {u c δ d : ℝ} (hu : 0 < u) (hc : 0 < c) (hr : 0 < δ) (hd : 0 < d) :
+    ∃ ε : ℝ, 0 < ε ∧ ε ≤ δ*c/8 ∧ ε ≤ 1 ∧ ε ≤ c*d/4 ∧ ε ≤ kappa u*d/4 ∧
+      SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4 := by sorry
+def discrepancy {m : ℕ} {P Q : Model (2*m)} {u c δ a : ℝ} {i : Ici a}
+    (p : PathSlope.Path P Q i u c δ) (α : ℂ) :=
+  let n := 2*m
+  LB (B (params Q)) (F (params Q)) (p.Z 1) n α -
+    LB (B (params P)) (F (params P)) (p.Z 0) n α -
+    (∫ w in (0:ℝ)..1, term P Q (n*α) (fun v => p.Z v α) (δ/8/Real.log n) w)
+theorem uniform {a K u c δ : ℝ} (hu : 0 < u) (hc : 0 < c) (hr : 0 < δ)
+    (hk : 0 < K) (J : ℕ) :
+    ∃ ε : ℝ, 0 < ε ∧ ∀ η : ℝ, 0 < η →
+      ∀ᶠ N : ℝ in atTop, ∀ m : ℕ, ((2*m:ℕ):ℝ) = N →
+      ∀ (P Q : Model (2*m)) (i : Ici a) (p : PathSlope.Path P Q i u c δ),
+      Real.log N ≤ K*size a i → size a i ≤ 1+Real.log N →
+      ∀ α ∈ ball (centers a i:ℂ) ε, ∀ j : ℕ, j ≤ J →
+      ‖Complex.exp (j*α) * discrepancy p α‖ < η := by sorry
+end
+end Coupon.PathRate

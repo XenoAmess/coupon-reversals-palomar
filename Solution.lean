@@ -1,5 +1,6 @@
 module
 public import Mathlib.Algebra.Polynomial.Splits
+public import Mathlib.Analysis.Analytic.IsolatedZeros
 public import Mathlib.Analysis.Analytic.Uniqueness
 public import Mathlib.Analysis.Calculus.DSlope
 public import Mathlib.Analysis.Calculus.Deriv.MeanValue
@@ -13,6 +14,7 @@ public import Mathlib.Analysis.Complex.RealDeriv
 public import Mathlib.Analysis.Complex.RemovableSingularity
 public import Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv
 public import Mathlib.Analysis.SpecialFunctions.ExpDeriv
+public import Mathlib.Analysis.SpecialFunctions.Exponential
 public import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
 public import Mathlib.Analysis.SpecialFunctions.ImproperIntegrals
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
@@ -20,6 +22,7 @@ public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 public import Mathlib.Analysis.SpecialFunctions.Pow.Complex
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
 public import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
+public import Mathlib.MeasureTheory.Integral.DominatedConvergence
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
 public import Mathlib.Tactic.FieldSimp
@@ -3388,6 +3391,589 @@ theorem saddle_interpolation (hB : Differentiable ℂ B) (hP : Differentiable �
     exact ratio
 end
 end Coupon.ContourAnalytic
+namespace Coupon.SaddleArcs
+open Metric Set QuantInverse UniformSaddle LogConjugate ContourAnalytic
+open scoped Interval
+noncomputable section
+def B (A : List ℝ) (w : ℂ) := (A.map fun a : ℝ => Complex.exp w + (a:ℂ)).prod
+theorem entire (A : List ℝ) : Differentiable ℂ (B A) := by
+  induction A with
+  | nil => exact differentiable_const (1:ℂ)
+  | cons j A ih =>
+    have e : B (j::A) = fun w => (Complex.exp w + (j:ℂ))*B A w := by
+      funext w
+      simp [B]
+    rw [e]
+    exact (Complex.differentiable_exp.add_const _).mul ih
+theorem exponential (A : List ℝ) (hA : ∀ a ∈ A, -1 ≤ a ∧ a ≤ 3) (x : ℝ) {z : ℂ}
+    (hz : ‖z-(x:ℂ)‖ < 1/16) : B A (Complex.exp z) = Complex.exp (F A z) :=
+  (exp_F A hA x z hz).symm
+theorem analytic {a u c δ : ℝ} (hd : 0 < δ) (hr : δ ≤ 1/64) {n : ℕ}
+    {A : List ℝ} (hA : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3)
+    {x : Ici a → ℝ} {Z : ℂ → ℂ} (h : Estimates a u c δ n A x Z)
+    {P : ℂ → ℂ} (hP : Differentiable ℂ P) :
+    AnalyticOnNhd ℂ (IB (B A) P n (fun α => Complex.exp (Z α))) (tube (centers a) (δ*c/2)) := by
+  apply saddle_IB (tube_open _ _) (entire A) hP h.1
+  intro α hα
+  obtain ⟨i,hi⟩ := mem_iUnion.mp hα
+  obtain ⟨s,_,_,_,q⟩ := h.2 i
+  have b := inner s hd hr (q α hi).1
+  rw [exponential A hA (x i) (by linarith)]
+  exact Complex.exp_ne_zero _
+theorem near {x : ℝ} {z w : ℂ} (hz : ‖z-(x:ℂ)‖ < 1/64)
+    (hw : w ∈ ball z (1/64)) : ‖w-(x:ℂ)‖ < 1/32 := by
+  rw [mem_ball,dist_eq_norm] at hw
+  have h := dist_triangle w z (x:ℂ)
+  simp only [dist_eq_norm] at h
+  linarith
+theorem exact_phase (A : List ℝ) (hA : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3)
+    {x : ℝ} {n : ℕ} {Z : ℂ → ℂ} {α : ℂ} (hz : ‖Z α-(x:ℂ)‖ < 1/64)
+    (eq : deriv (F A) (Z α) = (n:ℂ)*α) (θ : ℝ) (ht : |θ| < 1/64) :
+    integrand (B A) (B A) (fun β => Complex.exp (Z β)) n α θ =
+    Complex.exp (CubicTaylor.phase (F A) (Z α) θ) := by
+  have hw : Z α + Complex.I * θ ∈ ball (Z α) (1/64) := by
+    simpa [mem_ball,dist_eq_norm,norm_mul] using ht
+  have w := near hz hw
+  simp only [integrand, rotation, phase, CubicTaylor.phase, eq]
+  rw [mul_comm (θ:ℂ) Complex.I, ← Complex.exp_add, exponential A hA x (by linarith),
+      exponential A hA x (by linarith), ← Complex.exp_sub, ← Complex.exp_add]
+  congr 1
+  ring
+theorem central {a u c δ : ℝ} (hu : 0 < u) (hc : 0 < c)
+    (hd : 0 < δ) (hr : δ ≤ 1/64) (hs : 2 * coef u 3 * δ ≤ c)
+    {n : ℕ} (hn : 0 < n) {A : List ℝ} (hA : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3)
+    (hl : A.length ≤ n) {x : Ici a → ℝ} {Z : ℂ → ℂ} (h : Estimates a u c δ n A x Z)
+    (i : Ici a) {α : ℂ} (hα : α ∈ ball (centers a i:ℂ) (δ*c/2)) :
+    let D := δ / size a i / 4
+    let R := (n:ℝ) * size a i
+    ‖(∫ θ in -D..D, integrand (B A) (B A) (fun β => Complex.exp (Z β)) n α θ)
+        / (2 * (Real.pi : ℂ)) -
+      1 / ((2*(Real.pi : ℂ)*deriv (deriv (F A)) (Z α))^(1/2 : ℂ))‖ ≤
+      (16*coef u 3/((c/2)^2*R))/(2*Real.pi) +
+      1 / (Real.pi*D*(c/2)*R) * Real.exp (-((c/2)*R)*D^2/2) := by
+  intro D R
+  obtain ⟨s,hx,hx',_,q⟩ := h.2 i
+  obtain ⟨m,eq,_,_,_,_,lo,_⟩ := q α hα
+  have hH : 0 < size a i := by linarith
+  have hp := coef_pos hu 3
+  have dp : 0 < D := by unfold D; positivity
+  have dr : D < 1/64 := by unfold D; linarith [tiny s hd hr]
+  have hZ : ‖Z α-(x i:ℂ)‖ < 1/64 := by
+    rw [mem_ball,dist_eq_norm] at m
+    exact lt_of_lt_of_le m (tiny s hd hr)
+  have hf : DifferentiableOn ℂ (F A) (ball (Z α) (1/64)) := by
+    apply (hol A hA (x i)).mono
+    intro w hw
+    rw [mem_ball,dist_eq_norm]
+    linarith [near hZ hw]
+  have sub : closedBall (Z α) D ⊆ ball (Z α) (1/64) := closedBall_subset_ball dr
+  have third (w : ℂ) (hw : w ∈ closedBall (Z α) D) :
+      ‖deriv (deriv (deriv (F A))) w‖ ≤ coef u 3*R := by
+    simpa only [iteratedDeriv_succ,iteratedDeriv_zero,mul_assoc,R] using
+      majorant hu hx hx' A hA hl (near hZ (sub hw)) 3
+  have sm : coef u 3 * D ≤ c/2/4 := by
+    have qd := mul_le_mul_of_nonneg_left (div_le_self hd.le s) hp.le
+    unfold D
+    linarith
+  have low : c/2*R ≤ (deriv (deriv (F A)) (Z α)).re := by unfold R; linarith
+  have e : (∫ θ in -D..D, integrand (B A) (B A) (fun β => Complex.exp (Z β)) n α θ) =
+      (∫ θ in -D..D, Complex.exp (CubicTaylor.phase (F A) (Z α) θ)) := by
+    apply intervalIntegral.integral_congr
+    intro θ ht
+    rw [uIcc_of_le (by linarith : -D ≤ D)] at ht
+    exact exact_phase A hA hZ eq θ ((abs_le.mpr ht).trans_lt dr)
+  rw [e]
+  exact GaussianTail.central_arc hf (half_pos hc) hp.le (by unfold R; positivity) dp dr low sm third
+end
+end Coupon.SaddleArcs
+namespace Coupon.ArcBound
+open Real
+theorem odd_bound (z : ℂ) :
+    ‖Complex.exp z - Complex.exp (-z)‖ ≤ exp ‖z‖ - exp (-‖z‖) := by
+  rw [Complex.exp_eq_exp_ℂ, Real.exp_eq_exp_ℝ]
+  apply ((NormedSpace.expSeries_div_hasSum_exp z).sub
+    (NormedSpace.expSeries_div_hasSum_exp (-z))).norm_le_of_bounded
+      ((NormedSpace.expSeries_div_hasSum_exp ‖z‖).sub
+        (NormedSpace.expSeries_div_hasSum_exp (-‖z‖)))
+  intro n
+  rcases Nat.even_or_odd n with h|h
+  · simp [h.neg_pow]
+  · rw [h.neg_pow, h.neg_pow, neg_div,neg_div,sub_neg_eq_add,sub_neg_eq_add]
+    simpa only [norm_div,norm_pow,Complex.norm_natCast] using
+      (norm_add_le (z^n/(n.factorial:ℂ)) (z^n/(n.factorial:ℂ)))
+theorem uniform_cap (z : ℂ) :
+    ‖Complex.exp z-1‖ ≤ (exp ‖z‖-1)*exp ((z.re-‖z‖)/2) := by
+  have e : Complex.exp z-1 = Complex.exp (z/2) * (Complex.exp (z/2) - Complex.exp (-(z/2))) := by
+    rw [mul_sub,← Complex.exp_add,← Complex.exp_add,add_neg_cancel,Complex.exp_zero,
+      show z/2+z/2=z by ring]
+  rw [e,norm_mul,Complex.norm_exp]
+  apply (mul_le_mul_of_nonneg_left (odd_bound (z/2)) (exp_pos _).le).trans
+  rw [norm_div,show ‖(2:ℂ)‖ = 2 by norm_num,show (z/2).re=z.re/2 by simp,
+    mul_sub,sub_mul,one_mul,← Real.exp_add,← Real.exp_add,← Real.exp_add]
+  apply le_of_eq
+  congr 2 <;> ring
+theorem cosine_drop (θ : ℝ) (hθ : |θ| ≤ π) :
+    (cos θ-1)/2 ≤ -(θ^2/π^2) := by
+  have h := Real.mul_le_sin (show 0 ≤ |θ|/2 by positivity) (by linarith)
+  have q := pow_le_pow_left₀ (by positivity) h 2
+  have he := Real.cos_two_mul' (|θ|/2)
+  rw [show 2*(|θ|/2)=|θ| by ring,Real.cos_abs] at he
+  rw [show (2/π*(|θ|/2))^2 = θ^2/π^2 by
+    rw [show 2/π*(|θ|/2) = |θ|/π by ring,div_pow,sq_abs]] at q
+  linarith [Real.sin_sq_add_cos_sq (|θ|/2)]
+noncomputable def ray (R θ : ℝ) : ℂ := R * Complex.exp (θ * Complex.I)
+theorem drop (R θ : ℝ) (hR : 0 ≤ R) (hθ : |θ| ≤ π) :
+    ‖Complex.exp (ray R θ)-1‖ ≤ (exp R-1) * exp (-R*θ^2/π^2) := by
+  have h := uniform_cap (ray R θ)
+  have nm : ‖ray R θ‖ = R := by simp [ray,abs_of_nonneg hR]
+  have re : (ray R θ).re = R*cos θ := by simp [ray, Complex.exp_ofReal_mul_I_re]
+  rw [nm,re] at h
+  apply h.trans
+  apply mul_le_mul_of_nonneg_left _ (sub_nonneg.mpr (Real.one_le_exp_iff.mpr hR))
+  apply exp_le_exp.mpr
+  convert mul_le_mul_of_nonneg_left (cosine_drop θ hθ) hR using 1 <;> ring
+theorem positive_sum (R θ : ℝ) (hR : 0 ≤ R) (hθ : |θ| ≤ π)
+    (m : ℕ) (s : Finset ℕ) (p : ℕ → ℝ) (hp : ∀ j ∈ s, 0 ≤ p j)
+    (hm : ∀ j ∈ s, m ≤ j) :
+    ‖∑ j ∈ s, (p j:ℂ) * (Complex.exp (ray R θ)-1)^j‖ ≤
+      (∑ j ∈ s, p j * (exp R-1)^j) * exp (-(m:ℝ)*R*θ^2/π^2) := by
+  rw [Finset.sum_mul]
+  apply (norm_sum_le _ _).trans
+  apply Finset.sum_le_sum
+  intro j hj
+  have hp' := hp j hj
+  have h : 0 ≤ exp R-1 := sub_nonneg.mpr (one_le_exp_iff.mpr hR)
+  rw [norm_mul,norm_pow, Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hp']
+  apply (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (norm_nonneg _) (drop R θ hR hθ) j) hp').trans
+  rw [mul_pow,← Real.exp_natCast_mul,← mul_assoc]
+  apply mul_le_mul_of_nonneg_left _ (by positivity)
+  apply Real.exp_le_exp.mpr
+  rw [show (j:ℝ)*(-R*θ^2/π^2) = -(j:ℝ)*R*θ^2/π^2 by ring]
+  have hj' : (m:ℝ) ≤ j := by exact_mod_cast hm j hj
+  gcongr
+theorem shifted (R A θ φ : ℝ) (hA : 0 ≤ A) (hR : A ≤ R)
+    (hθ : |θ|/2 ≤ |φ|) (hφ : |φ| ≤ π)
+    (m : ℕ) (s : Finset ℕ) (p : ℕ → ℝ) (hp : ∀ j ∈ s, 0 ≤ p j)
+    (hm : ∀ j ∈ s, m ≤ j) :
+    ‖∑ j ∈ s, (p j:ℂ) * (Complex.exp (ray R φ)-1)^j‖ ≤
+      (∑ j ∈ s, p j * (exp R-1)^j) * exp (-(m:ℝ)*A*θ^2/(4*π^2)) := by
+  have hr := hA.trans hR
+  have hy := sub_nonneg.mpr (one_le_exp_iff.mpr hr)
+  apply (positive_sum R φ hr hφ m s p hp hm).trans
+  have hsum : 0 ≤ ∑ j ∈ s, p j*(exp R-1)^j :=
+    Finset.sum_nonneg fun j hj => mul_nonneg (hp j hj) (pow_nonneg hy j)
+  apply mul_le_mul_of_nonneg_left _ hsum
+  rw [Real.exp_le_exp]
+  have sq := pow_le_pow_left₀ (by positivity) hθ 2
+  rw [div_pow,sq_abs,sq_abs] at sq
+  have hh := mul_le_mul_of_nonneg_left
+    (mul_le_mul hR sq (by positivity) hr) (Nat.cast_nonneg (α := ℝ) m)
+  field_simp
+  linarith
+theorem absorption {n A δ β k ε a θ : ℝ} (hn : 0 ≤ n) (hA : 0 < A)
+    (hd : 0 < δ) (hb : 0 < β) (ht : δ ≤ A*|θ|)
+    (he : ε ≤ β*δ/4) (hk : k*ε^2 ≤ β*δ^2/4) (ha : |a| ≤ ε) :
+    -n*β*A*θ^2 + n*a*θ + n*k*ε^2/A ≤ -n*β*A*θ^2/2 := by
+  have u := (abs_le.mp (show |a*θ| ≤ β*δ/4*|θ| by
+    rw [abs_mul]; exact mul_le_mul_of_nonneg_right (ha.trans he) (abs_nonneg θ))).2
+  have v := mul_le_mul_of_nonneg_right (mul_le_mul_of_nonneg_left ht hb.le) (abs_nonneg θ)
+  have w := mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hd.le ht 2) hb.le
+  rw [mul_pow,sq_abs] at w
+  have hh : a*θ ≤ β*A*θ^2/4 := by
+    rw [mul_assoc β, mul_assoc β,mul_assoc A,← sq, sq_abs] at v
+    linarith
+  have h2 : k*ε^2/A ≤ β*A*θ^2/4 := by
+    rw [div_le_iff₀ hA]
+    linarith
+  rw [show n*k*ε^2/A = n*(k*ε^2/A) by ring]
+  linarith [mul_le_mul_of_nonneg_left hh hn,mul_le_mul_of_nonneg_left h2 hn]
+theorem phase (m : ℕ) (α : ℂ) (θ : ℝ) :
+    ‖Complex.exp (-Complex.I * (2*(m:ℂ)) * α * θ)‖ =
+      exp (2*(m:ℝ)*α.im*θ) := by
+  rw [Complex.norm_exp]
+  congr 1
+  simp [Complex.mul_re,Complex.mul_im]
+theorem combine {Z D : ℂ} {P Q u v : ℝ} (hP : 0 ≤ P) (hQ : 0 < Q)
+    (hD : D ≠ 0) (hZ : ‖Z‖ ≤ P * exp u) (hd : Q ≤ ‖D‖ * exp v) :
+    ‖Z / D‖ ≤ P / Q * exp (u+v) := by
+  rw [norm_div,exp_add]
+  apply (div_le_div_of_nonneg_right hZ (norm_nonneg _)).trans
+  rw [div_mul_eq_mul_div]
+  apply (div_le_div_iff₀ (norm_pos_iff.mpr hD) hQ).mpr
+  convert mul_le_mul_of_nonneg_left hd (show 0 ≤ P * exp u by positivity) using 1
+  ring
+theorem outer_arc {R A θ φ b δ k ε Q : ℝ} {D α : ℂ}
+    (hA : 0 < A) (hb : 0 < b) (hR : b*A ≤ R)
+    (hθ : |θ|/2 ≤ |φ|) (hφ : |φ| ≤ π)
+    (m : ℕ) (s : Finset ℕ) (p : ℕ → ℝ) (hp : ∀ j ∈ s, 0 ≤ p j)
+    (hm : ∀ j ∈ s, m ≤ j) (hQ : 0 < Q) (hD : D ≠ 0)
+    (hr : Q ≤ ‖D‖ * exp (2*(m:ℝ)*k*ε^2/A))
+    (hd : 0 < δ) (ht : δ ≤ A*|θ|) (ha : |α.im| ≤ ε)
+    (he : ε ≤ b/(8*π^2)*δ/4) (hk : k*ε^2 ≤ b/(8*π^2)*δ^2/4) :
+    ‖(∑ j ∈ s, (p j:ℂ) * (Complex.exp (ray R φ)-1)^j) / D *
+      Complex.exp (-Complex.I * (2*(m:ℂ)) * α * θ)‖ ≤
+      (∑ j ∈ s, p j * (exp R-1)^j) / Q *
+        exp (-(2*(m:ℝ))*(b/(8*π^2))*A*θ^2/2) := by
+  have hr0 := (mul_pos hb hA).le.trans hR
+  have hy := sub_nonneg.mpr (one_le_exp_iff.mpr hr0)
+  have hsum : 0 ≤ ∑ j ∈ s, p j*(exp R-1)^j :=
+    Finset.sum_nonneg fun j hj => mul_nonneg (hp j hj) (pow_nonneg hy j)
+  have h := combine hsum hQ hD (shifted R _ θ φ (mul_pos hb hA).le hR hθ hφ m s p hp hm) hr
+  rw [norm_mul,phase]
+  apply (mul_le_mul_of_nonneg_right h (exp_pos _).le).trans
+  rw [mul_assoc,← exp_add]
+  apply mul_le_mul_of_nonneg_left _ (div_nonneg hsum hQ.le)
+  apply Real.exp_le_exp.mpr
+  convert absorption (by positivity : (0:ℝ) ≤ 2*m) hA hd
+    (by positivity : 0 < b/(8*π^2)) ht he hk ha using 1
+  ring
+end Coupon.ArcBound
+namespace Coupon.SaddleDecay
+open Set Metric Filter UniformSaddle LogConjugate FamilyLog SaddleArcs
+open scoped Topology
+noncomputable section
+def K (u : ℝ) := ((floorD u)⁻¹ * 3 * Real.exp 1) / radius u
+def error (u H : ℝ) := K u * (2*H) * Real.exp (-(u/2*H))
+theorem limit {u : ℝ} (hu : 0 < u) : Tendsto (error u) atTop (𝓝 0) := by
+  have h : Tendsto (fun H : ℝ => u/2*H) atTop atTop :=
+    tendsto_id.const_mul_atTop (half_pos hu)
+  have b := ((Real.tendsto_pow_mul_exp_neg_atTop_nhds_zero 1).comp h).const_mul (4*K u/u)
+  rw [mul_zero] at b
+  apply b.congr
+  intro H
+  simp only [Function.comp_apply, pow_one, error]
+  field_simp
+  ring
+theorem radius_control {u H x : ℝ} (hu : 0 < u) (hH : 1 ≤ H)
+    (hx : u*H ≤ Real.exp x) (hx' : Real.exp x ≤ 2*H)
+    {A : List ℝ} (hA : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3) (hp : 0 < A.length)
+    {n : ℕ} {α z : ℂ} (hz : ‖z-(x:ℂ)‖ < 1/32) (eq : deriv (F A) z = (n:ℂ)*α) :
+    u/2*H ≤ (Complex.exp z).re ∧ u/2*H ≤ Real.exp z.re ∧
+    ‖Complex.exp z - (n:ℂ)*α/A.length‖ ≤ error u H := by
+  have hr : u/2*H ≤ (Complex.exp z).re := by
+    linarith [(AtomStrip.exp_parts x z (by linarith)).1, Real.exp_pos x]
+  refine ⟨hr,hr.trans (by rw [← Complex.norm_exp]; exact Complex.re_le_norm _),?_⟩
+  have he := asymptotic hu ((le_mul_of_one_le_right hu.le hH).trans hx) A hA hz 1
+  rw [iteratedDeriv_succ,iteratedDeriv_zero,eq, Nat.factorial_one,Nat.cast_one,one_mul,
+      pow_one,pow_one] at he
+  have hn : 0 < (A.length:ℝ) := by exact_mod_cast hp
+  have hne : (A.length:ℂ) ≠ 0 := by exact_mod_cast hp.ne'
+  have hK : 0 ≤ K u := by
+    have d := floor_pos hu
+    have r := radius_pos hu
+    unfold K
+    positivity
+  apply le_of_mul_le_mul_left _ hn
+  rw [← Complex.norm_natCast A.length, ← norm_mul, mul_sub, mul_div_cancel₀ _ hne, norm_sub_rev]
+  apply he.trans
+  rw [Complex.norm_natCast]
+  change K u * A.length * Real.exp x * _ ≤ _
+  calc
+    _ ≤ K u * A.length * (2*H) * Real.exp (-(u/2*H)) := by
+      exact mul_le_mul (mul_le_mul_of_nonneg_left hx' (by positivity))
+        (Real.exp_le_exp.mpr (neg_le_neg hr)) (Real.exp_pos _).le (by positivity)
+    _ = _ := by unfold error; ring
+theorem projections {x : ℝ} {z : ℂ} (hz : ‖z-(x:ℂ)‖ < 1/64) :
+    ‖(z.re:ℂ)-(x:ℂ)‖ < 1/64 ∧ |z.im| < 1/64 := by
+  constructor
+  · rw [← Complex.ofReal_sub,Complex.norm_real,Real.norm_eq_abs]
+    simpa using (Complex.abs_re_le_norm (z-(x:ℂ))).trans_lt hz
+  · simpa using (Complex.abs_im_le_norm (z-(x:ℂ))).trans_lt hz
+theorem log_loss {u H x : ℝ} (hu : 0 < u) (hx : u ≤ Real.exp x) (hx' : Real.exp x ≤ 2*H)
+    {A : List ℝ} (hA : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3) {n : ℕ} (hl : A.length ≤ n)
+    {z : ℂ} (hz : ‖z-(x:ℂ)‖ < 1/64) :
+    |(F A z).re - (F A z.re).re| ≤ coef u 2 * n * H * |z.im|^2 := by
+  obtain ⟨hr,hi⟩ := projections hz
+  have ht : ‖(z.im:ℂ)*Complex.I‖ < 1/64 := by simpa [norm_mul] using hi
+  have hf : DifferentiableOn ℂ (F A) (ball (z.re:ℂ) (1/64)) :=
+    (hol A hA z.re).mono (ball_subset_ball (by norm_num))
+  have up (w : ℂ) (hw : w ∈ segment ℝ (z.re:ℂ) (z.re + (z.im:ℂ)*Complex.I)) :
+      ‖deriv (deriv (F A)) w‖ ≤ coef u 2*n*H := by
+    simpa only [iteratedDeriv_succ,iteratedDeriv_zero] using
+      majorant hu hx hx' A hA hl (near hr (CubicTaylor.segment_ball ht hw)) 2
+  have b := (Complex.abs_re_le_norm _).trans (CubicTaylor.second_ball hf ht up)
+  have d := congrArg Complex.im (deriv_conj A hA z.re z.re (by simp))
+  simp only [Complex.conj_ofReal,Complex.conj_im] at d
+  have dz : (deriv (F A) z.re).im = 0 := by linarith
+  rw [Complex.re_add_im] at b
+  simpa [Complex.mul_re,Complex.mul_im,dz,norm_mul] using b
+def cost (u c : ℝ) := coef u 2 * 4 / c^2
+theorem denominator {u H x c ε : ℝ} (hu : 0 < u) (hc : 0 < c) (hH : 0 < H)
+    (hx : u ≤ Real.exp x) (hx' : Real.exp x ≤ 2*H)
+    {A : List ℝ} (hA : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3) {n : ℕ} (hl : A.length ≤ n)
+    {z : ℂ} (hz : ‖z-(x:ℂ)‖ < 1/64) (hi : |z.im| ≤ 2*ε/(c*H)) :
+    B A (Complex.exp z) ≠ 0 ∧
+    ‖B A (Real.exp z.re)‖ ≤ ‖B A (Complex.exp z)‖ * Real.exp (n*cost u c*ε^2/H) := by
+  have hr := (projections hz).1
+  rw [Complex.ofReal_exp,exponential A hA x (by linarith),exponential A hA x (by linarith)]
+  refine ⟨Complex.exp_ne_zero _,?_⟩
+  rw [Complex.norm_exp,Complex.norm_exp,← Real.exp_add,Real.exp_le_exp]
+  have l := log_loss hu hx hx' hA hl hz
+  have pp := coef_pos hu 2
+  have t : coef u 2 * n * H * |z.im|^2 ≤ n * cost u c * ε^2 / H := by
+    apply (mul_le_mul_of_nonneg_left (pow_le_pow_left₀ (abs_nonneg _) hi 2)
+      (show 0 ≤ coef u 2 * n * H by positivity)).trans_eq
+    unfold cost
+    field_simp
+    ring
+  linarith [(abs_le.mp l).1]
+open Real
+theorem angle {θ v : ℝ} (ht : |θ| ≤ π) (hv : |v| ≤ |θ|/2) :
+    ∃ φ : ℝ, |θ|/2 ≤ |φ| ∧ |φ| ≤ π ∧
+    Complex.exp ((v:ℂ)*Complex.I) * Complex.exp ((θ:ℂ)*Complex.I) =
+      Complex.exp ((φ:ℂ)*Complex.I) := by
+  rw [← Complex.exp_add, ← add_mul]
+  have h : |v+θ| ≤ |v| + |θ| := abs_add_le _ _
+  by_cases hh : v+θ > π
+  · refine ⟨v+θ-2*π,?_,?_,?_⟩
+    · linarith [le_abs_self (v+θ),neg_le_abs (v+θ-2*π)]
+    · rw [abs_le]; constructor <;> linarith [le_abs_self (v+θ)]
+    · push_cast
+      rw [sub_mul]
+      exact (Complex.exp_periodic.sub_eq _).symm
+  by_cases hl : v+θ < -π
+  · refine ⟨v+θ+2*π,?_,?_,?_⟩
+    · linarith [neg_le_abs (v+θ),le_abs_self (v+θ+2*π)]
+    · rw [abs_le]; constructor <;> linarith [neg_le_abs (v+θ)]
+    · push_cast
+      rw [add_mul _ (2 * (π:ℂ))]
+      exact (Complex.exp_periodic _).symm
+  refine ⟨v+θ,?_,abs_le.mpr ⟨le_of_not_gt hl,le_of_not_gt hh⟩,by push_cast; rfl⟩
+  have q : |θ| ≤ |v+θ| + |v| := by simpa using abs_sub_le (v+θ) 0 v
+  linarith
+theorem rotated {θ : ℝ} {z : ℂ} (ht : |θ| ≤ π) (hv : |z.im| ≤ |θ|/2) :
+    ∃ φ : ℝ, |θ|/2 ≤ |φ| ∧ |φ| ≤ π ∧
+    Complex.exp z * ContourAnalytic.rotation θ = ArcBound.ray (Real.exp z.re) φ := by
+  obtain ⟨φ,h₁,h₂,h₃⟩ := angle ht hv
+  refine ⟨φ,h₁,h₂,?_⟩
+  unfold ArcBound.ray ContourAnalytic.rotation
+  rw [Complex.ofReal_exp,← h₃, ← mul_assoc,← Complex.exp_add (z.re:ℂ),Complex.re_add_im]
+theorem im_control {H c δ ε θ v : ℝ} (hH : 0 < H) (hc : 0 < c)
+    (hθ : δ ≤ H*|θ|) (he : ε ≤ c*δ/4) (hv : |v| ≤ 2*ε/(c*H)) :
+    |v| ≤ |θ|/2 := by
+  apply hv.trans
+  rw [div_le_iff₀ (by positivity)]
+  linarith [mul_le_mul_of_nonneg_left hθ hc.le]
+set_option maxHeartbeats 800000 in
+theorem outside {u H x c ε d : ℝ} (hu : 0 < u) (hc : 0 < c) (hH : 1 ≤ H)
+    (hx : u*H ≤ Real.exp x) (hx' : Real.exp x ≤ 2*H)
+    {A : List ℝ} (hA : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3)
+    {m : ℕ} (hl : A.length ≤ 2*m) {z α : ℂ}
+    (hz : ‖z-(x:ℂ)‖ < 1/64) (hi : |z.im| ≤ 2*ε/(c*H)) (ha : |α.im| ≤ ε)
+    (hd : 0 < d) (h₀ : ε ≤ c*d/4) (h₁ : ε ≤ (u/2)/(8*π^2)*d/4)
+    (h₂ : cost u c * ε^2 ≤ (u/2)/(8*π^2)*d^2/4)
+    {θ : ℝ} (ht : d ≤ H*|θ|) (ht' : |θ| ≤ π)
+    (s : Finset ℕ) (p : ℕ → ℝ) (hp : ∀ j ∈ s, 0 ≤ p j)
+    (hm : ∀ j ∈ s, m ≤ j) :
+    ‖(∑ j ∈ s, (p j:ℂ) * (Complex.exp (Complex.exp z * ContourAnalytic.rotation θ)-1)^j)
+      / B A (Complex.exp z) * ContourAnalytic.phase (2*m) α θ‖ ≤
+      (∑ j ∈ s, p j * (Real.exp (Real.exp z.re)-1)^j) / ‖B A (Real.exp z.re)‖ *
+      Real.exp (-(2*(m:ℝ))*((u/2)/(8*π^2))*H*θ^2/2) := by
+  have h : 0 < H := by linarith
+  obtain ⟨φ,htφ,hφ,e⟩ := rotated ht' (im_control h hc ht h₀ hi)
+  obtain ⟨hn,den⟩ := denominator hu hc h ((le_mul_of_one_le_right hu.le hH).trans hx)
+    hx' hA hl hz hi
+  have hR : u/2*H ≤ Real.exp z.re := by
+    rw [← Complex.norm_exp]
+    apply le_trans _ (Complex.re_le_norm _)
+    linarith [(AtomStrip.exp_parts x z (by linarith)).1, Real.exp_pos x]
+  have nz : 0 < ‖B A (Real.exp z.re)‖ := by
+    have hr := (projections hz).1
+    rw [Complex.ofReal_exp,exponential A hA x (by linarith)]
+    exact norm_pos_iff.mpr (Complex.exp_ne_zero _)
+  have ph : ContourAnalytic.phase (2*m) α θ =
+      Complex.exp (-Complex.I * (2*(m:ℂ)) * α * θ) := by
+    unfold ContourAnalytic.phase
+    push_cast
+    congr 1
+    ring
+  rw [ph,e]
+  rw [Nat.cast_mul, Nat.cast_ofNat] at den
+  exact ArcBound.outer_arc (α := α) (θ := θ) (k := cost u c) (ε := ε) h (half_pos hu) hR htφ hφ m s p hp hm nz hn den hd ht ha h₁ h₂
+end
+end Coupon.SaddleDecay
+namespace Coupon.OuterIntegral
+open Set Metric Filter UniformSaddle LogConjugate SaddleArcs SaddleDecay ContourAnalytic
+open scoped Topology
+noncomputable section
+def sumExp (s : Finset ℕ) (p : ℕ → ℝ) (w : ℂ) :=
+  ∑ j ∈ s, (p j:ℂ) * (Complex.exp w-1)^j
+theorem extend (A : List ℝ) (s : Finset ℕ) (p : ℕ → ℝ)
+    (e : ∀ y : ℝ, (A.map (fun a => y+1+a)).prod = ∑ j ∈ s, p j*y^j) :
+    B A = sumExp s p := by
+  have en : Differentiable ℂ (sumExp s p) := by
+    unfold sumExp
+    fun_prop
+  have real (t : ℝ) : B A t = sumExp s p t := by
+    have q := congrArg Complex.ofReal (e (Real.exp t - 1))
+    have c (L : List ℝ) :
+        ((L.map (fun a => Real.exp t + a)).prod:ℂ) = B L t := by
+      induction L with
+      | nil => simp [B]
+      | cons a L ih => simpa [B,Complex.ofReal_exp] using congrArg (fun w : ℂ => (Complex.exp t+a)*w) ih
+    simpa [sumExp,Complex.ofReal_exp,c] using q
+  apply AnalyticOnNhd.eq_of_frequently_eq (z₀ := ((0:ℝ):ℂ))
+    ((entire A).differentiableOn.analyticOnNhd isOpen_univ)
+    (en.differentiableOn.analyticOnNhd isOpen_univ)
+  by_contra hn
+  have hm : Tendsto Complex.ofReal (𝓝[≠] (0:ℝ)) (𝓝[≠] ((0:ℝ):ℂ)) :=
+    Complex.continuous_ofReal.continuousWithinAt.tendsto_nhdsWithin fun t ht => by simpa using ht
+  obtain ⟨t,h⟩ := (hm.eventually (not_frequently.mp hn)).exists
+  exact h (real t)
+theorem poly (P : SaddleReal.Data) :
+    ∃ (s : Finset ℕ) (p : ℕ → ℝ), (∀ j ∈ s, 0 ≤ p j) ∧ (∀ j ∈ s, P.m ≤ j) ∧
+      ∀ y : ℝ, SaddleReal.Q P y = ∑ j ∈ s, p j * y^j := by
+  refine ⟨(Finset.range (P.r+1)).image (fun j => j+P.m), fun j => P.a (j-P.m),?_,?_,?_⟩
+  · intro j hj
+    obtain ⟨i,hi,rfl⟩ := Finset.mem_image.mp hj
+    simpa using P.an i (by simpa using Finset.mem_range.mp hi)
+  · intro j hj
+    obtain ⟨i,_,rfl⟩ := Finset.mem_image.mp hj
+    omega
+  · intro y
+    rw [Finset.sum_image (fun i _ j _ (h : i+P.m=j+P.m) => Nat.add_right_cancel h)]
+    simp [SaddleReal.Q,SaddleReal.mom,Finset.mul_sum,pow_add,mul_left_comm,mul_comm,mul_assoc]
+theorem representation (l : ℕ) (g : List ℕ) (hg : SaddleFamily.even g)
+    {m : ℕ} (hm : 0 < m) (he : 2*l + g.sum = 2*m)
+    {A : List ℝ} (eq : ∀ y : ℝ, y^l * LogSwitch.coverProduct y g =
+        (A.map (fun a => y+1+a)).prod) :
+    ∃ (s : Finset ℕ) (p : ℕ → ℝ), (∀ j ∈ s, 0 ≤ p j) ∧
+      (∀ j ∈ s, m ≤ j) ∧ B A = sumExp s p := by
+  obtain ⟨P,pm,_,q,_⟩ := SaddleFamily.data l g hg (by omega)
+  obtain ⟨s,p,hp,hj,er⟩ := poly P
+  have h : m = P.m := by omega
+  refine ⟨s,p,hp,by rw [h]; exact hj,extend A s p ?_⟩
+  intro y
+  rw [← eq,← q,er]
+theorem normalize (A : List ℝ) (s : Finset ℕ) (p : ℕ → ℝ)
+    (hp : ∀ j ∈ s, 0 ≤ p j) (eq : B A = sumExp s p) {r : ℝ} (hr : 0 < r) :
+    ‖B A r‖ = ∑ j ∈ s, p j * (Real.exp r-1)^j := by
+  have h : 0 ≤ ∑ j ∈ s, p j * (Real.exp r-1)^j := by
+    have e := sub_nonneg.mpr (Real.one_le_exp_iff.mpr hr.le)
+    exact Finset.sum_nonneg fun j hj => mul_nonneg (hp j hj) (pow_nonneg e _)
+  have hr' : B A r = ((∑ j ∈ s, p j * (Real.exp r-1)^j : ℝ):ℂ) := by
+    rw [eq]
+    simp [sumExp,Complex.ofReal_exp]
+  rw [hr',Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg h]
+theorem self_bound {u H x c ε d : ℝ} (hu : 0 < u) (hc : 0 < c) (hH : 1 ≤ H)
+    (hx : u*H ≤ Real.exp x) (hx' : Real.exp x ≤ 2*H)
+    {A : List ℝ} (hA : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3)
+    {m : ℕ} (hl : A.length ≤ 2*m) {Z : ℂ → ℂ} {α : ℂ}
+    (hz : ‖Z α-(x:ℂ)‖ < 1/64) (hi : |(Z α).im| ≤ 2*ε/(c*H)) (ha : |α.im| ≤ ε)
+    (hd : 0 < d) (h₀ : ε ≤ c*d/4) (h₁ : ε ≤ (u/2)/(8*Real.pi^2)*d/4)
+    (h₂ : cost u c * ε^2 ≤ (u/2)/(8*Real.pi^2)*d^2/4)
+    {θ : ℝ} (ht : d ≤ H*|θ|) (ht' : |θ| ≤ Real.pi)
+    (s : Finset ℕ) (p : ℕ → ℝ) (hp : ∀ j ∈ s, 0 ≤ p j)
+    (hm : ∀ j ∈ s, m ≤ j) (eq : B A = sumExp s p) :
+    ‖integrand (B A) (B A) (fun β => Complex.exp (Z β)) (2*m) α θ‖ ≤
+      Real.exp (-(2*(m:ℝ))*((u/2)/(8*Real.pi^2))*H*θ^2/2) := by
+  have h := outside hu hc hH hx hx' hA hl hz hi ha hd h₀ h₁ h₂ ht ht' s p hp hm
+  have hr := (projections hz).1
+  have nz : ‖B A (Real.exp (Z α).re)‖ ≠ 0 := by
+    rw [Complex.ofReal_exp,exponential A hA x (by linarith)]
+    exact norm_ne_zero_iff.mpr (Complex.exp_ne_zero _)
+  rw [← normalize A s p hp eq (Real.exp_pos (Z α).re),div_self nz,one_mul] at h
+  simpa only [integrand,eq,sumExp] using h
+open Real
+open scoped Interval
+theorem integral {f : ℝ → ℂ} (hf : Continuous f) {D C : ℝ}
+    (hd : 0 ≤ D) (hp : D ≤ π) (hc : 0 ≤ C)
+    (h : ∀ θ, D ≤ |θ| → |θ| ≤ π → ‖f θ‖ ≤ C) :
+    ‖(∫ θ in -π..π, f θ) / (2*(π:ℂ)) - (∫ θ in -D..D, f θ) / (2*(π:ℂ))‖ ≤ C := by
+  have h₁ : ‖∫ θ in -π..-D, f θ‖ ≤ C * |-D - -π| := by
+    apply intervalIntegral.norm_integral_le_of_norm_le_const
+    intro θ ht
+    rw [uIoc_of_le (by linarith : -π ≤ -D)] at ht
+    obtain ⟨p,q⟩ := ht
+    apply h
+    · linarith [neg_le_abs θ]
+    · exact abs_le.mpr ⟨p.le,by linarith⟩
+  have h₂ : ‖∫ θ in D..π, f θ‖ ≤ C * |π - D| := by
+    apply intervalIntegral.norm_integral_le_of_norm_le_const
+    intro θ ht
+    rw [uIoc_of_le hp] at ht
+    obtain ⟨p,q⟩ := ht
+    exact h _ (p.le.trans (le_abs_self _)) (abs_le.mpr ⟨by linarith,q⟩)
+  have e : (∫ θ in -π..π, f θ) - (∫ θ in -D..D, f θ) =
+      (∫ θ in -π..-D, f θ) + (∫ θ in D..π, f θ) := by
+    rw [← intervalIntegral.integral_add_adjacent_intervals
+      (hf.intervalIntegrable (-π) D) (hf.intervalIntegrable D π),
+      ← intervalIntegral.integral_add_adjacent_intervals
+      (hf.intervalIntegrable (-π) (-D)) (hf.intervalIntegrable (-D) D)]
+    abel
+  rw [← sub_div,e,norm_div,norm_mul,Complex.norm_two,Complex.norm_real,
+      Real.norm_eq_abs,abs_of_pos Real.pi_pos,div_le_iff₀ (by positivity)]
+  rw [abs_of_nonneg (by linarith : 0 ≤ -D - -π)] at h₁
+  rw [abs_of_nonneg (by linarith : 0 ≤ π-D)] at h₂
+  exact (norm_add_le _ _).trans (by linarith [mul_nonneg hc hd])
+theorem decay {f : ℝ → ℂ} (hf : Continuous f) {D b : ℝ}
+    (hd : 0 ≤ D) (hp : D ≤ π) (hb : 0 ≤ b)
+    (h : ∀ θ, D ≤ |θ| → |θ| ≤ π → ‖f θ‖ ≤ Real.exp (-b*θ^2/2)) :
+    ‖(∫ θ in -π..π, f θ) / (2*(π:ℂ)) - (∫ θ in -D..D, f θ) / (2*(π:ℂ))‖ ≤
+      Real.exp (-b*D^2/2) := by
+  apply integral hf hd hp (Real.exp_pos _).le
+  intro θ ht ht'
+  apply (h θ ht ht').trans
+  rw [Real.exp_le_exp]
+  have q := pow_le_pow_left₀ hd ht 2
+  rw [sq_abs] at q
+  linarith [mul_le_mul_of_nonneg_left q hb]
+set_option maxHeartbeats 900000 in
+theorem complete {a u c δ ε : ℝ} (hu : 0 < u) (hc : 0 < c)
+    (hd : 0 < δ) (hr : δ ≤ 1/64) (hs : 2 * coef u 3 * δ ≤ c)
+    (h₀ : ε ≤ c*(δ/4)/4) (h₁ : ε ≤ (u/2)/(8*π^2)*(δ/4)/4)
+    (h₂ : cost u c * ε^2 ≤ (u/2)/(8*π^2)*(δ/4)^2/4)
+    {m : ℕ} (hm : 0 < m) {A : List ℝ} (hA : ∀ j ∈ A, -1 ≤ j ∧ j ≤ 3)
+    (hl : A.length ≤ 2*m) {x : Ici a → ℝ} {Z : ℂ → ℂ}
+    (h : Estimates a u c δ (2*m) A x Z) (i : Ici a)
+    (hx : u*size a i ≤ Real.exp (x i))
+    (l : ℕ) (g : List ℕ) (hg : SaddleFamily.even g) (he : 2*l + g.sum = 2*m)
+    (e : ∀ y : ℝ, y^l * LogSwitch.coverProduct y g = (A.map (fun j => y+1+j)).prod)
+    {α : ℂ} (hα : α ∈ ball (centers a i:ℂ) (δ*c/2))
+    (heps : ‖α-(centers a i:ℂ)‖ ≤ ε) :
+    let D := δ / size a i / 4
+    let R := ((2*m:ℕ):ℝ) * size a i
+    ‖IB (B A) (B A) (2*m) (fun β => Complex.exp (Z β)) α -
+      1 / ((2*(π : ℂ)*deriv (deriv (F A)) (Z α))^(1/2 : ℂ))‖ ≤
+      Real.exp (-(2*(m:ℝ))*((u/2)/(8*π^2))*size a i*D^2/2) +
+      ((16*coef u 3/((c/2)^2*R))/(2*π) +
+      1 / (π*D*(c/2)*R) * Real.exp (-((c/2)*R)*D^2/2)) := by
+  intro D R
+  obtain ⟨s,p,hp,hj,eq⟩ := representation l g hg hm he e
+  obtain ⟨q,_,hx',_,data⟩ := h.2 i
+  obtain ⟨mem,_,_,_,hi,_⟩ := data α hα
+  have q' : 0 < size a i := by linarith
+  have hz : ‖Z α-(x i:ℂ)‖ < 1/64 := by
+    rw [mem_ball,dist_eq_norm] at mem
+    exact mem.trans_le (tiny q hd hr)
+  have ha : |α.im| ≤ ε := by
+    simpa using (Complex.abs_im_le_norm (α-(centers a i:ℂ))).trans heps
+  have hi' := hi.trans (div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left heps
+    (by norm_num : (0:ℝ) ≤ 2)) (by positivity))
+  let f := integrand (B A) (B A) (fun β => Complex.exp (Z β)) (2*m) α
+  have hf : Continuous f := by
+    have hB := (entire A).continuous
+    unfold f integrand rotation phase
+    exact ((hB.comp (continuous_const.mul (by fun_prop))).div_const _).mul (by fun_prop)
+  have dp : 0 ≤ D := by unfold D; positivity
+  have ds : D ≤ π := by unfold D; linarith only [tiny q hd hr,Real.two_le_pi]
+  have b := decay hf dp ds
+    (show 0 ≤ 2*(m:ℝ)*((u/2)/(8*π^2))*size a i by positivity)
+    (fun θ ht ht' => by
+      have t : δ/4 ≤ size a i*|θ| := by
+        rw [← div_le_iff₀' q']
+        convert ht using 1
+        unfold D
+        ring
+      simpa only [neg_mul,f] using
+        self_bound hu hc q hx hx' hA hl hz hi' ha (by positivity) h₀ h₁ h₂ t ht' s p hp hj eq)
+  have j := central hu hc hd hr hs (by omega : 0 < 2*m) hA hl h i hα
+  rw [IB,one_div,mul_comm,← div_eq_mul_inv]
+  simp only [neg_mul] at b j ⊢
+  apply (norm_sub_le_norm_sub_add_norm_sub _ ((∫ θ in -D..D, f θ) / (2*(π:ℂ))) _).trans
+  exact add_le_add b j
+end
+end Coupon.OuterIntegral
 namespace Coupon.PathSlope
 open Filter Set Metric ConvexFamily
 open scoped Topology
@@ -4077,3 +4663,430 @@ theorem actual {a u c δ : ℝ} {i : Ici a} (p : PathSlope.Path P Q i u c δ)
       (Icc_mem_nhds hv.1 hv.2)) hw ne
 end
 end Coupon.PathDerivative
+namespace Coupon.PathLog
+open Set Filter Metric MeasureTheory Real PathGaussian PathBoundary PathDerivative
+open scoped Interval Topology
+noncomputable section
+theorem integral_cont {a b : ℝ} {F : ℝ → ℝ → ℂ}
+    (hF : ContinuousOn (Function.uncurry F) (Icc (0:ℝ) 1 ×ˢ [[a,b]])) :
+    ContinuousOn (fun w => ∫ θ in a..b, F w θ) (Icc (0:ℝ) 1) := by
+  intro w hw
+  obtain ⟨C,hC⟩ := (isCompact_Icc.prod isCompact_uIcc).exists_bound_of_continuousOn hF
+  apply intervalIntegral.tendsto_integral_filter_of_dominated_convergence (F:=F) (fun _ => C)
+  · filter_upwards [self_mem_nhdsWithin] with u hu
+    have q : IntervalIntegrable (F u) volume a b := (hF.uncurry_left u hu).intervalIntegrable
+    exact (intervalIntegrable_iff.mp q).aestronglyMeasurable
+  · filter_upwards [self_mem_nhdsWithin] with u hu
+    exact Eventually.of_forall fun θ hθ => hC (u,θ) ⟨hu,uIoc_subset_uIcc hθ⟩
+  · exact intervalIntegrable_const
+  · exact Eventually.of_forall fun θ hθ => hF.uncurry_right θ (uIoc_subset_uIcc hθ) w hw
+def logJ (f : ℂ → ℂ) (t z : ℂ) (b : ℝ) := f z - t*z + Complex.log (localMass f z b)
+theorem branch {f : ℂ → ℂ} {z : ℂ} {b : ℝ}
+    (h : ‖localMass f z b * scale f z - 1‖ < 1) :
+    localMass f z b ∈ Complex.slitPlane :=
+  ContourAnalytic.slit_of_relative (ContourAnalytic.root_nonneg _) h
+theorem log_deriv {A B : ℝ → ℂ} {r a : ℂ} {w : ℝ}
+    (ha : HasDerivAt A a w) (hb : HasDerivAt B (r*B w) w)
+    (cut : B w / Complex.exp (A w) ∈ Complex.slitPlane) :
+    HasDerivAt (fun v => A v + Complex.log (B v / Complex.exp (A v))) r w := by
+  have h := ha.add ((Complex.hasDerivAt_log cut).comp w
+    (hb.div ha.cexp (Complex.exp_ne_zero _)))
+  have ne := (div_ne_zero_iff.mp (Complex.slitPlane_ne_zero cut)).1
+  have ep := Complex.exp_ne_zero (A w)
+  convert h using 1
+  · rfl
+  field_simp
+  ring
+theorem integrate (A B F G : ℝ → ℂ)
+    (ca : ContinuousOn A (Icc (0:ℝ) 1)) (cb : ContinuousOn B (Icc (0:ℝ) 1))
+    (cf : ContinuousOn F (Icc (0:ℝ) 1)) (cg : ContinuousOn G (Icc (0:ℝ) 1))
+    (da : ∀ w ∈ Ioo (0:ℝ) 1, DifferentiableAt ℝ A w)
+    (db : ∀ w ∈ Ioo (0:ℝ) 1, HasDerivAt B ((F w + G w)*B w) w)
+    (cut : ∀ w ∈ Icc (0:ℝ) 1, B w / Complex.exp (A w) ∈ Complex.slitPlane) :
+    A 1 + Complex.log (B 1 / Complex.exp (A 1)) -
+      (A 0 + Complex.log (B 0 / Complex.exp (A 0))) =
+        (∫ w in (0:ℝ)..1, F w) + ∫ w in (0:ℝ)..1, G w := by
+  let L (w : ℝ) := A w + Complex.log (B w / Complex.exp (A w))
+  have cc : ContinuousOn L (Icc (0:ℝ) 1) := by
+    have cq : ContinuousOn (fun w => B w / Complex.exp (A w)) (Icc (0:ℝ) 1) :=
+      cb.div ca.cexp (fun _ _ => Complex.exp_ne_zero _)
+    have cl : ContinuousOn Complex.log Complex.slitPlane :=
+      fun _ hv => (Complex.differentiableAt_log hv).continuousAt.continuousWithinAt
+    exact ca.add (cl.comp cq cut)
+  have df : ∀ w ∈ Ioo (0:ℝ) 1, HasDerivAt L (F w + G w) w :=
+    fun w hw => log_deriv (da w hw).hasDerivAt (db w hw) (cut w (Ioo_subset_Icc_self hw))
+  have hf : IntervalIntegrable F volume 0 1 := by
+    apply ContinuousOn.intervalIntegrable
+    rwa [uIcc_of_le zero_le_one]
+  have hg : IntervalIntegrable G volume 0 1 := by
+    apply ContinuousOn.intervalIntegrable
+    rwa [uIcc_of_le zero_le_one]
+  rw [← intervalIntegral.integral_add hf hg]
+  exact (intervalIntegral.integral_eq_sub_of_hasDerivAt_of_le zero_le_one cc df (hf.add hg)).symm
+open UniformSaddle ConvexFamily PathSlope FamilyLog LogConjugate
+variable {a u c δ b : ℝ} {n : ℕ} {P Q : Model n} {i : Ici a} {α : ℂ}
+def phase (P Q : Model n) (t : ℂ) (Z : ℝ → ℂ) (w : ℝ) :=
+  L P Q w (Z w) - t*Z w
+theorem phase_diff (p : PathSlope.Path P Q i u c δ) (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    {w : ℝ} (hw : w ∈ Ioo (0:ℝ) 1) (t : ℂ) :
+    DifferentiableAt ℝ (phase P Q t (fun v => p.Z v α)) w := by
+  have v := Ioo_subset_Icc_self hw
+  have dz := ((velocity p v h).1.hasDerivAt (Icc_mem_nhds hw.1 hw.2)).differentiableAt
+  have d (R : Model n) :=
+    ((LogConjugate.hol _ (params_bounds R) (p.X w i)).differentiableAt (isOpen_ball.mem_nhds
+      (show p.Z w α ∈ ball (p.X w i:ℂ) (1/16) by
+        rw [mem_ball, dist_eq_norm]; linarith [local_small p v h]))).hasDerivAt.comp w dz.hasDerivAt
+  exact (((((hasDerivAt_id' w).const_sub 1).ofReal_comp).mul (d P)).add
+    ((hasDerivAt_id' w).ofReal_comp.mul (d Q))).differentiableAt.sub (dz.const_mul t)
+def term (P Q : Model n) (t : ℂ) (Z : ℝ → ℂ) (b w : ℝ) :=
+  inserted (L P Q w) (gap P Q) t (Z w) b
+def moving (P Q : Model n) (t : ℂ) (Z : ℝ → ℂ) (b w : ℝ) :=
+  edge (L P Q w) t (Z w) (speed P Q w (Z w)) b
+theorem identity (p : PathSlope.Path P Q i u c δ) (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    (hb : 0 < b) (bd : b ≤ δ/(4*size a i))
+    (err : ∀ w ∈ Icc (0:ℝ) 1,
+      ‖localMass (L P Q w) (p.Z w α) b * scale (L P Q w) (p.Z w α) - 1‖ < 1) :
+    let Z := fun w => p.Z w α
+    let t := (n:ℂ)*α
+    logJ (L P Q 1) t (Z 1) b - logJ (L P Q 0) t (Z 0) b =
+      (∫ w in (0:ℝ)..1, term P Q t Z b w) + ∫ w in (0:ℝ)..1, moving P Q t Z b w := by
+  let Z := fun w => p.Z w α
+  let t := (n:ℂ)*α
+  let A := phase P Q t Z
+  let B := fun w => J (L P Q w) t (Z w) b
+  have cz : ContinuousOn Z (Icc (0:ℝ) 1) := fun _ hv => PathSlope.parameter p hv h
+  have cs := velocity_cont p h
+  obtain ⟨r,d,_,_⟩ := joint P Q t cz cs (arc p h hb bd)
+  have ca : ContinuousOn A (Icc (0:ℝ) 1) := by
+    have sph : ∀ w ∈ Icc (0:ℝ) 1, ∃ x : ℝ, ‖Z w - x‖ < 1/16 :=
+      fun w hw => ⟨p.X w i,by unfold Z; linarith [local_small p hw h]⟩
+    have q := mixed P Q cz continuousOn_id sph 0
+    simp only [iteratedDeriv_zero, id_eq] at q
+    exact q.sub (continuousOn_const.mul cz)
+  have cb : ContinuousOn B (Icc (0:ℝ) 1) := (integral_cont r).div_const _
+  have eq (w : ℝ) (hw : w ∈ Icc (0:ℝ) 1) :
+      B w / Complex.exp (A w) = localMass (L P Q w) (Z w) b := by
+    have sad : deriv (L P Q w) (Z w) = t := (data_point p hw h).2.1
+    dsimp only [B,A,phase]
+    rw [← sad,factor,mul_div_cancel_left₀ _ (Complex.exp_ne_zero _)]
+  have cut (w : ℝ) (hw : w ∈ Icc (0:ℝ) 1) :
+      B w / Complex.exp (A w) ∈ Complex.slitPlane := by
+    rw [eq w hw]
+    exact branch (err w hw)
+  have ne (w : ℝ) (hw : w ∈ Icc (0:ℝ) 1) : B w ≠ 0 :=
+    (div_ne_zero_iff.mp (Complex.slitPlane_ne_zero (cut w hw))).1
+  have cf : ContinuousOn (term P Q t Z b) (Icc (0:ℝ) 1) :=
+    ((integral_cont d).div_const (2*(π:ℂ))).div cb ne
+  have cg : ContinuousOn (moving P Q t Z b) (Icc (0:ℝ) 1) := by
+    have l := r.uncurry_right (-b) left_mem_uIcc
+    have m := r.uncurry_right b right_mem_uIcc
+    exact ((cs.div_const Complex.I).mul ((m.sub l).div_const (2*(π:ℂ)))).div cb ne
+  have ti := integrate A B _ _ ca cb cf cg (fun _ hw => phase_diff p h hw t)
+    (fun _ hw => actual p h hb bd hw (ne _ (Ioo_subset_Icc_self hw))) cut
+  rw [eq 1 (right_mem_Icc.mpr zero_le_one),eq 0 (left_mem_Icc.mpr zero_le_one)] at ti
+  exact ti
+theorem unit_bound (F : ℝ → ℂ) {C : ℝ} (h : ∀ w ∈ Icc (0:ℝ) 1, ‖F w‖ ≤ C) :
+    ‖∫ w in (0:ℝ)..1, F w‖ ≤ C := by
+  have a := intervalIntegral.norm_integral_le_of_norm_le_const (f:=F) (a:=0) (b:=1) (C:=C)
+    (fun w hw => h w (by simpa only [uIcc_of_le zero_le_one] using uIoc_subset_uIcc hw))
+  simpa using a
+theorem estimate {K : ℝ}
+    (p : PathSlope.Path P Q i u c δ) (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    (hl : 1 ≤ Real.log n) (l : Real.log n ≤ K*size a i)
+    (upper : size a i ≤ 1+Real.log n) (hk : 0 < K)
+    (hnn : 4*cost 1 (δ/(8*K)) (c/2) (coef u 3) (coef u 2) ^ 2 < n) :
+    let Z := fun w => p.Z w α
+    let t := (n:ℂ)*α
+    let B := δ/8/Real.log n
+    let d := δ/(8*K)
+    ‖logJ (L P Q 1) t (Z 1) B - logJ (L P Q 0) t (Z 0) B -
+      (∫ w in (0:ℝ)..1, term P Q t Z B w)‖ ≤
+        multiplier (c/2) (coef u 2) d (4*coef u 1/c) * rate n (c/2*d^2/4/4) := by
+  have hd := p.hd
+  have hn : (1:ℝ) ≤ n := by exact_mod_cast p.hn
+  have hH := ((p.data 0 (left_mem_Icc.mpr zero_le_one)).2 i).1
+  obtain ⟨bp,bl,bu⟩ := width hl hH l upper hd hk
+  have id := identity p h bp bu (fun w hw =>
+    (nonzero (PathGaussian.family p hw h bp bu) hn hH zero_le_one
+      (by simpa using upper) (by positivity) bl (coef_pos p.hu 2) hnn).trans (by norm_num))
+  dsimp only at id ⊢
+  rw [id,add_sub_cancel_left]
+  exact unit_bound _ fun w hw => (movement p hw h hl l upper hk hnn).2
+end
+end Coupon.PathLog
+namespace Coupon.PathEnds
+open Set Metric Real PathGaussian PathBoundary PathLog
+open ContourAnalytic SaddleArcs ConvexFamily PathSlope UniformSaddle FamilyLog LogConjugate
+open scoped Interval
+noncomputable section
+theorem log_pair {x y q : ℂ} (hq : 0 ≤ q.re)
+    (hy : ‖y*q-1‖ ≤ 1/2) (he : ‖x-y‖*‖q‖ ≤ 1/4) :
+    ‖Complex.log x - Complex.log y‖ ≤ 4*‖q‖*‖x-y‖ := by
+  let f (s : ℝ) := y + s*(x-y)
+  have z (s : ℝ) (hs : s ∈ Icc (0:ℝ) 1) : ‖f s*q - 1‖ ≤ 3/4 := by
+    rw [show f s*q - 1 = y*q - 1 + s*((x-y)*q) by unfold f; ring]
+    apply (norm_add_le _ _).trans
+    rw [norm_mul,Complex.norm_real,Real.norm_eq_abs,abs_of_nonneg hs.1,norm_mul]
+    linarith [mul_le_of_le_one_left (mul_nonneg (norm_nonneg (x-y)) (norm_nonneg q)) hs.2]
+  have ne (s : ℝ) (hs : s ∈ Icc (0:ℝ) 1) : f s ∈ Complex.slitPlane :=
+    slit_of_relative hq ((z s hs).trans_lt (by norm_num))
+  have h (s : ℝ) (hs : s ∈ Icc (0:ℝ) 1) :
+      HasDerivWithinAt (fun t => Complex.log (f t)) ((f s)⁻¹*(x-y)) (Icc (0:ℝ) 1) s := by
+    have a : HasDerivAt f (x-y) s := by
+      simpa only [Complex.ofReal_one, one_mul] using (((hasDerivAt_id' s).ofReal_comp.mul_const (x-y)).const_add y)
+    exact ((Complex.hasDerivAt_log (ne s hs)).comp s a).hasDerivWithinAt
+  have bound (s : ℝ) (hs : s ∈ Ico (0:ℝ) 1) :
+      ‖(f s)⁻¹*(x-y)‖ ≤ 4*‖q‖*‖x-y‖ := by
+    rw [norm_mul,norm_inv]
+    apply mul_le_mul_of_nonneg_right _ (norm_nonneg _)
+    have b := Ico_subset_Icc_self hs
+    rw [inv_le_iff_one_le_mul₀ (norm_pos_iff.mpr (Complex.slitPlane_ne_zero (ne s b)))]
+    have l := norm_sub_norm_le (1:ℂ) (f s*q)
+    rw [norm_one,norm_mul,norm_sub_rev] at l
+    linarith [z s b]
+  simpa [f] using norm_image_sub_le_of_norm_deriv_le_segment_01' h bound
+def kappa (u : ℝ) := (u/2)/(8*π^2)
+variable {a u c δ d ε b : ℝ} {i : Ici a} {m : ℕ} {P Q : Model (2*m)}
+  {α : ℂ} {w : ℝ}
+theorem cut_arc (p : PathSlope.Path P Q i u c δ) (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    (hw : w ∈ Icc (0:ℝ) 1) (R : Model (2*m)) (eq : L P Q w = F (params R))
+    (hd : 0 < d) (bl : d/size a i ≤ b) (bu : b ≤ δ/(4*size a i))
+    (h₀ : ε ≤ c*d/4) (h₁ : ε ≤ kappa u*d/4)
+    (h₂ : SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4)
+    (heps : ‖α-(centers a i:ℂ)‖ ≤ ε) :
+    ‖IB (B (params R)) (B (params R)) (2*m) (Complex.exp ∘ p.Z w) α -
+       localMass (L P Q w) (p.Z w α) b‖ ≤
+      Real.exp (-(2*(m:ℝ)*kappa u*size a i)*b^2/2) := by
+  have hn := p.hn
+  have hm : 0 < m := by omega
+  have hu := p.hu
+  have hc := p.hc
+  have hr := p.hr
+  have dd := p.hd
+  have ha := params_bounds R
+  have hl : (params R).length ≤ 2*m := by rw [params_length];omega
+  obtain ⟨s,r,hp,hj,er⟩ := OuterIntegral.representation R.l R.g R.even hm R.size_eq (params_product R)
+  obtain ⟨q,lb,ub,_,_,data⟩ := (p.data w hw).2 i
+  obtain ⟨_,_,_,_,hi,_⟩ := data α (ball_subset_ball
+    (by linarith [show 0 < δ*c by positivity] : δ*c/8 ≤ δ*c/2) h)
+  have hs : 0 < size a i := by linarith
+  have hu' : Real.exp (p.X w i) ≤ 2*size a i := ub.trans (by unfold centers size;linarith)
+  have step : δ/(4*size a i) < 1/64 := by rw [div_lt_iff₀ (by positivity)]; linarith
+  have hz : ‖p.Z w α-(p.X w i:ℂ)‖ < 1/64 := by
+    have a' := (data_point p hw h).1
+    rw [mem_ball,dist_eq_norm] at a'
+    exact a'.trans step
+  have eq' : deriv (F (params R)) (p.Z w α) = ((2*m:ℕ):ℂ)*α :=
+    eq ▸ (data_point p hw h).2.1
+  have hi' := hi.trans (div_le_div_of_nonneg_right (mul_le_mul_of_nonneg_left heps
+    (by norm_num : (0:ℝ) ≤ 2)) (by positivity))
+  have a' : |α.im| ≤ ε := by
+    simpa using (Complex.abs_im_le_norm (α-(centers a i:ℂ))).trans heps
+  let f := integrand (B (params R)) (B (params R)) (fun β => Complex.exp (p.Z w β)) (2*m) α
+  have hf : Continuous f := by
+    have hB := (entire (params R)).continuous
+    unfold f integrand rotation ContourAnalytic.phase
+    exact ((hB.comp (continuous_const.mul (by fun_prop))).div_const _).mul (by fun_prop)
+  have bp : 0 < b := lt_of_lt_of_le (by positivity) bl
+  have small := bu.trans_lt step
+  have k : 0 < kappa u := by unfold kappa; positivity
+  have out := OuterIntegral.decay hf bp.le (by linarith [Real.two_le_pi])
+    (show 0 ≤ 2*(m:ℝ)*kappa u*size a i by positivity)
+    (fun θ ht ht' => by
+      have t := (div_le_iff₀' hs).mp (bl.trans ht)
+      simpa only [neg_mul, f, kappa] using
+        OuterIntegral.self_bound hu hc q lb hu' ha hl hz hi' a' hd h₀ h₁ h₂ t ht' s r hp hj er)
+  have j : (∫ θ in -b..b, f θ) / (2*(π:ℂ)) = localMass (L P Q w) (p.Z w α) b := by
+    rw [eq,localMass]
+    congr 1
+    apply intervalIntegral.integral_congr
+    intro θ hθ
+    rw [uIcc_of_le (by linarith : -b ≤ b)] at hθ
+    exact exact_phase _ ha hz eq' θ ((abs_le.mpr hθ).trans_lt small)
+  rw [j] at out
+  rw [IB,one_div,mul_comm,← div_eq_mul_inv]
+  exact out
+def outerRate (N u d V : ℝ) :=
+  √(2*π*V) * (RelativeError.budget 1 (2*kappa u*d^2/4/2) *
+    rate N (2*kappa u*d^2/4/4))
+theorem weighted {N H V : ℝ} {x y q : ℂ}
+    (hn : 1 ≤ N) (hl : 1 ≤ Real.log N) (hh : 1 ≤ H) (h : H ≤ 1+Real.log N)
+    (hu : 0 < u) (hd : 0 < d) (hb : d/H ≤ b) (hv : 0 < V)
+    (he : ‖x-y‖ ≤ Real.exp (-(N*kappa u*H)*b^2/2)) (hq : ‖q^2‖ ≤ 2*π*V*(N*H)) :
+    ‖x-y‖*‖q‖ ≤ outerRate N u d V := by
+  have hp : 0 < kappa u := by unfold kappa; positivity
+  have sh := shrink hn hl hh h (show 0 < 2*kappa u by positivity) hd hb
+  have s : ‖q‖ ≤ √(2*π*V)*√(N*H) := by
+    rw [← Real.sqrt_mul (show 0 ≤ 2*π*V by positivity)]
+    apply Real.le_sqrt_of_sq_le
+    rwa [norm_pow] at hq
+  refine (mul_le_mul he s (by positivity) (by positivity)).trans ?_
+  rw [show -(N*kappa u*H)*b^2/2 = -(2*kappa u*(N*H))*b^2/4 by ring]
+  convert mul_le_mul_of_nonneg_left sh (Real.sqrt_nonneg (2*π*V)) using 1
+  ring
+  rfl
+theorem comparing {K : ℝ} (p : PathSlope.Path P Q i u c δ)
+    (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    (hw : w ∈ Icc (0:ℝ) 1) (R : Model (2*m)) (eq : L P Q w = F (params R))
+    (hl : 1 ≤ Real.log ((2*m:ℕ):ℝ)) (l : Real.log ((2*m:ℕ):ℝ) ≤ K*size a i)
+    (upper : size a i ≤ 1+Real.log ((2*m:ℕ):ℝ)) (hk : 0 < K)
+    (hd : d = δ/(8*K)) (h₀ : ε ≤ c*d/4) (h₁ : ε ≤ kappa u*d/4)
+    (h₂ : SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4)
+    (heps : ‖α-(centers a i:ℂ)‖ ≤ ε)
+    (hnn : 4*PathGaussian.cost 1 d (c/2) (coef u 3) (coef u 2) ^ 2 < ((2*m:ℕ):ℝ))
+    (hs : outerRate ((2*m:ℕ):ℝ) u d (coef u 2) ≤ 1/4) :
+    let n := 2*m
+    let B₁ := B (params R)
+    ‖LB B₁ (F (params R)) (p.Z w) n α -
+      logJ (L P Q w) (n*α) (p.Z w α) (δ/8/Real.log n)‖ ≤
+        4*outerRate n u d (coef u 2) := by
+  have dd := p.hd
+  have hn : (1:ℝ) ≤ ((2*m:ℕ):ℝ) := by exact_mod_cast p.hn
+  have hH := ((p.data w hw).2 i).1
+  obtain ⟨bp,bl,bu⟩ := width hl hH l upper dd hk
+  rw [← hd] at bl
+  have t : 0 < d := by rw [hd]; positivity
+  have q := PathGaussian.family p hw h bp bu
+  have hv := coef_pos p.hu 2
+  have e := nonzero q hn hH zero_le_one (by simpa using upper) t bl hv hnn
+  have cut := cut_arc p h hw R eq t bl bu h₀ h₁ h₂ heps
+  have f := weighted hn hl hH upper p.hu t bl hv
+    (x:=IB (B (params R)) (B (params R)) (2*m) (Complex.exp ∘ p.Z w) α)
+    (y:=localMass (L P Q w) (p.Z w α) (δ/8/Real.log ((2*m:ℕ):ℝ)))
+    (by simpa only [Nat.cast_mul,Nat.cast_ofNat] using cut)
+    (square q).2
+  have a := log_pair (root_nonneg _) e.le (f.trans hs)
+  dsimp only [LB,logJ]
+  rw [← eq, add_sub_add_left_eq_sub]
+  unfold scale at f
+  exact a.trans (by linarith only [f])
+def loss (N u c d : ℝ) :=
+  8*outerRate N u d (coef u 2) +
+    multiplier (c/2) (coef u 2) d (4*coef u 1/c) * rate N (c/2*d^2/4/4)
+theorem endpoints {K : ℝ} (p : PathSlope.Path P Q i u c δ)
+    (h : α ∈ ball (centers a i:ℂ) (δ*c/8))
+    (hl : 1 ≤ Real.log ((2*m:ℕ):ℝ)) (l : Real.log ((2*m:ℕ):ℝ) ≤ K*size a i)
+    (upper : size a i ≤ 1+Real.log ((2*m:ℕ):ℝ)) (hk : 0 < K)
+    (hd : d = δ/(8*K)) (h₀ : ε ≤ c*d/4) (h₁ : ε ≤ kappa u*d/4)
+    (h₂ : SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4)
+    (heps : ‖α-(centers a i:ℂ)‖ ≤ ε)
+    (hnn : 4*PathGaussian.cost 1 d (c/2) (coef u 3) (coef u 2) ^ 2 < ((2*m:ℕ):ℝ))
+    (hs : outerRate ((2*m:ℕ):ℝ) u d (coef u 2) ≤ 1/4) :
+    let n := 2*m
+    let Z := fun v => p.Z v α
+    let A := LB (B (params P)) (F (params P)) (p.Z 0) n α
+    let D := LB (B (params Q)) (F (params Q)) (p.Z 1) n α
+    ‖D - A - (∫ w in (0:ℝ)..1, term P Q (n*α) Z (δ/8/Real.log n) w)‖ ≤ loss n u c d := by
+  subst d
+  have x := comparing p h (left_mem_Icc.mpr zero_le_one) P
+    (by ext z; simp [L,blend]) hl l upper hk rfl h₀ h₁ h₂ heps hnn hs
+  have y := comparing p h (right_mem_Icc.mpr zero_le_one) Q
+    (by ext z; simp [L,blend]) hl l upper hk rfl h₀ h₁ h₂ heps hnn hs
+  have z := PathLog.estimate p h hl l upper hk hnn
+  have t {X Y A D I : ℂ} {e r : ℝ}
+      (i : ‖X-A‖ ≤ 4*e) (j : ‖Y-D‖ ≤ 4*e) (k : ‖D-A-I‖ ≤ r) :
+      ‖Y-X-I‖ ≤ 8*e+r := by
+    rw [show Y-X-I = (Y-D)-(X-A)+(D-A-I) by ring]
+    linarith [norm_add_le ((Y-D)-(X-A)) (D-A-I),norm_sub_le (Y-D) (X-A)]
+  exact t x y z
+end
+end Coupon.PathEnds
+namespace Coupon.PathRate
+open Set Filter Metric Real PathGaussian PathBoundary PathLog PathEnds
+open ContourAnalytic SaddleArcs ConvexFamily PathSlope UniformSaddle FamilyLog LogConjugate
+open scoped Interval Topology
+noncomputable section
+theorem scaled {k : ℝ} (hk : 0 < k) (A : ℝ) :
+    Tendsto (fun N : ℝ => Real.exp (A*log N)*rate N k) atTop (𝓝 0) := by
+  have h : Tendsto (fun N : ℝ => (A+1)*(log N^2/N)) atTop (𝓝 0) := by
+    simpa using (Real.tendsto_pow_log_div_mul_add_atTop 1 0 2 one_ne_zero).const_mul (A+1)
+  apply squeeze_zero' (Eventually.of_forall fun N => by unfold rate; positivity) _
+    (tendsto_inv_atTop_zero (𝕜:=ℝ))
+  filter_upwards [eventually_gt_atTop (1:ℝ), h.eventually (gt_mem_nhds hk)] with N hn hq
+  have hp : 0 < N := by linarith
+  have hl := Real.log_pos hn
+  rw [rate,← Real.exp_add,show N⁻¹ = Real.exp (-log N) by rw [Real.exp_neg,Real.exp_log hp],
+    Real.exp_le_exp]
+  have q : (A+1)*log N^2 < k*N := by
+    rw [← div_lt_iff₀ hp, mul_div_assoc]
+    exact hq
+  rw [← sub_eq_add_neg,sub_le_iff_le_add, ← sub_le_iff_le_add',le_div_iff₀ hl]
+  linarith
+theorem outer {u d : ℝ} (hu : 0 < u) (hd : 0 < d) (V A : ℝ) :
+    Tendsto (fun N : ℝ => Real.exp (A*log N)*outerRate N u d V) atTop (𝓝 0) := by
+  have h : 0 < kappa u := by unfold kappa; positivity
+  have t := (scaled (show 0 < 2*kappa u*d^2/4/4 by positivity) A).const_mul
+    (√(2*π*V)*RelativeError.budget 1 (2*kappa u*d^2/4/2))
+  rw [mul_zero] at t
+  apply t.congr'
+  filter_upwards with N
+  unfold outerRate
+  ring
+theorem total {u c d : ℝ} (hu : 0 < u) (hc : 0 < c) (hd : 0 < d) (A : ℝ) :
+    Tendsto (fun N : ℝ => Real.exp (A*log N)*loss N u c d) atTop (𝓝 0) := by
+  have t := ((outer hu hd (coef u 2) A).const_mul 8).add
+    ((scaled (show 0 < c/2*d^2/4/4 by positivity) A).const_mul
+       (multiplier (c/2) (coef u 2) d (4*coef u 1/c)))
+  rw [mul_zero,mul_zero,add_zero] at t
+  apply t.congr'
+  filter_upwards with N
+  unfold loss
+  ring
+theorem radius {u c δ d : ℝ} (hu : 0 < u) (hc : 0 < c) (hr : 0 < δ) (hd : 0 < d) :
+    ∃ ε : ℝ, 0 < ε ∧ ε ≤ δ*c/8 ∧ ε ≤ 1 ∧ ε ≤ c*d/4 ∧ ε ≤ kappa u*d/4 ∧
+      SaddleDecay.cost u c * ε^2 ≤ kappa u*d^2/4 := by
+  have k : 0 < kappa u := by unfold kappa; positivity
+  have t : Tendsto (fun x : ℝ => SaddleDecay.cost u c * x^2) (𝓝[>] 0) (𝓝 0) := by
+    have q : Tendsto (fun x : ℝ => x) (𝓝[>] 0) (𝓝 0) := nhdsWithin_le_nhds
+    simpa using (q.pow 2).const_mul (SaddleDecay.cost u c)
+  have ok (v : ℝ) (hv : 0 < v) : ∀ᶠ x in 𝓝[>] (0:ℝ), x ≤ v :=
+    eventually_nhdsWithin_of_eventually_nhds (ge_mem_nhds hv)
+  exact (show ∀ᶠ x in 𝓝[>] (0:ℝ), 0 < x ∧ x ≤ δ*c/8 ∧ x ≤ 1 ∧ x ≤ c*d/4 ∧
+      x ≤ kappa u*d/4 ∧ SaddleDecay.cost u c * x^2 ≤ kappa u*d^2/4 from
+    (show ∀ᶠ x in 𝓝[>] (0:ℝ), 0 < x from self_mem_nhdsWithin).and ((ok _ (by positivity)).and ((ok _ one_pos).and
+      ((ok _ (by positivity)).and ((ok _ (by positivity)).and
+      (t.eventually (ge_mem_nhds (by positivity)))))))).exists
+def discrepancy {m : ℕ} {P Q : Model (2*m)} {u c δ a : ℝ} {i : Ici a}
+    (p : PathSlope.Path P Q i u c δ) (α : ℂ) :=
+  let n := 2*m
+  LB (B (params Q)) (F (params Q)) (p.Z 1) n α -
+    LB (B (params P)) (F (params P)) (p.Z 0) n α -
+    (∫ w in (0:ℝ)..1, term P Q (n*α) (fun v => p.Z v α) (δ/8/Real.log n) w)
+theorem uniform {a K u c δ : ℝ} (hu : 0 < u) (hc : 0 < c) (hr : 0 < δ)
+    (hk : 0 < K) (J : ℕ) :
+    ∃ ε : ℝ, 0 < ε ∧ ∀ η : ℝ, 0 < η →
+      ∀ᶠ N : ℝ in atTop, ∀ m : ℕ, ((2*m:ℕ):ℝ) = N →
+      ∀ (P Q : Model (2*m)) (i : Ici a) (p : PathSlope.Path P Q i u c δ),
+      Real.log N ≤ K*size a i → size a i ≤ 1+Real.log N →
+      ∀ α ∈ ball (centers a i:ℂ) ε, ∀ j : ℕ, j ≤ J →
+      ‖Complex.exp (j*α) * discrepancy p α‖ < η := by
+  let d := δ/(8*K)
+  have hd : 0 < d := by unfold d; positivity
+  obtain ⟨ε,hε,s,w,x,y,z⟩ := radius hu hc hr hd
+  refine ⟨ε,hε,?_⟩
+  intro η hη
+  have low : Tendsto (fun N => outerRate N u d (coef u 2)) atTop (𝓝 0) := by
+    simpa using outer hu hd (coef u 2) 0
+  filter_upwards [Real.tendsto_log_atTop.eventually (eventually_ge_atTop 1),
+     (total hu hc hd (2*J)).eventually (gt_mem_nhds hη),
+     low.eventually (ge_mem_nhds (by norm_num : (0:ℝ) < 1/4)),
+     eventually_gt_atTop (4*PathGaussian.cost 1 d (c/2) (coef u 3) (coef u 2)^2)]
+    with N hl ht hs hn
+  intro m hm P Q i p l upper α h j hj
+  subst N
+  have b := ball_subset_ball s h
+  rw [mem_ball,dist_eq_norm] at h
+  have q := endpoints p b hl l upper hk rfl x y z h.le hn hs
+  rw [norm_mul,Complex.norm_exp,Complex.mul_re,Complex.natCast_re,Complex.natCast_im,zero_mul,sub_zero]
+  apply lt_of_le_of_lt _ ht
+  apply mul_le_mul _ q (norm_nonneg _) (Real.exp_pos _).le
+  apply Real.exp_le_exp.mpr
+  have t := (Complex.re_le_norm _).trans h.le
+  rw [Complex.sub_re,Complex.ofReal_re] at t
+  unfold size at upper
+  unfold centers at t
+  have r : (j:ℝ) ≤ J := by exact_mod_cast hj
+  linarith [mul_le_mul_of_nonneg_left (show α.re ≤ 2*Real.log ((2*m:ℕ):ℝ) by linarith)
+    (show (0:ℝ) ≤ j by positivity),mul_le_mul_of_nonneg_right r (show 0 ≤ Real.log ((2*m:ℕ):ℝ) by linarith)]
+end
+end Coupon.PathRate

@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Uniform local Gaussian estimate at the moving saddle, quantitative nonvanishing and exponentially small endpoint motion. Exact differentiation under the integral with the two moving boundary terms.
+Logarithmic integration along the convex saddle, both full contour endpoints and exponential error after weighting by each bounded mode.
 
-The quantitative hypotheses include the lower and upper width conditions and an explicit lower threshold on n. The last derivative concerns the integral, before applying the logarithm. The logarithm branch and the insertion estimates are separate steps.
+The final uniform statement fixes K and the maximum mode and takes the order N large. It assumes log N at most K times H and H at most 1 plus log N. The remaining insertion analysis is separate.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
