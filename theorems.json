@@ -1,100 +1,310 @@
 {
-  "Coupon.Census.empty": {
-    "source": "Census.lean",
-    "source_sha256": "5554381a8fa9a4a870761d49c6bbc5709e2496934edbb12c90edc7525bf27f2d",
-    "line": 39,
-    "Solution": 27,
-    "Challenge": 27
-  },
-  "Coupon.Census.fork": {
-    "source": "Census.lean",
-    "source_sha256": "5554381a8fa9a4a870761d49c6bbc5709e2496934edbb12c90edc7525bf27f2d",
-    "line": 47,
-    "Solution": 34,
-    "Challenge": 28
-  },
-  "Coupon.Census.enumerate": {
-    "source": "Census.lean",
-    "source_sha256": "5554381a8fa9a4a870761d49c6bbc5709e2496934edbb12c90edc7525bf27f2d",
-    "line": 74,
-    "Solution": 60,
-    "Challenge": 30
-  },
-  "Coupon.Census.complete": {
-    "source": "Census.lean",
-    "source_sha256": "5554381a8fa9a4a870761d49c6bbc5709e2496934edbb12c90edc7525bf27f2d",
-    "line": 107,
-    "Solution": 92,
-    "Challenge": 32
-  },
-  "Coupon.Census.bit": {
-    "source": "Census.lean",
-    "source_sha256": "5554381a8fa9a4a870761d49c6bbc5709e2496934edbb12c90edc7525bf27f2d",
-    "line": 111,
-    "Solution": 95,
-    "Challenge": 34
-  },
-  "Coupon.Census.accepted": {
-    "source": "Census.lean",
-    "source_sha256": "5554381a8fa9a4a870761d49c6bbc5709e2496934edbb12c90edc7525bf27f2d",
-    "line": 117,
-    "Solution": 100,
-    "Challenge": 35
-  },
-  "Coupon.Missing.partner": {
-    "source": "Missing.lean",
-    "source_sha256": "cfaf866791ffcff00af2470dac9946e8597f4c6e2597292c8f671a243dadb7a4",
-    "line": 29,
-    "Solution": 139,
-    "Challenge": 58
-  },
-  "Coupon.Missing.unique": {
-    "source": "Missing.lean",
-    "source_sha256": "cfaf866791ffcff00af2470dac9946e8597f4c6e2597292c8f671a243dadb7a4",
-    "line": 33,
-    "Solution": 142,
-    "Challenge": 60
-  },
-  "Coupon.Missing.low_row": {
-    "source": "Missing.lean",
-    "source_sha256": "cfaf866791ffcff00af2470dac9946e8597f4c6e2597292c8f671a243dadb7a4",
-    "line": 37,
-    "Solution": 145,
-    "Challenge": 62
-  },
-  "Coupon.Missing.occur": {
-    "source": "Missing.lean",
-    "source_sha256": "cfaf866791ffcff00af2470dac9946e8597f4c6e2597292c8f671a243dadb7a4",
-    "line": 52,
-    "Solution": 158,
+  "Coupon.CensusRows.has": {
+    "source": "CensusRows.lean",
+    "source_sha256": "dc1159be804eee813ff0ae87c77f26377512f75fc049dc706cdbe1b5a1019373",
+    "line": 12,
+    "Solution": 207,
     "Challenge": 73
   },
-  "Coupon.Missing.correct": {
-    "source": "Missing.lean",
-    "source_sha256": "cfaf866791ffcff00af2470dac9946e8597f4c6e2597292c8f671a243dadb7a4",
-    "line": 63,
-    "Solution": 168,
+  "Coupon.CensusRows.distinct": {
+    "source": "CensusRows.lean",
+    "source_sha256": "dc1159be804eee813ff0ae87c77f26377512f75fc049dc706cdbe1b5a1019373",
+    "line": 16,
+    "Solution": 210,
     "Challenge": 75
   },
-  "Coupon.Missing.high_row": {
-    "source": "Missing.lean",
-    "source_sha256": "cfaf866791ffcff00af2470dac9946e8597f4c6e2597292c8f671a243dadb7a4",
-    "line": 68,
-    "Solution": 172,
+  "Coupon.CensusRows.sum_bind": {
+    "source": "CensusRows.lean",
+    "source_sha256": "dc1159be804eee813ff0ae87c77f26377512f75fc049dc706cdbe1b5a1019373",
+    "line": 26,
+    "Solution": 219,
     "Challenge": 77
   },
-  "Coupon.CensusTotal.small_counts": {
-    "source": "CensusTotal.lean",
-    "source_sha256": "8c13fc4f75a2664aa7a40a3f1eb448e1d561bc6cccd6316409893b3cbfe562b8",
-    "line": 9,
-    "Solution": 191,
-    "Challenge": 85
+  "Coupon.CensusRows.fixed": {
+    "source": "CensusRows.lean",
+    "source_sha256": "dc1159be804eee813ff0ae87c77f26377512f75fc049dc706cdbe1b5a1019373",
+    "line": 35,
+    "Solution": 227,
+    "Challenge": 79
   },
-  "Coupon.CensusTotal.missing_counts": {
-    "source": "CensusTotal.lean",
-    "source_sha256": "8c13fc4f75a2664aa7a40a3f1eb448e1d561bc6cccd6316409893b3cbfe562b8",
-    "line": 13,
-    "Solution": 194,
-    "Challenge": 86
+  "Coupon.CensusRows.scale": {
+    "source": "CensusRows.lean",
+    "source_sha256": "dc1159be804eee813ff0ae87c77f26377512f75fc049dc706cdbe1b5a1019373",
+    "line": 41,
+    "Solution": 232,
+    "Challenge": 81
+  },
+  "Coupon.CensusRows.once": {
+    "source": "CensusRows.lean",
+    "source_sha256": "dc1159be804eee813ff0ae87c77f26377512f75fc049dc706cdbe1b5a1019373",
+    "line": 58,
+    "Solution": 244,
+    "Challenge": 90
+  },
+  "Coupon.CensusRows.row_iff": {
+    "source": "CensusRows.lean",
+    "source_sha256": "dc1159be804eee813ff0ae87c77f26377512f75fc049dc706cdbe1b5a1019373",
+    "line": 63,
+    "Solution": 248,
+    "Challenge": 91
+  },
+  "Coupon.CensusRows.grouped": {
+    "source": "CensusRows.lean",
+    "source_sha256": "dc1159be804eee813ff0ae87c77f26377512f75fc049dc706cdbe1b5a1019373",
+    "line": 73,
+    "Solution": 256,
+    "Challenge": 97
+  },
+  "Coupon.CensusRows.small_total": {
+    "source": "CensusRows.lean",
+    "source_sha256": "dc1159be804eee813ff0ae87c77f26377512f75fc049dc706cdbe1b5a1019373",
+    "line": 89,
+    "Solution": 270,
+    "Challenge": 104
+  },
+  "Coupon.CensusRows.high_total": {
+    "source": "CensusRows.lean",
+    "source_sha256": "dc1159be804eee813ff0ae87c77f26377512f75fc049dc706cdbe1b5a1019373",
+    "line": 101,
+    "Solution": 281,
+    "Challenge": 106
+  },
+  "Coupon.CensusRows.length": {
+    "source": "CensusRows.lean",
+    "source_sha256": "dc1159be804eee813ff0ae87c77f26377512f75fc049dc706cdbe1b5a1019373",
+    "line": 109,
+    "Solution": 288,
+    "Challenge": 108
+  },
+  "Coupon.CensusGraph.sort": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 32,
+    "Solution": 311,
+    "Challenge": 128
+  },
+  "Coupon.CensusGraph.same": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 40,
+    "Solution": 318,
+    "Challenge": 130
+  },
+  "Coupon.CensusGraph.cancel": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 44,
+    "Solution": 321,
+    "Challenge": 132
+  },
+  "Coupon.CensusGraph.disjoint": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 49,
+    "Solution": 325,
+    "Challenge": 134
+  },
+  "Coupon.CensusGraph.subvalid": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 56,
+    "Solution": 331,
+    "Challenge": 135
+  },
+  "Coupon.CensusGraph.joint_valid": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 65,
+    "Solution": 339,
+    "Challenge": 137
+  },
+  "Coupon.CensusGraph.swap": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 69,
+    "Solution": 342,
+    "Challenge": 139
+  },
+  "Coupon.CensusGraph.totals": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 73,
+    "Solution": 345,
+    "Challenge": 140
+  },
+  "Coupon.CensusGraph.zero_sum": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 81,
+    "Solution": 352,
+    "Challenge": 142
+  },
+  "Coupon.CensusGraph.nonempty": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 84,
+    "Solution": 354,
+    "Challenge": 143
+  },
+  "Coupon.CensusGraph.head": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 94,
+    "Solution": 363,
+    "Challenge": 144
+  },
+  "Coupon.CensusGraph.direction": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 97,
+    "Solution": 365,
+    "Challenge": 145
+  },
+  "Coupon.CensusGraph.parity": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 108,
+    "Solution": 375,
+    "Challenge": 147
+  },
+  "Coupon.CensusGraph.bound": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 120,
+    "Solution": 386,
+    "Challenge": 148
+  },
+  "Coupon.CensusGraph.compress": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 139,
+    "Solution": 404,
+    "Challenge": 150
+  },
+  "Coupon.CensusGraph.left_inverse": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 155,
+    "Solution": 419,
+    "Challenge": 152
+  },
+  "Coupon.CensusGraph.restore": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 160,
+    "Solution": 423,
+    "Challenge": 153
+  },
+  "Coupon.CensusGraph.recover": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 170,
+    "Solution": 432,
+    "Challenge": 155
+  },
+  "Coupon.CensusGraph.from_row": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 190,
+    "Solution": 451,
+    "Challenge": 160
+  },
+  "Coupon.CensusGraph.inverse": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 216,
+    "Solution": 476,
+    "Challenge": 165
+  },
+  "Coupon.CensusGraph.bijection": {
+    "source": "CensusGraph.lean",
+    "source_sha256": "a1e9565a683a11b482b99e5c070ba0fb858673db09c20d0d70b2f3e4be6e0f0c",
+    "line": 225,
+    "Solution": 483,
+    "Challenge": 169
+  },
+  "Coupon.CensusResult.transfer": {
+    "source": "CensusResult.lean",
+    "source_sha256": "ac8612324a63e24cf5589caa5036a0cd752a103b8beb078f6e6ada522c70cfed",
+    "line": 16,
+    "Solution": 506,
+    "Challenge": 179
+  },
+  "Coupon.CensusResult.first": {
+    "source": "CensusResult.lean",
+    "source_sha256": "ac8612324a63e24cf5589caa5036a0cd752a103b8beb078f6e6ada522c70cfed",
+    "line": 29,
+    "Solution": 518,
+    "Challenge": 182
+  },
+  "Coupon.CensusResult.pivot": {
+    "source": "CensusResult.lean",
+    "source_sha256": "ac8612324a63e24cf5589caa5036a0cd752a103b8beb078f6e6ada522c70cfed",
+    "line": 37,
+    "Solution": 525,
+    "Challenge": 183
+  },
+  "Coupon.CensusResult.count_bound": {
+    "source": "CensusResult.lean",
+    "source_sha256": "ac8612324a63e24cf5589caa5036a0cd752a103b8beb078f6e6ada522c70cfed",
+    "line": 60,
+    "Solution": 547,
+    "Challenge": 189
+  },
+  "Coupon.CensusResult.missing": {
+    "source": "CensusResult.lean",
+    "source_sha256": "ac8612324a63e24cf5589caa5036a0cd752a103b8beb078f6e6ada522c70cfed",
+    "line": 71,
+    "Solution": 557,
+    "Challenge": 190
+  },
+  "Coupon.CensusResult.lower_iff": {
+    "source": "CensusResult.lean",
+    "source_sha256": "ac8612324a63e24cf5589caa5036a0cd752a103b8beb078f6e6ada522c70cfed",
+    "line": 86,
+    "Solution": 571,
+    "Challenge": 194
+  },
+  "Coupon.CensusResult.small": {
+    "source": "CensusResult.lean",
+    "source_sha256": "ac8612324a63e24cf5589caa5036a0cd752a103b8beb078f6e6ada522c70cfed",
+    "line": 92,
+    "Solution": 576,
+    "Challenge": 196
+  },
+  "Coupon.CensusResult.cases_eq": {
+    "source": "CensusResult.lean",
+    "source_sha256": "ac8612324a63e24cf5589caa5036a0cd752a103b8beb078f6e6ada522c70cfed",
+    "line": 103,
+    "Solution": 585,
+    "Challenge": 200
+  },
+  "Coupon.CensusResult.counts": {
+    "source": "CensusResult.lean",
+    "source_sha256": "ac8612324a63e24cf5589caa5036a0cd752a103b8beb078f6e6ada522c70cfed",
+    "line": 106,
+    "Solution": 587,
+    "Challenge": 201
+  },
+  "Coupon.CensusResult.examples": {
+    "source": "CensusResult.lean",
+    "source_sha256": "ac8612324a63e24cf5589caa5036a0cd752a103b8beb078f6e6ada522c70cfed",
+    "line": 110,
+    "Solution": 590,
+    "Challenge": 202
+  },
+  "Coupon.CensusResult.cutoff": {
+    "source": "CensusResult.lean",
+    "source_sha256": "ac8612324a63e24cf5589caa5036a0cd752a103b8beb078f6e6ada522c70cfed",
+    "line": 116,
+    "Solution": 595,
+    "Challenge": 207
+  },
+  "Coupon.CensusResult.range_size": {
+    "source": "CensusResult.lean",
+    "source_sha256": "ac8612324a63e24cf5589caa5036a0cd752a103b8beb078f6e6ada522c70cfed",
+    "line": 125,
+    "Solution": 603,
+    "Challenge": 209
   }
 }

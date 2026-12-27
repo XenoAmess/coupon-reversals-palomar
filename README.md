@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Canonical enumeration of even cycle lists, disjoint residual supports and exact totals for the kernel and missing-index census.
+Bijection from pairs of shapes to the cancellation census, transport of counts to graphs and the missing-index bound with examples.
 
-This part checks the enumeration primitives and finite sums. The graph decomposition and coefficient identities are separate targets.
+This verifies the finite totals. The polynomial identity and coefficient domination are separate targets.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
