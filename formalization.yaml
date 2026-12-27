@@ -2,10 +2,10 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Sharp form of Lemma 9 excluding r+1 distinct zeros.
-        Section 7.3. Uniform factorial moment estimates in
-        the typical completion window and a proof by inclusion-exclusion
-        of the limiting completion probability for the original words.
+    Real zeros and reversal counts for actual integer grids,
+        including ties and the later-draw convention. The logarithmic
+        growth bound, the tail count and the identification of the last
+        r reversals are conditional on the indicated analytic inputs.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -24,7 +24,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 15 declarations listed in theorems.json. The independent
+    All 28 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -44,5 +44,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    The common limiting term does not control the signs
-        of the differences between graphs.
+    The results do not give the graph-specific interpolation estimates or the location limits by themselves.

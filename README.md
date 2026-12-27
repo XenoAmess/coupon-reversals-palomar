@@ -2,13 +2,12 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Sharp form of Lemma 9 excluding r+1 distinct zeros.
-    Section 7.3. Uniform factorial moment estimates in
-    the typical completion window and a proof by inclusion-exclusion
-    of the limiting completion probability for the original words.
+Real zeros and reversal counts for actual integer grids,
+    including ties and the later-draw convention. The logarithmic
+    growth bound, the tail count and the identification of the last
+    r reversals are conditional on the indicated analytic inputs.
 
-The common limiting term does not control the signs
-    of the differences between graphs.
+The results do not give the graph-specific interpolation estimates or the location limits by themselves.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
