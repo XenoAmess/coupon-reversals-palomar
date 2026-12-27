@@ -4301,3 +4301,312 @@ theorem pair {η : ℝ} {k i m : ℕ} (S : Settings C u c δ ε)
   · exact factor hs d M N hk
 end
 end Coupon.MovingGaussian
+namespace Coupon.RootPower
+open Real RemoteRoots RootTube FarSaddle PairedExtension
+noncomputable section
+theorem power (j : ℕ) :
+    ∃ D : ℝ, 1 ≤ D ∧ ∀ u : ℂ, ‖u‖ ≤ exp 10 → ‖u^j-1‖ ≤ D * ‖u-1‖ := by
+  induction j with
+  | zero =>
+    refine ⟨1,le_rfl,?_⟩
+    simp
+  | succ j ih =>
+    obtain ⟨D,hd,m⟩ := ih
+    refine ⟨D*exp 10+1,by have := exp_pos 10; nlinarith,?_⟩
+    intro u hu
+    rw [pow_succ,show u^j*u-1=(u^j-1)*u+(u-1) by ring]
+    apply (norm_add_le _ _).trans
+    rw [norm_mul]
+    exact (add_le_add_left (mul_le_mul (m u hu) hu (norm_nonneg _)
+      (mul_nonneg (by linarith) (norm_nonneg _))) _).trans_eq (by ring)
+theorem at_point {σ z : ℂ} (hs : 12 ≤ σ.re) (hd : ‖z-σ‖ ≤ 1) :
+    ‖ratio z * Complex.exp σ‖ ≤ exp 10 ∧
+      ‖ratio z * Complex.exp σ - 1‖ ≤ 24 * envelope σ.re + 2 * ‖z-σ‖ := by
+  have r := (Complex.abs_re_le_norm _).trans hd
+  rw [Complex.sub_re] at r
+  have a : σ.re - 1 ≤ z.re := by linarith [(abs_le.mp r).1]
+  have p := roots hs a
+  constructor
+  · rw [norm_mul,Complex.norm_exp]
+    apply (mul_le_mul_of_nonneg_right p.2 (exp_pos _).le).trans_eq
+    rw [envelope,← exp_add,sub_add_cancel]
+  have e := (asymptotic (show 3 ≤ z.re by linarith)).2.2
+  have b : ratio z * Complex.exp σ - 1 =
+      (ratio z / Complex.exp (-z) - 1)*Complex.exp (σ-z) +
+        (Complex.exp (σ-z) - 1) := by
+    rw [Complex.exp_sub,Complex.exp_neg]
+    have := Complex.exp_ne_zero z
+    field_simp
+    ring
+  rw [b]
+  apply (norm_add_le _ _).trans
+  apply add_le_add
+  · rw [norm_mul,Complex.norm_exp,Complex.sub_re]
+    apply (mul_le_mul_of_nonneg_right e (exp_pos _).le).trans
+    rw [mul_assoc,← exp_add,envelope]
+    exact mul_le_mul_of_nonneg_left (exp_le_exp.mpr (by linarith)) (by norm_num)
+  · rw [norm_sub_rev z σ]
+    exact Complex.norm_exp_sub_one_le (by rwa [norm_sub_rev])
+theorem remainder {v : ℝ} {z : ℂ} (h : Good v z) (hv : v ≤ 1) (r : ℕ) :
+    ‖remFactor z r - 1‖ ≤ v := by
+  have p := (norm_nonneg _).trans h.2
+  unfold remFactor
+  split
+  · simpa using p
+  next e =>
+    rw [add_sub_cancel_left,norm_pow,norm_neg]
+    apply (pow_le_pow_left₀ (norm_nonneg _) h.2 _).trans
+    simpa using pow_le_pow_of_le_one p hv (show 1 ≤ r by omega)
+open Set SaddleArcs SaddleRelative TailTrace
+theorem local_bound (j : ℕ) :
+    ∃ L : ℝ, 0 < L ∧ ∀ σ z : ℂ, 12 ≤ σ.re → ‖z-σ‖ ≤ 1 → Good (envelope σ.re) z →
+    ∀ l p : ℕ, ‖(ratio z * Complex.exp σ)^j * remFactor z p - remFactor z l‖ ≤
+      L * (envelope σ.re + ‖z-σ‖) * ‖remFactor z l‖ := by
+  obtain ⟨D,hd,e⟩ := power j
+  refine ⟨2*(48*D+2),by linarith,?_⟩
+  intro σ z hs ht hz l p
+  have v := MovingGaussian.half hs
+  have q : 0 ≤ envelope σ.re := (exp_pos _).le
+  have d : 0 ≤ D := by linarith
+  have m := (control hz (by linarith) p).2
+  have b := (control hz (by linarith) l).1
+  obtain ⟨y,t⟩ := at_point hs ht
+  have c := (e _ y).trans (mul_le_mul_of_nonneg_left t d)
+  let w := (ratio z * Complex.exp σ)^j
+  rw [show w * remFactor z p - remFactor z l =
+    (w-1)*remFactor z p + ((remFactor z p - 1)-(remFactor z l - 1)) by ring]
+  apply (norm_add_le _ _).trans
+  rw [norm_mul]
+  apply (add_le_add (mul_le_mul c m (norm_nonneg _) (by positivity))
+    ((norm_sub_le _ _).trans (add_le_add (remainder hz (by linarith) p)
+      (remainder hz (by linarith) l)))).trans
+  apply le_trans _ (mul_le_mul_of_nonneg_left (show 1/2 ≤ ‖remFactor z l‖ by linarith)
+    (by positivity))
+  nlinarith only [norm_nonneg (z-σ),mul_nonneg d (norm_nonneg (z-σ))]
+theorem bound (i : ℕ) :
+    ∃ L : ℝ, 0 < L ∧ ∀ {a u c δ : ℝ} {n k m : ℕ} {g : List ℕ} {A P : List ℝ}
+      {x y : Ici a → ℝ} {Z Y : ℂ → ℂ},
+    Model a u c δ n k (rest g (m-2*k)) A x Z →
+    Model a u c δ n (k+2*i) (rest g (m-2*(k+2*i))) P y Y →
+    2*(k+2*i) ≤ m → ∀ σ z : ℂ, 12 ≤ σ.re → ‖z-σ‖ ≤ 1 → Good (envelope σ.re) z →
+    ‖(Complex.exp σ)^(2*i)*B P z - B A z‖ ≤
+      L * (envelope σ.re + ‖z-σ‖) * ‖B A z‖ := by
+  obtain ⟨L,hL,T⟩ := local_bound (2*i)
+  refine ⟨L,hL,?_⟩
+  intro a u c δ n k m g A P x y Z Y M N hk σ z hs ht hz
+  let r := Coupon.coverProduct (Complex.exp z-1) g * largeRoot z^m * ratio z^k
+  rw [PairedExtension.expand N hk hz.1,PairedExtension.expand M (by omega) hz.1,pow_add]
+  have h := mul_le_mul_of_nonneg_left (T σ z hs ht hz (m-2*k) (m-2*(k+2*i))) (norm_nonneg r)
+  rw [← norm_mul,mul_left_comm ‖r‖,← norm_mul] at h
+  apply le_trans _ h
+  apply le_of_eq
+  congr 1
+  unfold r
+  rw [mul_pow]
+  ring
+end
+end Coupon.RootPower
+namespace Coupon.FirstMoment
+open Real Set Metric UniformSaddle LogConjugate ContourAnalytic SaddleArcs SaddleRelative
+open PairContour FarSaddle ArcGaussian
+noncomputable section
+variable {a C u c δ ε : ℝ} {n l j : ℕ} {g h : List ℕ} {A P : List ℝ}
+    {x y : Ici a → ℝ} {Z Y : ℂ → ℂ} {α : ℂ}
+theorem difference (P Q t : ℂ → ℂ) (n : ℕ) (α w : ℂ) (θ : ℝ) :
+    integrand P (fun z => w*Q z-P z) t n α θ =
+      w * integrand P Q t n α θ - integrand P P t n α θ := by
+  unfold integrand
+  ring
+theorem linear (A P : List ℝ) (t : ℂ → ℂ) (n : ℕ) (α w : ℂ) :
+    IB (B A) (fun z => w*B P z-B A z) n t α =
+      w * IB (B A) (B P) n t α - IB (B A) (B A) n t α := by
+  have e (Q : List ℝ) : Continuous (integrand (B A) (B Q) t n α) := by
+    have h := (SaddleArcs.entire Q).continuous
+    unfold integrand rotation phase
+    simp only [div_eq_mul_inv]
+    fun_prop
+  have f : Continuous (fun θ => w * integrand (B A) (B P) t n α θ) := continuous_const.mul (e P)
+  unfold IB
+  simp_rw [difference]
+  rw [intervalIntegral.integral_sub (f.intervalIntegrable _ _)
+    ((e A).intervalIntegrable _ _),intervalIntegral.integral_const_mul]
+  ring
+theorem moment {s p D : ℝ} (hs : 0 < s) (hp : 0 < p) (hd : 0 ≤ D) (θ : ℝ) :
+    (D+s*|θ|) * exp (-(2*p)*θ^2) ≤
+      (D+s/√p) * exp (-p*θ^2) := by
+  have r := sqrt_pos_of_pos hp
+  have t : √p*|θ| ≤ exp (p*θ^2) := by
+    apply le_trans _ (add_one_le_exp _)
+    have e : (√p*|θ|)^2 = p*θ^2 := by rw [mul_pow,sq_sqrt hp.le,sq_abs]
+    nlinarith only [e,sq_nonneg (√p*|θ| - 1)]
+  have z : s*|θ| ≤ s/√p*exp (p*θ^2) := by
+    apply le_trans _ (mul_le_mul_of_nonneg_left t (show 0 ≤ s/√p by positivity))
+    field_simp
+    exact le_rfl
+  have d := mul_le_mul_of_nonneg_left (Real.one_le_exp (by positivity : 0 ≤ p*θ^2)) hd
+  rw [mul_one] at d
+  apply (mul_le_mul_of_nonneg_right (add_le_add d z) (exp_pos _).le).trans_eq
+  rw [← add_mul,mul_assoc,← exp_add]
+  congr 2
+  ring
+theorem width {s p x b : ℝ} (hs : 0 < s) (hp : 0 < p) (hx : 0 < x)
+    (h : s ≤ b) :
+    s / √(p*(x*s)) ≤ √(b/(p*x)) := by
+  apply Real.le_sqrt_of_sq_le
+  rw [div_pow,sq_sqrt (by positivity)]
+  field_simp
+  exact h
+theorem normalize {L p : ℝ} (rp : 0 < p) (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
+    (big : 1/(π*c) ≤ n) (large : 4 * constant C u c δ ^ 2 < n)
+    (i : Ici a) (hi : centers a i ≤ C*log n)
+    (ha : α ∈ ball (centers a i:ℂ) ε) (hl : 0 ≤ L)
+    {Q : ℂ → ℂ}
+    (h : ∀ θ : ℝ, |θ| ≤ π →
+      ‖integrand (B A) Q (Complex.exp ∘ Z) n α θ‖ ≤
+        L * exp (-(p*(n*size a i))*θ^2)) :
+    ‖IB (B A) Q n (Complex.exp ∘ Z) α / IB (B A) (B A) n (Complex.exp ∘ Z) α‖ ≤
+    L * (1/(2*π) * 2 * √(π / p * cap u * (1+0))) := by
+  let R := (n:ℝ)*size a i
+  have pn := M.positive
+  have sp : 0 < size a i := by linarith [(M.bounds.2 i).1]
+  have rn : 0 < R := by unfold R;positivity
+  have up := mass _ _ _ _ _ hl (mul_pos rp rn) h
+  have down := SharpIntegral.inverse S M big large hi i le_rfl ha
+  rw [norm_div,div_eq_mul_inv]
+  apply (mul_le_mul up down (by positivity) (by positivity)).trans_eq
+  have e : π/(p*R) * (cap u*n*(1+centers a i)) =
+      π / p * cap u * (1+0) := by
+    rw [show cap u*n*(1+centers a i)=cap u*R from mul_assoc _ _ _]
+    field_simp
+    ring
+  rw [← e,sqrt_mul (by positivity : 0 ≤ π/(p*R))]
+  ring
+theorem transfer {L D : ℝ} {w : ℂ} (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z)
+    (big : 1/(π*c) ≤ n) (large : 4 * constant C u c δ ^ 2 < n)
+    (i : Ici a) (hi : centers a i ≤ C*log n)
+    (ha : α ∈ ball (centers a i:ℂ) ε) (hl : 0 ≤ L) (hd : 0 ≤ D)
+    (h : ∀ θ : ℝ, |θ| ≤ π →
+      ‖integrand (B A) (fun z => w*B P z-B A z) (Complex.exp ∘ Z) n α θ‖ ≤
+        L * (D + size a i * |θ|) * exp (-(rate c u*(n*size a i))*θ^2)) :
+    ‖w * KernelPatch.ratio A P n Z α - 1‖ ≤
+    L * (D + √((1+C*log n)/(rate c u/2*n))) * SharpIntegral.cost u c 1 := by
+  have pn := M.positive
+  have sp : 0 < size a i := by linarith [(M.bounds.2 i).1]
+  have rp : 0 < rate c u/2 := half_pos (ArcGaussian.positive S)
+  have ne := (IntegralGrowth.uniform S M big large hi i le_rfl ha).1
+  have e : SharpIntegral.cost u c 1 =
+      1/(2*π) * 2 * √(π / (rate c u/2) * cap u * (1+0)) := by
+    unfold SharpIntegral.cost
+    congr 2
+    ring
+  have eq : w * KernelPatch.ratio A P n Z α - 1 =
+      IB (B A) (fun z => w*B P z-B A z) n (Complex.exp ∘ Z) α /
+        IB (B A) (B A) n (Complex.exp ∘ Z) α := by
+    rw [linear,sub_div,div_self ne,KernelPatch.ratio,mul_div_assoc]
+  rw [eq,e]
+  apply normalize rp S M big large i hi ha (by positivity)
+  intro θ ht
+  apply (h θ ht).trans
+  rw [mul_assoc L,mul_assoc L]
+  apply mul_le_mul_of_nonneg_left _ hl
+  have e₀ : (rate c u*(n*size a i)) = 2*(rate c u/2*(n*size a i)) := by ring
+  rw [e₀]
+  exact (moment sp (by positivity) hd θ).trans (mul_le_mul_of_nonneg_right
+    (add_le_add (le_refl _) (width sp rp (by positivity) (add_le_add (le_refl _) hi))) (exp_pos _).le)
+end
+end Coupon.FirstMoment
+namespace Coupon.RatioApprox
+open Real Set Metric UniformSaddle LogConjugate ContourAnalytic SaddleArcs SaddleRelative
+open PairContour FarSaddle ArcGaussian
+noncomputable section
+variable {a C u c δ ε : ℝ} {n l j : ℕ} {g h : List ℕ} {A P : List ℝ}
+    {x y : Ici a → ℝ} {Z Y : ℂ → ℂ} {α : ℂ}
+open MovingGaussian
+theorem external {η : ℝ} {k i m : ℕ}
+    (M : Model a u c δ n k (TailTrace.rest g (m-2*k)) A x Z)
+    (N : Model a u c δ n (k+2*i) (TailTrace.rest g (m-2*(k+2*i))) P y Y)
+    (hk : 2*(k+2*i) ≤ m) (H : Outside a C u c δ η)
+    (j : Ici a) (hj : centers a j ≤ C*log n)
+    (ha : α ∈ ball (centers a j:ℂ) η) {σ : ℂ} (hs : 12 ≤ σ.re)
+    (hz : RootTube.Good (envelope σ.re) (‖Complex.exp (Z α)‖:ℂ))
+    {θ : ℝ} (ht : δ/size a j/4 ≤ |θ|) (hu : |θ| ≤ π) :
+    ‖integrand (B A) (fun z => Complex.exp σ^(2*i)*B P z-B A z) (Complex.exp ∘ Z) n α θ‖ ≤
+    (4 * exp 10 ^ (2*i) + 1) * exp (-(rate c u*(n*size a j))*θ^2) := by
+  rw [FirstMoment.difference]
+  apply (norm_sub_le _ _).trans
+  rw [norm_mul,norm_pow,Complex.norm_exp,add_mul,one_mul]
+  apply add_le_add
+  · apply (mul_le_mul_of_nonneg_left (H M N j hj α ha θ ht hu) (by positivity)).trans
+    rw [← mul_assoc]
+    apply mul_le_mul_of_nonneg_right _ (exp_pos _).le
+    have h : ‖B P (‖Complex.exp (Z α)‖:ℂ)‖ / ‖B A (‖Complex.exp (Z α)‖:ℂ)‖ ≤
+        4 * envelope σ.re ^ (2*i) := by
+      by_cases e : B A (‖Complex.exp (Z α)‖:ℂ) = 0
+      · rw [e,norm_zero,div_zero];unfold envelope;positivity
+      exact (div_le_iff₀ (norm_pos_iff.mpr e)).mpr (factor hs hz M N hk)
+    apply (mul_le_mul_of_nonneg_left h (by positivity)).trans_eq
+    rw [mul_left_comm,← mul_pow,envelope,← exp_add,show σ.re+(10-σ.re)=10 by ring]
+  apply (H M M j hj α ha θ ht hu).trans
+  exact mul_le_of_le_one_left (exp_pos _).le (div_self_le_one _)
+theorem exterior {t L D s θ δ : ℝ} (ps : 0 < s) (pd : 0 < δ)
+    (ht : δ/s/4 ≤ |θ|) (hl : 0 ≤ L) (hd : 0 ≤ D) (p : 0 ≤ t) :
+    L ≤ (t + L * (4/δ)) * (D + s * |θ|) := by
+  have h := (div_le_iff₀ ps).mp (show δ/s ≤ |θ| * 4 by linarith)
+  have v : 1 ≤ 4/δ * (s * |θ|) := by field_simp;linarith
+  apply le_trans (b := L * (4/δ) * (s * |θ|))
+  · rw [mul_assoc]; exact le_mul_of_one_le_right hl v
+  exact mul_le_mul (by linarith) (by linarith) (by positivity) (by positivity)
+theorem approximation (S : Settings C u c δ ε) (i : ℕ) :
+    ∃ K : ℝ, 0 ≤ K ∧ ∀ {a η : ℝ} {k m n : ℕ} {g : List ℕ} {A P : List ℝ}
+      {x y : Ici a → ℝ} {Z Y : ℂ → ℂ} {α : ℂ},
+    Model a u c δ n k (TailTrace.rest g (m-2*k)) A x Z →
+    Model a u c δ n (k+2*i) (TailTrace.rest g (m-2*(k+2*i))) P y Y →
+    2*(k+2*i) ≤ m → η ≤ ε → Outside a C u c δ η →
+    1/(π*c) ≤ n → 4 * constant C u c δ ^ 2 < n →
+    ∀ j : Ici a, centers a j ≤ C*log n →
+    α ∈ ball (centers a j:ℂ) η → 12 ≤ speed n k * α.re →
+    4*error u * exp (2*error u - speed n k*α.re/2) ≤ 1/4 →
+    ‖(Complex.exp ((speed n k:ℂ)*α))^(2*i) * KernelPatch.ratio A P n Z α - 1‖ ≤
+      K * (envelope (speed n k * α.re) + 4*error u * exp (2*error u - speed n k*α.re/2)
+        + √((1+C*log n)/(rate c u/2*n))) := by
+  obtain ⟨L,hL,T⟩ := RootPower.bound i
+  let R := 4 * exp 10 ^ (2*i) + 1
+  let W := 6*L + R * (4/δ)
+  have pd := S.dpos
+  have pr : 0 < R := by unfold R; positivity
+  have pw : 0 < W := by unfold W; positivity
+  refine ⟨W * SharpIntegral.cost u c 1, by unfold SharpIntegral.cost;positivity,?_⟩
+  intro a η k m n g A P x y Z Y α M N hk le H big large j hj ha hs h
+  let σ := (speed n k:ℂ)*α
+  have eq : σ.re = speed n k * α.re := by simp [σ]
+  let d := 4*error u * exp (2*error u - speed n k*α.re/2)
+  let D := envelope (speed n k * α.re) + d
+  have ed := FarSaddle.positive S.upos
+  have dd : 0 ≤ d := by unfold d; positivity
+  have pe : 0 ≤ envelope (speed n k * α.re) := (exp_pos _).le
+  have pt : 0 ≤ D := add_nonneg pe dd
+  have v := ball_subset_ball le ha
+  have ps : 0 < size a j := by linarith [(M.bounds.2 j).1]
+  obtain ⟨e,f⟩ := arc S M j v hs h
+  rw [mul_right_comm W]
+  apply FirstMoment.transfer S M big large j hj v pw.le pt
+  intro θ ht
+  rcases le_total |θ| (δ/size a j/4) with t|t
+  · obtain ⟨hz,b⟩ := f θ t
+    have y := (rotation_est S M j v t).2
+    have r := T M N hk σ (Complex.exp (Z α) * rotation θ) (by rwa [eq]) (b.trans (by linarith)) (by rwa [eq])
+    rw [eq] at r
+    apply ArcGaussian.multiply _ _ _ _ _ _ (by positivity) _ (MovingGaussian.inside S M j v t)
+    apply r.trans
+    apply mul_le_mul_of_nonneg_right _ (norm_nonneg _)
+    apply le_trans (b := (6*L) * (D + size a j * |θ|))
+    · unfold D
+      unfold d at dd ⊢
+      rw [mul_assoc 6, mul_left_comm 6 L]
+      apply mul_le_mul_of_nonneg_left _ hL.le
+      linarith
+    · exact mul_le_mul_of_nonneg_right (le_add_of_nonneg_right (by positivity)) (by positivity)
+  · have z := external M N hk H j hj ha (σ:=σ) (by rwa [eq]) (by rwa [eq]) t ht
+    exact z.trans (mul_le_mul_of_nonneg_right (exterior ps pd t pr.le pt (by positivity)) (exp_pos _).le)
+end
+end Coupon.RatioApprox

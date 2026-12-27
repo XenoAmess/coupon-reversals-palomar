@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Uniform approximation of the complex saddle and geometric majorant of the moving-window kernel ratios. The same decay parameter works on the local arc and at the real modulus. The Gaussian argument retains the density in its scale.
+Fixed-power errors for the root ratio, Gaussian first-moment integration and a uniform quantitative relative estimate for paired complex contour integrals at moving centers.
 
-This establishes the required upper bounds. A sharp relative approximation for each fixed initial term is a separate statement.
+The estimates assume the indicated saddle models and arc hypotheses. No claim of complete coverage of the ranking bound or of the full preprint.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

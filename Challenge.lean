@@ -907,36 +907,42 @@ open Set Metric Real UniformSaddle LogConjugate SaddleArcs SaddleRelative
 def speed (n k : ℕ) := (n:ℝ)/(n-k)
 def error (u : ℝ) := ((FamilyLog.floorD u)⁻¹ * 3 * exp 1) / FamilyLog.radius u
 variable {n k : ℕ} {a b C u c δ ε : ℝ} {g : List ℕ} {A : List ℝ} {x : Ici a → ℝ} {Z : ℂ → ℂ} {α : ℂ}
-theorem positive (hu : 0 < u) : 0 < error u := by sorry
-theorem speed_range (hn : 0 < n) (hk : 2*k ≤ n) : 1 ≤ speed n k ∧ speed n k ≤ 2 := by sorry
-theorem displacement (S : Settings C u c δ ε) (M : Model a u c δ n k g A x Z) (i : Ici a) (ha : α ∈ ball (centers a i:ℂ) ε) : ‖Complex.exp (Z α) - (speed n k:ℂ)*α‖ ≤ error u * exp (x i) * exp (-(Complex.exp (Z α)).re) ∧ 7*exp (x i)/8 ≤ (Complex.exp (Z α)).re := by sorry
-theorem remote (S : Settings C u c δ ε) (M : Model a u c δ n k g A x Z) (i : Ici a) (ha : α ∈ ball (centers a i:ℂ) ε) : (speed n k)*α.re - 4*error u ≤ (Complex.exp (Z α)).re ∧ ‖Complex.exp (Z α) - (speed n k:ℂ)*α‖ ≤ 4*error u * exp (2*error u - speed n k*α.re/2) := by sorry
 open RemoteRoots ContourAnalytic
 def envelope (s : ℝ) := exp (10-s)
-theorem roots {s : ℝ} {z : ℂ} (hs : 12 ≤ s) (hz : s-1 ≤ z.re) : RootTube.Good (envelope s) z := by sorry
-theorem rotation_est (S : Settings C u c δ ε) (M : Model a u c δ n k g A x Z) (i : Ici a) (ha : α ∈ ball (centers a i:ℂ) ε) {θ : ℝ} (ht : |θ| ≤ δ/size a i/4) : ‖Complex.exp (Z α) * rotation θ - Complex.exp (Z α)‖ ≤ 6 * size a i * |θ| ∧ 6 * size a i * |θ| ≤ 1/4 := by sorry
-theorem arc (S : Settings C u c δ ε) (M : Model a u c δ n k g A x Z)
-    (i : Ici a) (ha : α ∈ ball (centers a i:ℂ) ε)
-    (hs : 12 ≤ speed n k * α.re)
-    (h : 4*error u * exp (2*error u - speed n k*α.re/2) ≤ 1/4) :
-    let s := speed n k * α.re
-    RootTube.Good (envelope s) (‖Complex.exp (Z α)‖:ℂ) ∧
-    ∀ θ : ℝ, |θ| ≤ δ/size a i/4 →
-      RootTube.Good (envelope s) (Complex.exp (Z α) * rotation θ) ∧
-      ‖Complex.exp (Z α) * rotation θ - (speed n k:ℂ)*α‖ ≤
-        6 * size a i * |θ| + 4*error u * exp (2*error u - s/2) := by sorry
 end Coupon.FarSaddle
 namespace Coupon.MovingGaussian
 open Real Set Metric UniformSaddle LogConjugate ContourAnalytic SaddleArcs SaddleRelative
 open PairContour FarSaddle ArcGaussian
 variable {a C u c δ ε : ℝ} {n l j : ℕ} {g h : List ℕ} {A P : List ℝ} {x y : Ici a → ℝ} {Z Y : ℂ → ℂ} {α : ℂ}
-theorem inside (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z) (i : Ici a) (ha : α ∈ ball (centers a i:ℂ) ε) {θ : ℝ} (ht : |θ| ≤ δ / size a i / 4) : ‖integrand (B A) (B A) (Complex.exp ∘ Z) n α θ‖ ≤ exp (-(rate c u*(n*size a i))*θ^2) := by sorry
 def Outside (a C u c δ η : ℝ) := ∀ {n l j : ℕ} {g h : List ℕ} {A P : List ℝ} {x y : Ici a → ℝ} {Z Y : ℂ → ℂ}, Model a u c δ n l g A x Z → Model a u c δ n j h P y Y → ∀ i : Ici a, centers a i ≤ C * log n → ∀ α ∈ ball (centers a i : ℂ) η, ∀ θ : ℝ, δ / size a i / 4 ≤ |θ| → |θ| ≤ π → ‖integrand (B A) (B P) (Complex.exp ∘ Z) n α θ‖ ≤ ‖B P (‖Complex.exp (Z α)‖:ℂ)‖ / ‖B A (‖Complex.exp (Z α)‖:ℂ)‖ * exp (-(rate c u*(n*size a i))*θ^2)
-theorem outside (a : ℝ) (S : Settings C u c δ ε) : ∃ η : ℝ, 0 < η ∧ η ≤ ε ∧ Outside a C u c δ η := by sorry
-theorem normalize {L : ℝ} (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z) (big : 1/(π*c) ≤ n) (large : 4 * constant C u c δ ^ 2 < n) (i : Ici a) (hi : centers a i ≤ C*log n) (ha : α ∈ ball (centers a i:ℂ) ε) (hl : 0 ≤ L) {Q : ℂ → ℂ} (h : ∀ θ : ℝ, |θ| ≤ π → ‖integrand (B A) Q (Complex.exp ∘ Z) n α θ‖ ≤ L * exp (-(rate c u*(n*size a i))*θ^2)) : ‖IB (B A) Q n (Complex.exp ∘ Z) α / IB (B A) (B A) n (Complex.exp ∘ Z) α‖ ≤ L * SharpIntegral.cost u c 0 := by sorry
-theorem transfer {L η : ℝ} (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z) (N : Model a u c δ n j h P y Y) (le : η ≤ ε) (H : Outside a C u c δ η) (big : 1/(π*c) ≤ n) (large : 4 * constant C u c δ ^ 2 < n) (i : Ici a) (hi : centers a i ≤ C*log n) (ha : α ∈ ball (centers a i:ℂ) η) (hl : 0 ≤ L) (hc : ∀ θ : ℝ, |θ| ≤ δ/size a i/4 → ‖B P (Complex.exp (Z α) * rotation θ)‖ ≤ L * ‖B A (Complex.exp (Z α) * rotation θ)‖) (hr : ‖B P (‖Complex.exp (Z α)‖:ℂ)‖ ≤ L * ‖B A (‖Complex.exp (Z α)‖:ℂ)‖) : ‖IB (B A) (B P) n (Complex.exp ∘ Z) α / IB (B A) (B A) n (Complex.exp ∘ Z) α‖ ≤ L * SharpIntegral.cost u c 0 := by sorry
-theorem half {s : ℝ} (hs : 12 ≤ s) : envelope s ≤ 1/2 := by sorry
-theorem factor {u c s : ℝ} (hs : 12 ≤ s) {z : ℂ} (hz : RootTube.Good (envelope s) z) {k i m : ℕ} (M : Model a u c δ n k (TailTrace.rest g (m-2*k)) A x Z) (N : Model a u c δ n (k+2*i) (TailTrace.rest g (m-2*(k+2*i))) P y Y) (hk : 2*(k+2*i) ≤ m) : ‖B P z‖ ≤ 4 * envelope s ^ (2*i) * ‖B A z‖ := by sorry
-theorem pair {η : ℝ} {k i m : ℕ} (S : Settings C u c δ ε) (M : Model a u c δ n k (TailTrace.rest g (m-2*k)) A x Z) (N : Model a u c δ n (k+2*i) (TailTrace.rest g (m-2*(k+2*i))) P y Y) (hk : 2*(k+2*i) ≤ m) (le : η ≤ ε) (H : Outside a C u c δ η) (big : 1/(π*c) ≤ n) (large : 4 * constant C u c δ ^ 2 < n) (j : Ici a) (hj : centers a j ≤ C*log n) (ha : α ∈ ball (centers a j:ℂ) η) (hs : 12 ≤ speed n k * α.re) (h : 4*error u * exp (2*error u - speed n k*α.re/2) ≤ 1/4) : ‖KernelPatch.ratio A P n Z α‖ ≤ 4 * SharpIntegral.cost u c 0 * envelope (speed n k * α.re) ^ (2*i) := by sorry
 end Coupon.MovingGaussian
+namespace Coupon.RootPower
+open Real RemoteRoots RootTube FarSaddle PairedExtension
+theorem power (j : ℕ) : ∃ D : ℝ, 1 ≤ D ∧ ∀ u : ℂ, ‖u‖ ≤ exp 10 → ‖u^j-1‖ ≤ D * ‖u-1‖ := by sorry
+theorem at_point {σ z : ℂ} (hs : 12 ≤ σ.re) (hd : ‖z-σ‖ ≤ 1) : ‖ratio z * Complex.exp σ‖ ≤ exp 10 ∧ ‖ratio z * Complex.exp σ - 1‖ ≤ 24 * envelope σ.re + 2 * ‖z-σ‖ := by sorry
+theorem remainder {v : ℝ} {z : ℂ} (h : Good v z) (hv : v ≤ 1) (r : ℕ) : ‖remFactor z r - 1‖ ≤ v := by sorry
+open Set SaddleArcs SaddleRelative TailTrace
+theorem local_bound (j : ℕ) : ∃ L : ℝ, 0 < L ∧ ∀ σ z : ℂ, 12 ≤ σ.re → ‖z-σ‖ ≤ 1 → Good (envelope σ.re) z → ∀ l p : ℕ, ‖(ratio z * Complex.exp σ)^j * remFactor z p - remFactor z l‖ ≤ L * (envelope σ.re + ‖z-σ‖) * ‖remFactor z l‖ := by sorry
+theorem bound (i : ℕ) : ∃ L : ℝ, 0 < L ∧ ∀ {a u c δ : ℝ} {n k m : ℕ} {g : List ℕ} {A P : List ℝ} {x y : Ici a → ℝ} {Z Y : ℂ → ℂ}, Model a u c δ n k (rest g (m-2*k)) A x Z → Model a u c δ n (k+2*i) (rest g (m-2*(k+2*i))) P y Y → 2*(k+2*i) ≤ m → ∀ σ z : ℂ, 12 ≤ σ.re → ‖z-σ‖ ≤ 1 → Good (envelope σ.re) z → ‖(Complex.exp σ)^(2*i)*B P z - B A z‖ ≤ L * (envelope σ.re + ‖z-σ‖) * ‖B A z‖ := by sorry
+end Coupon.RootPower
+namespace Coupon.FirstMoment
+open Real Set Metric UniformSaddle LogConjugate ContourAnalytic SaddleArcs SaddleRelative
+open PairContour FarSaddle ArcGaussian
+variable {a C u c δ ε : ℝ} {n l j : ℕ} {g h : List ℕ} {A P : List ℝ} {x y : Ici a → ℝ} {Z Y : ℂ → ℂ} {α : ℂ}
+theorem difference (P Q t : ℂ → ℂ) (n : ℕ) (α w : ℂ) (θ : ℝ) : integrand P (fun z => w*Q z-P z) t n α θ = w * integrand P Q t n α θ - integrand P P t n α θ := by sorry
+theorem linear (A P : List ℝ) (t : ℂ → ℂ) (n : ℕ) (α w : ℂ) : IB (B A) (fun z => w*B P z-B A z) n t α = w * IB (B A) (B P) n t α - IB (B A) (B A) n t α := by sorry
+theorem moment {s p D : ℝ} (hs : 0 < s) (hp : 0 < p) (hd : 0 ≤ D) (θ : ℝ) : (D+s*|θ|) * exp (-(2*p)*θ^2) ≤ (D+s/√p) * exp (-p*θ^2) := by sorry
+theorem width {s p x b : ℝ} (hs : 0 < s) (hp : 0 < p) (hx : 0 < x) (h : s ≤ b) : s / √(p*(x*s)) ≤ √(b/(p*x)) := by sorry
+theorem normalize {L p : ℝ} (rp : 0 < p) (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z) (big : 1/(π*c) ≤ n) (large : 4 * constant C u c δ ^ 2 < n) (i : Ici a) (hi : centers a i ≤ C*log n) (ha : α ∈ ball (centers a i:ℂ) ε) (hl : 0 ≤ L) {Q : ℂ → ℂ} (h : ∀ θ : ℝ, |θ| ≤ π → ‖integrand (B A) Q (Complex.exp ∘ Z) n α θ‖ ≤ L * exp (-(p*(n*size a i))*θ^2)) : ‖IB (B A) Q n (Complex.exp ∘ Z) α / IB (B A) (B A) n (Complex.exp ∘ Z) α‖ ≤ L * (1/(2*π) * 2 * √(π / p * cap u * (1+0))) := by sorry
+theorem transfer {L D : ℝ} {w : ℂ} (S : Settings C u c δ ε) (M : Model a u c δ n l g A x Z) (big : 1/(π*c) ≤ n) (large : 4 * constant C u c δ ^ 2 < n) (i : Ici a) (hi : centers a i ≤ C*log n) (ha : α ∈ ball (centers a i:ℂ) ε) (hl : 0 ≤ L) (hd : 0 ≤ D) (h : ∀ θ : ℝ, |θ| ≤ π → ‖integrand (B A) (fun z => w*B P z-B A z) (Complex.exp ∘ Z) n α θ‖ ≤ L * (D + size a i * |θ|) * exp (-(rate c u*(n*size a i))*θ^2)) : ‖w * KernelPatch.ratio A P n Z α - 1‖ ≤ L * (D + √((1+C*log n)/(rate c u/2*n))) * SharpIntegral.cost u c 1 := by sorry
+end Coupon.FirstMoment
+namespace Coupon.RatioApprox
+open Real Set Metric UniformSaddle LogConjugate ContourAnalytic SaddleArcs SaddleRelative
+open PairContour FarSaddle ArcGaussian
+variable {a C u c δ ε : ℝ} {n l j : ℕ} {g h : List ℕ} {A P : List ℝ} {x y : Ici a → ℝ} {Z Y : ℂ → ℂ} {α : ℂ}
+open MovingGaussian
+theorem external {η : ℝ} {k i m : ℕ} (M : Model a u c δ n k (TailTrace.rest g (m-2*k)) A x Z) (N : Model a u c δ n (k+2*i) (TailTrace.rest g (m-2*(k+2*i))) P y Y) (hk : 2*(k+2*i) ≤ m) (H : Outside a C u c δ η) (j : Ici a) (hj : centers a j ≤ C*log n) (ha : α ∈ ball (centers a j:ℂ) η) {σ : ℂ} (hs : 12 ≤ σ.re) (hz : RootTube.Good (envelope σ.re) (‖Complex.exp (Z α)‖:ℂ)) {θ : ℝ} (ht : δ/size a j/4 ≤ |θ|) (hu : |θ| ≤ π) : ‖integrand (B A) (fun z => Complex.exp σ^(2*i)*B P z-B A z) (Complex.exp ∘ Z) n α θ‖ ≤ (4 * exp 10 ^ (2*i) + 1) * exp (-(rate c u*(n*size a j))*θ^2) := by sorry
+theorem exterior {t L D s θ δ : ℝ} (ps : 0 < s) (pd : 0 < δ) (ht : δ/s/4 ≤ |θ|) (hl : 0 ≤ L) (hd : 0 ≤ D) (p : 0 ≤ t) : L ≤ (t + L * (4/δ)) * (D + s * |θ|) := by sorry
+theorem approximation (S : Settings C u c δ ε) (i : ℕ) : ∃ K : ℝ, 0 ≤ K ∧ ∀ {a η : ℝ} {k m n : ℕ} {g : List ℕ} {A P : List ℝ} {x y : Ici a → ℝ} {Z Y : ℂ → ℂ} {α : ℂ}, Model a u c δ n k (TailTrace.rest g (m-2*k)) A x Z → Model a u c δ n (k+2*i) (TailTrace.rest g (m-2*(k+2*i))) P y Y → 2*(k+2*i) ≤ m → η ≤ ε → Outside a C u c δ η → 1/(π*c) ≤ n → 4 * constant C u c δ ^ 2 < n → ∀ j : Ici a, centers a j ≤ C*log n → α ∈ ball (centers a j:ℂ) η → 12 ≤ speed n k * α.re → 4*error u * exp (2*error u - speed n k*α.re/2) ≤ 1/4 → ‖(Complex.exp ((speed n k:ℂ)*α))^(2*i) * KernelPatch.ratio A P n Z α - 1‖ ≤ K * (envelope (speed n k * α.re) + 4*error u * exp (2*error u - speed n k*α.re/2) + √((1+C*log n)/(rate c u/2*n))) := by sorry
+end Coupon.RatioApprox
 end

@@ -1,100 +1,100 @@
 {
-  "Coupon.FarSaddle.positive": {
-    "source": "FarSaddle.lean",
-    "source_sha256": "8adbcb3f35be8686284954eaf41a9ef9929e02b8ec9132d99b0d204ea3d79bca",
-    "line": 14,
-    "Solution": 4050,
-    "Challenge": 910
+  "Coupon.RootPower.power": {
+    "source": "RootPower.lean",
+    "source_sha256": "5136f694225ce5c001344ef19ec27207dfdfacc502d0988524f4e5275a97dfb0",
+    "line": 8,
+    "Solution": 4307,
+    "Challenge": 921
   },
-  "Coupon.FarSaddle.speed_range": {
-    "source": "FarSaddle.lean",
-    "source_sha256": "8adbcb3f35be8686284954eaf41a9ef9929e02b8ec9132d99b0d204ea3d79bca",
-    "line": 20,
-    "Solution": 4055,
-    "Challenge": 911
+  "Coupon.RootPower.at_point": {
+    "source": "RootPower.lean",
+    "source_sha256": "5136f694225ce5c001344ef19ec27207dfdfacc502d0988524f4e5275a97dfb0",
+    "line": 24,
+    "Solution": 4322,
+    "Challenge": 922
   },
-  "Coupon.FarSaddle.displacement": {
-    "source": "FarSaddle.lean",
-    "source_sha256": "8adbcb3f35be8686284954eaf41a9ef9929e02b8ec9132d99b0d204ea3d79bca",
-    "line": 27,
-    "Solution": 4061,
-    "Challenge": 912
+  "Coupon.RootPower.remainder": {
+    "source": "RootPower.lean",
+    "source_sha256": "5136f694225ce5c001344ef19ec27207dfdfacc502d0988524f4e5275a97dfb0",
+    "line": 53,
+    "Solution": 4350,
+    "Challenge": 923
   },
-  "Coupon.FarSaddle.remote": {
-    "source": "FarSaddle.lean",
-    "source_sha256": "8adbcb3f35be8686284954eaf41a9ef9929e02b8ec9132d99b0d204ea3d79bca",
-    "line": 54,
-    "Solution": 4087,
-    "Challenge": 913
+  "Coupon.RootPower.local_bound": {
+    "source": "RootPower.lean",
+    "source_sha256": "5136f694225ce5c001344ef19ec27207dfdfacc502d0988524f4e5275a97dfb0",
+    "line": 66,
+    "Solution": 4361,
+    "Challenge": 925
   },
-  "Coupon.FarSaddle.roots": {
-    "source": "FarSaddle.lean",
-    "source_sha256": "8adbcb3f35be8686284954eaf41a9ef9929e02b8ec9132d99b0d204ea3d79bca",
-    "line": 84,
-    "Solution": 4113,
-    "Challenge": 916
+  "Coupon.RootPower.bound": {
+    "source": "RootPower.lean",
+    "source_sha256": "5136f694225ce5c001344ef19ec27207dfdfacc502d0988524f4e5275a97dfb0",
+    "line": 92,
+    "Solution": 4386,
+    "Challenge": 926
   },
-  "Coupon.FarSaddle.rotation_est": {
-    "source": "FarSaddle.lean",
-    "source_sha256": "8adbcb3f35be8686284954eaf41a9ef9929e02b8ec9132d99b0d204ea3d79bca",
-    "line": 100,
-    "Solution": 4128,
-    "Challenge": 917
+  "Coupon.FirstMoment.difference": {
+    "source": "FirstMoment.lean",
+    "source_sha256": "caba763a4f4befa95724b3abf8dc86b34a6b2c36a1a8fba11c01230e02c1d8d4",
+    "line": 13,
+    "Solution": 4415,
+    "Challenge": 932
   },
-  "Coupon.FarSaddle.arc": {
-    "source": "FarSaddle.lean",
-    "source_sha256": "8adbcb3f35be8686284954eaf41a9ef9929e02b8ec9132d99b0d204ea3d79bca",
-    "line": 125,
-    "Solution": 4152,
-    "Challenge": 918
-  },
-  "Coupon.MovingGaussian.inside": {
-    "source": "MovingGaussian.lean",
-    "source_sha256": "5a954d7310e088bcaa2c9164e87b1071089908f02677427fa9fa5aee02021b66",
-    "line": 12,
-    "Solution": 4186,
+  "Coupon.FirstMoment.linear": {
+    "source": "FirstMoment.lean",
+    "source_sha256": "caba763a4f4befa95724b3abf8dc86b34a6b2c36a1a8fba11c01230e02c1d8d4",
+    "line": 19,
+    "Solution": 4420,
     "Challenge": 933
   },
-  "Coupon.MovingGaussian.outside": {
-    "source": "MovingGaussian.lean",
-    "source_sha256": "5a954d7310e088bcaa2c9164e87b1071089908f02677427fa9fa5aee02021b66",
-    "line": 38,
-    "Solution": 4202,
+  "Coupon.FirstMoment.moment": {
+    "source": "FirstMoment.lean",
+    "source_sha256": "caba763a4f4befa95724b3abf8dc86b34a6b2c36a1a8fba11c01230e02c1d8d4",
+    "line": 34,
+    "Solution": 4434,
+    "Challenge": 934
+  },
+  "Coupon.FirstMoment.width": {
+    "source": "FirstMoment.lean",
+    "source_sha256": "caba763a4f4befa95724b3abf8dc86b34a6b2c36a1a8fba11c01230e02c1d8d4",
+    "line": 53,
+    "Solution": 4452,
     "Challenge": 935
   },
-  "Coupon.MovingGaussian.normalize": {
-    "source": "MovingGaussian.lean",
-    "source_sha256": "5a954d7310e088bcaa2c9164e87b1071089908f02677427fa9fa5aee02021b66",
-    "line": 63,
-    "Solution": 4226,
+  "Coupon.FirstMoment.normalize": {
+    "source": "FirstMoment.lean",
+    "source_sha256": "caba763a4f4befa95724b3abf8dc86b34a6b2c36a1a8fba11c01230e02c1d8d4",
+    "line": 61,
+    "Solution": 4459,
     "Challenge": 936
   },
-  "Coupon.MovingGaussian.transfer": {
-    "source": "MovingGaussian.lean",
-    "source_sha256": "5a954d7310e088bcaa2c9164e87b1071089908f02677427fa9fa5aee02021b66",
-    "line": 91,
-    "Solution": 4253,
+  "Coupon.FirstMoment.transfer": {
+    "source": "FirstMoment.lean",
+    "source_sha256": "caba763a4f4befa95724b3abf8dc86b34a6b2c36a1a8fba11c01230e02c1d8d4",
+    "line": 87,
+    "Solution": 4484,
     "Challenge": 937
   },
-  "Coupon.MovingGaussian.half": {
-    "source": "MovingGaussian.lean",
-    "source_sha256": "5a954d7310e088bcaa2c9164e87b1071089908f02677427fa9fa5aee02021b66",
-    "line": 112,
-    "Solution": 4273,
-    "Challenge": 938
+  "Coupon.RatioApprox.external": {
+    "source": "RatioApprox.lean",
+    "source_sha256": "51b41ce6d930ae713c903c188a94a51b4a8622b57e247aac0a6e4a800311e958",
+    "line": 15,
+    "Solution": 4525,
+    "Challenge": 944
   },
-  "Coupon.MovingGaussian.factor": {
-    "source": "MovingGaussian.lean",
-    "source_sha256": "5a954d7310e088bcaa2c9164e87b1071089908f02677427fa9fa5aee02021b66",
-    "line": 117,
-    "Solution": 4277,
-    "Challenge": 939
+  "Coupon.RatioApprox.exterior": {
+    "source": "RatioApprox.lean",
+    "source_sha256": "51b41ce6d930ae713c903c188a94a51b4a8622b57e247aac0a6e4a800311e958",
+    "line": 42,
+    "Solution": 4551,
+    "Challenge": 945
   },
-  "Coupon.MovingGaussian.pair": {
-    "source": "MovingGaussian.lean",
-    "source_sha256": "5a954d7310e088bcaa2c9164e87b1071089908f02677427fa9fa5aee02021b66",
-    "line": 128,
-    "Solution": 4287,
-    "Challenge": 940
+  "Coupon.RatioApprox.approximation": {
+    "source": "RatioApprox.lean",
+    "source_sha256": "51b41ce6d930ae713c903c188a94a51b4a8622b57e247aac0a6e4a800311e958",
+    "line": 51,
+    "Solution": 4559,
+    "Challenge": 946
   }
 }

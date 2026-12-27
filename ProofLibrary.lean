@@ -9564,3 +9564,26 @@ def Outside (a C u c δ η : ℝ) :=
         exp (-(rate c u*(n*size a i))*θ^2)
 end
 end Coupon.MovingGaussian
+namespace Coupon.RootPower
+open Real RemoteRoots RootTube FarSaddle PairedExtension
+noncomputable section
+open Set SaddleArcs SaddleRelative TailTrace
+end
+end Coupon.RootPower
+namespace Coupon.FirstMoment
+open Real Set Metric UniformSaddle LogConjugate ContourAnalytic SaddleArcs SaddleRelative
+open PairContour FarSaddle ArcGaussian
+noncomputable section
+variable {a C u c δ ε : ℝ} {n l j : ℕ} {g h : List ℕ} {A P : List ℝ}
+    {x y : Ici a → ℝ} {Z Y : ℂ → ℂ} {α : ℂ}
+end
+end Coupon.FirstMoment
+namespace Coupon.RatioApprox
+open Real Set Metric UniformSaddle LogConjugate ContourAnalytic SaddleArcs SaddleRelative
+open PairContour FarSaddle ArcGaussian
+noncomputable section
+variable {a C u c δ ε : ℝ} {n l j : ℕ} {g h : List ℕ} {A P : List ℝ}
+    {x y : Ici a → ℝ} {Z Y : ℂ → ℂ} {α : ℂ}
+open MovingGaussian
+end
+end Coupon.RatioApprox
