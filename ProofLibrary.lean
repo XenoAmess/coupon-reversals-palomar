@@ -13,6 +13,7 @@ public import Mathlib.Analysis.Calculus.MeanValue
 public import Mathlib.Analysis.Calculus.ParametricIntegral
 public import Mathlib.Analysis.Calculus.ParametricIntervalIntegral
 public import Mathlib.Analysis.Complex.AbsMax
+public import Mathlib.Analysis.Complex.Basic
 public import Mathlib.Analysis.Complex.CauchyIntegral
 public import Mathlib.Analysis.Complex.Liouville
 public import Mathlib.Analysis.Complex.RealDeriv
@@ -6623,208 +6624,6 @@ theorem logarithmic_zero_bound (a b C : ℝ) (hC : 0 ≤ C) (U : Set ℂ)
   rw [Set.ncard_eq_toFinset_card S hfin]
   exact bound _ (by simp)
 end Coupon.DiskZeros
-namespace Coupon.RankWindow
-open Real Set Filter SaddleFamily GraphField
-noncomputable section
-variable {w v : List ℕ} {a b α x y : ℝ}
-theorem strict (hw : even w) (hn : 0 < w.sum) :
-    StrictMono (deriv (f w)) :=
-  (real_axis 0 w hw hn (by simp)).2.2.1
-theorem saddle (hw : even w) (hn : 0 < w.sum) (ha : 1/2 < α) :
-    ∃! x, deriv (f w) x = w.sum * α :=
-  (real_axis 0 w hw hn (by simp)).1 _ ha
-def cost (w : List ℕ) (α t : ℝ) := f w t - w.sum * α * t
-theorem minimum (hw : even w) (hn : 0 < w.sum)
-    (hx : deriv (f w) x = w.sum * α) (y : ℝ) :
-    cost w α x ≤ cost w α y := by
-  have df : Differentiable ℝ (f w) := fun t => (regular hw t).1
-  have sm := strict hw hn
-  unfold cost
-  rcases lt_trichotomy x y with h|h|h
-  · obtain ⟨c,hc,hv⟩ := exists_deriv_eq_slope (f w) h
-      df.continuous.continuousOn df.differentiableOn
-    have e := sm hc.1
-    rw [hx,hv,lt_div_iff₀ (sub_pos.mpr h)] at e
-    linarith
-  · rw [h]
-  · obtain ⟨c,hc,hv⟩ := exists_deriv_eq_slope (f w) h
-      df.continuous.continuousOn df.differentiableOn
-    have e := sm hc.2
-    rw [hx,hv,div_lt_iff₀ (sub_pos.mpr h)] at e
-    linarith
-theorem biased {p q r s : ℝ} (h : p < q) :
-    ∀ᶠ m : ℕ in atTop, (m:ℝ)*p + r < (m:ℝ)*q + s := by
-  filter_upwards [tendsto_natCast_atTop_atTop.eventually
-    (eventually_gt_atTop ((r-s)/(q-p)))] with m hm
-  have e := (div_lt_iff₀ (sub_pos.mpr h)).mp hm
-  linarith
-theorem bracket (hw : even w) (hv : even v) (hn : 0 < w.sum)
-    (hl : deriv (f w) x < w.sum * a) (hu : w.sum * b < deriv (f w) y) :
-    ∀ᶠ m : ℕ in atTop, ∀ α ∈ Icc a b, ∀ z : ℝ,
-      deriv (f (pad w v m)) z = (pad w v m).sum * α → z ∈ Icc x y := by
-  filter_upwards [biased (r := deriv (f v) x) (s := v.sum*a) hl,
-    biased (r := v.sum*b) (s := deriv (f v) y) hu,
-    eventually_gt_atTop 0] with m l u hm
-  have hp : 0 < (pad w v m).sum := by rw [size_pad]; positivity
-  have sm := strict (pad_even hw hv m) hp
-  have l' : deriv (f (pad w v m)) x < (pad w v m).sum * a := by
-    rw [pad_deriv hw hv,size_pad,Nat.cast_add,Nat.cast_mul]
-    linarith
-  have u' : (pad w v m).sum * b < deriv (f (pad w v m)) y := by
-    rw [pad_deriv hw hv,size_pad,Nat.cast_add,Nat.cast_mul]
-    linarith
-  intro α hα z hz
-  constructor
-  · apply sm.le_iff_le.mp
-    rw [hz]
-    exact l'.le.trans (mul_le_mul_of_nonneg_left hα.1 (Nat.cast_nonneg _))
-  · apply sm.le_iff_le.mp
-    rw [hz]
-    exact (mul_le_mul_of_nonneg_left hα.2 (Nat.cast_nonneg _)).trans u'.le
-theorem compare_minima {u : List ℕ} {δ z t : ℝ}
-    (hw : even w) (hv : even v) (hu : even u)
-    (m : ℕ) (hs : v.sum = u.sum) (hn : 0 < (pad w u m).sum)
-    (ht : deriv (f (pad w u m)) t = (pad w u m).sum * α)
-    (gap : δ ≤ f v z - f u z) :
-    δ ≤ cost (pad w v m) α z - cost (pad w u m) α t := by
-  have e := minimum (pad_even hw hu m) hn ht z
-  have eq : (pad w v m).sum = (pad w u m).sum := by rw [size_pad,size_pad,hs]
-  unfold cost at e ⊢
-  rw [padded_field hw hu m] at e
-  rw [padded_field hw hv m,padded_field hw hu m,eq]
-  linarith
-end
-end Coupon.RankWindow
-namespace Coupon.RootParam
-open Real Set Filter Coupon.LogSwitch
-open scoped Topology ContDiff
-noncomputable def param (t : ℝ) : ℝ := X (exp t - 1)
-noncomputable def back (x : ℝ) : ℝ := (1 - √x)^2 / √x
-theorem sqrt_bounds {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : 0 < √x ∧ √x < 1 := by
-  exact ⟨Real.sqrt_pos.mpr hx.1, by simpa using Real.sqrt_lt_sqrt hx.1.le hx.2⟩
-theorem back_pos {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : 0 < back x := by
-  obtain ⟨hp, hl⟩ := sqrt_bounds hx
-  exact div_pos (pow_pos (sub_pos.mpr hl) 2) hp
-theorem back_strict : StrictAntiOn back (Ioo (0 : ℝ) 1) := by
-  intro x hx z hz h
-  obtain ⟨hp, hl⟩ := sqrt_bounds hx
-  have ha := Real.sqrt_lt_sqrt hx.1.le h
-  have hb := (sqrt_bounds hz).2
-  exact div_lt_div₀ ((sq_lt_sq₀ (sub_nonneg.mpr hb.le) (sub_nonneg.mpr hl.le)).mpr
-    (sub_lt_sub_left ha 1)) ha.le (sq_nonneg _) hp
-theorem X_mem {y : ℝ} (hy : 0 < y) : X y ∈ Ioo (0 : ℝ) 1 :=
-  (root_bounds hy).2.2
-theorem back_X {y : ℝ} (hy : 0 < y) : back (X y) = y :=
-  (root_relations hy).2.2.symm
-theorem X_back {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) : X (back x) = x :=
-  back_strict.injOn (X_mem (back_pos hx)) hx (back_X (back_pos hx))
-theorem X_strict : StrictAntiOn X (Ioi (0 : ℝ)) := by
-  intro y hy z hz h
-  apply (back_strict.lt_iff_gt (X_mem hy) (X_mem hz)).mp
-  rwa [back_X hy, back_X hz]
-theorem X_image : X '' Ioi (0 : ℝ) = Ioo 0 1 := by
-  apply Set.Subset.antisymm
-  · rintro _ ⟨y, hy, rfl⟩
-    exact X_mem hy
-  · intro x hx
-    exact ⟨back x, back_pos hx, X_back hx⟩
-theorem exp_sub_pos {t : ℝ} (ht : 0 < t) : 0 < exp t - 1 :=
-  sub_pos.mpr (Real.one_lt_exp_iff.mpr ht)
-theorem param_mem {t : ℝ} (ht : 0 < t) : param t ∈ Ioo (0 : ℝ) 1 :=
-  X_mem (exp_sub_pos ht)
-theorem param_strict : StrictAntiOn param (Ioi (0 : ℝ)) := by
-  intro t ht s hs h
-  exact X_strict (exp_sub_pos ht) (exp_sub_pos hs) (sub_lt_sub_right (Real.exp_lt_exp.mpr h) 1)
-theorem param_preimage {x : ℝ} (hx : x ∈ Ioo (0 : ℝ) 1) :
-    0 < log (back x + 1) ∧ param (log (back x + 1)) = x := by
-  have hp := back_pos hx
-  refine ⟨Real.log_pos (by linarith), ?_⟩
-  rw [param, Real.exp_log (by linarith), add_sub_cancel_right, X_back hx]
-theorem param_image : param '' Ioi (0 : ℝ) = Ioo 0 1 := by
-  apply Set.Subset.antisymm
-  · rintro _ ⟨t, ht, rfl⟩
-    exact param_mem ht
-  · intro x hx
-    exact ⟨log (back x + 1), param_preimage hx⟩
-theorem sqrt_smooth {z : ℝ} (hz : 0 < z) : ContDiffAt ℝ ∞ Real.sqrt z := by
-  have h : ContDiffAt ℝ ∞ (fun a : ℝ => exp (log a / 2)) z :=
-    Real.contDiff_exp.contDiffAt.comp z
-      ((Real.contDiffAt_log.mpr hz.ne').div_const 2)
-  apply h.congr_of_eventuallyEq
-  filter_upwards [eventually_gt_nhds hz] with a ha
-  rw [Real.exp_half, Real.exp_log ha]
-theorem X_smooth {y : ℝ} (hy : 0 < y) : ContDiffAt ℝ ∞ X y := by
-  have hd : ContDiffAt ℝ ∞ (fun a : ℝ => a^2 + 4*a) y :=
-    (contDiffAt_id.pow 2).add (contDiffAt_const.mul contDiffAt_id)
-  have hs : ContDiffAt ℝ ∞ (fun a : ℝ => √(a^2 + 4*a)) y :=
-    (sqrt_smooth (by positivity)).comp y hd
-  have hu : ContDiffAt ℝ ∞ U y := (contDiffAt_id.add hs).div_const 2
-  have hv : ContDiffAt ℝ ∞ V y := (contDiffAt_id.sub hs).div_const 2
-  exact (hv.div hu (root_bounds hy).1.ne').pow 2
-theorem back_smooth {x : ℝ} (hx : 0 < x) : ContDiffAt ℝ ∞ back x := by
-  have hs := sqrt_smooth hx
-  exact ((contDiffAt_const.sub hs).pow 2).div hs (Real.sqrt_pos.mpr hx).ne'
-theorem param_smooth {t : ℝ} (ht : 0 < t) : ContDiffAt ℝ ∞ param t :=
-  (X_smooth (exp_sub_pos ht)).comp t (Real.contDiff_exp.contDiffAt.sub contDiffAt_const)
-theorem param_smoothOn : ContDiffOn ℝ ∞ param (Ioi (0 : ℝ)) :=
-  fun _ ht => (param_smooth ht).contDiffWithinAt
-theorem param_continuous : ContinuousOn param (Ioi (0 : ℝ)) :=
-  param_smoothOn.continuousOn
-theorem X_continuous : ContinuousOn X (Ioi (0 : ℝ)) :=
-  fun _ hy => (X_smooth hy).continuousAt.continuousWithinAt
-theorem inverse_derivative {y : ℝ} (hy : 0 < y) :
-    deriv back (X y) * deriv X y = 1 := by
-  have hb := (back_smooth (X_mem hy).1).differentiableAt (by simp)
-  have hx := (X_smooth hy).differentiableAt (by simp)
-  have h : (back ∘ X) =ᶠ[𝓝 y] id := by
-    filter_upwards [eventually_gt_nhds hy] with z hz
-    exact back_X hz
-  rw [← deriv_comp y hb hx, h.deriv_eq, deriv_id]
-theorem X_deriv_neg {y : ℝ} (hy : 0 < y) : deriv X y < 0 := by
-  have hd := X_strict.antitoneOn.derivWithin_nonpos (x := y)
-  rw [derivWithin_of_mem_nhds (Ioi_mem_nhds hy)] at hd
-  apply lt_of_le_of_ne hd
-  intro he
-  have hh := inverse_derivative hy
-  rw [he, mul_zero] at hh
-  exact zero_ne_one hh
-theorem param_deriv {t : ℝ} (ht : 0 < t) :
-    HasDerivAt param (deriv X (exp t - 1) * exp t) t := by
-  have hx := (X_smooth (exp_sub_pos ht)).differentiableAt (by simp)
-  exact hx.hasDerivAt.comp t ((Real.hasDerivAt_exp t).sub_const 1)
-theorem param_deriv_neg {t : ℝ} (ht : 0 < t) : deriv param t < 0 := by
-  rw [(param_deriv ht).deriv]
-  exact mul_neg_of_neg_of_pos (X_deriv_neg (exp_sub_pos ht)) (Real.exp_pos t)
-theorem param_deriv_ne {t : ℝ} (ht : 0 < t) : deriv param t ≠ 0 :=
-  (param_deriv_neg ht).ne
-theorem param_at_zero : Tendsto param (𝓝[>] (0 : ℝ)) (𝓝 1) := by
-  apply tendsto_order.mpr
-  constructor
-  · intro b hb
-    obtain ⟨u, hu, hu'⟩ := exists_between (max_lt (show (0 : ℝ) < 1 by norm_num) hb)
-    obtain ⟨t, ht, htu⟩ := (show Ioo (0 : ℝ) 1 ⊆ param '' Ioi 0 from param_image.ge)
-      (show u ∈ Ioo (0 : ℝ) 1 from ⟨(max_lt_iff.mp hu).1, hu'⟩)
-    have ht' : 0 < t := ht
-    filter_upwards [eventually_mem_nhdsWithin,
-      (eventually_lt_nhds ht').filter_mono nhdsWithin_le_nhds] with z hz hzt
-    exact lt_trans (max_lt_iff.mp hu).2 (htu ▸ param_strict hz ht hzt)
-  · intro b hb
-    filter_upwards [eventually_mem_nhdsWithin] with z hz
-    exact lt_trans (param_mem hz).2 hb
-theorem param_at_top : Tendsto param atTop (𝓝 0) := by
-  apply tendsto_order.mpr
-  constructor
-  · intro b hb
-    filter_upwards [eventually_gt_atTop (0 : ℝ)] with z hz
-    exact lt_trans hb (param_mem hz).1
-  · intro b hb
-    obtain ⟨u, hu, hu'⟩ := exists_between (lt_min hb (show (0 : ℝ) < 1 by norm_num))
-    obtain ⟨t, ht, htu⟩ := (show Ioo (0 : ℝ) 1 ⊆ param '' Ioi 0 from param_image.ge)
-      (show u ∈ Ioo (0 : ℝ) 1 from ⟨hu, (lt_min_iff.mp hu').2⟩)
-    filter_upwards [eventually_gt_atTop t] with z hz
-    have hp : 0 < z := lt_trans ht hz
-    exact lt_trans (htu ▸ param_strict ht hp hz) (lt_min_iff.mp hu').1
-end Coupon.RootParam
 namespace Coupon.CauchyGrid
 open Finset Metric
 open scoped Real
@@ -9712,86 +9511,6 @@ open Filter Real TailTrace TailKernel WindowMass Unions
 noncomputable section
 end
 end Coupon.LongSignal
-namespace Coupon.ChebRows
-open Real Finset
-noncomputable section
-def shift (b : ℕ → ℤ) : ℕ → ℤ
-  | 0 => 0
-  | i+1 => b i
-def row (A D E : ℤ) : ℕ → ℕ → ℤ
-  | 0 => fun i => if i = 0 then 1 else 0
-  | 1 => fun i => if i = 0 then D else if i = 1 then A else 0
-  | n+2 => fun i => 2*(A*shift (row A D E (n+1)) i+D*row A D E (n+1) i)
-                    - E^2*row A D E n i
-def val (b : ℕ → ℤ) (n : ℕ) (x : ℝ) := ∑ i ∈ range (n+1), (b i:ℝ)*x^i
-def mass (b : ℕ → ℤ) (n : ℕ) := ∑ i ∈ range (n+1), |(b i:ℝ)|
-variable {i n : ℕ} (A D E : ℤ)
-end
-end Coupon.ChebRows
-namespace Coupon.ChebNodes
-open Real Set ChebRows
-noncomputable section
-def cut (A D : ℤ) (w : ℝ) := (w - D) / A
-def node (A D : ℤ) (r j : ℕ) := cut A D (cos ((j:ℝ)*π/r))
-variable {A : ℤ} (D : ℤ) {r j k : ℕ}
-end
-end Coupon.ChebNodes
-namespace Coupon.ChebGraphs
-open Real Finset ChebRows ChebNodes LogSwitch
-noncomputable section
-def pair (b : ℕ → ℤ) (s : Bool) (i : ℕ) := if s then b i else 0
-def gap (G H : List ℕ) (y : ℝ) := log (F (U y) (V y) G / F (U y) (V y) H)
-end
-end Coupon.ChebGraphs
-namespace Coupon.ChebAxis
-open Real Set GraphField RankWindow RootParam SaddleFamily ChebGraphs
-open LogSwitch (Legal)
-noncomputable section
-def base (h : ℕ) := [2*h]
-def point (z : ℝ) := param (exp z)
-variable {h : ℕ} {a b : ℝ}
-def density (h : ℕ) (z : ℝ) := deriv (f (base h)) z / (base h).sum
-end
-end Coupon.ChebAxis
-namespace Coupon.ChebScale
-open Real Filter Asymptotics
-open scoped Topology Classical
-noncomputable section
-def rate (B : ℝ) := 1/(8*log B)
-def steps (B : ℝ) (n : ℕ) := max 1 ⌊rate B*log n⌋₊
-def size (B : ℝ) (n : ℕ) := B ^ steps B n
-variable {B : ℝ}
-end
-end Coupon.ChebScale
-namespace Coupon.ChebFill
-open Real Filter Set GraphField ChebAxis ChebScale SaddleFamily
-open EventualPadding (coeff)
-open LogSwitch (Legal)
-open scoped Topology Classical
-noncomputable section
-variable {B : ℝ} {h n : ℕ}
-def blocks (h s n : ℕ) := (n-s-2*h)/(2*h)
-def rest (h s n : ℕ) := (n-s-2*h)%(2*h)+2*h
-end
-end Coupon.ChebFill
-namespace Coupon.ChebSign
-open Real Filter Set GraphField ChebAxis ChebScale ChebFill SaddleFamily
-open LogSwitch (Legal)
-open EventualPadding (coeff)
-open scoped Topology Classical
-noncomputable section
-def draws (n : ℕ) (α : ℝ) := ⌊(n:ℝ)*α⌋₊
-end
-end Coupon.ChebSign
-namespace Coupon.ChebLower
-open Filter Real Set DrawGrid CompactDraw ChebSign ProbabilityBridge
-open EventualPadding (coeff)
-open LogSwitch (Legal)
-open scoped Topology Classical
-noncomputable section
-variable {h n r : ℕ} {a b : ℝ} {G H : List ℕ}
-end
-end Coupon.ChebLower
 namespace Coupon.KernelSum
 open Set Filter Real TailTrace TailSubsets CompactDraw Unions ProbabilityBridge
 noncomputable section
@@ -9800,19 +9519,55 @@ def combine (l r : List ℕ) (p k : ℕ) (f : ℕ → ℂ → ℂ) (z : ℂ) :=
   ∑ i ∈ Finset.range p, (diff l r (k+2*i):ℂ) * f i z
 end
 end Coupon.KernelSum
-namespace Coupon.CompactLong
-open Set Real Filter TailTrace CompactDraw Unions ProbabilityBridge
+namespace Coupon.DiskFactors
+open Metric Set DiskZeros
+open scoped ComplexConjugate
 noncomputable section
+def den (s : ℝ) (c a z : ℂ) :=
+  ((8*s:ℝ):ℂ)^2 - conj (a-c)*(z-c)
+def factor (s : ℝ) (c a z : ℂ) :=
+  ((8*s:ℝ):ℂ)*(z-a) / den s c a z
+variable {s M : ℝ} {c a z : ℂ} {f : ℂ → ℂ}
 end
-end Coupon.CompactLong
-namespace Coupon.CompactOrder
-open Filter Set Real CompactDraw ProbabilityBridge Unions
-open LogSwitch (Legal)
+end Coupon.DiskFactors
+namespace Coupon.ArcGaussian
+open MeasureTheory Set Real Metric UniformSaddle LogConjugate ContourAnalytic SaddleArcs
+open SaddleRelative PairContour
 noncomputable section
-def changes (a b : ℝ) (n : ℕ) (g h : List ℕ) : ℕ :=
-  (reversals (fun d => probability g d - probability h d) n a b).ncard
-def attainable (a b : ℝ) (n : ℕ) :=
-  {j : ℕ | ∃ g h : List ℕ,
-    admissible g ∧ admissible h ∧ g.sum=n ∧ h.sum=n ∧ changes a b n g h=j}
+def rate (c u : ℝ) := min (c/8) (beta u/8)
+variable {a b C u c δ ε : ℝ} {n l : ℕ} {g : List ℕ} {A : List ℝ}
+    {x : Ici a → ℝ} {Z : ℂ → ℂ}
 end
-end Coupon.CompactOrder
+end Coupon.ArcGaussian
+namespace Coupon.SharpIntegral
+open Set Metric Real LogConjugate UniformSaddle SaddleArcs ContourAnalytic SaddleRelative
+open ArcGaussian RootTube RemoteRoots
+noncomputable section
+variable {a b C u c δ ε : ℝ} {n l : ℕ} {g : List ℕ} {A : List ℝ}
+    {x : Ici a → ℝ} {Z : ℂ → ℂ}
+def cost (u c b : ℝ) :=
+  1/(2*π) * 2 * √(π / rate c u * cap u * (1+b))
+end
+end Coupon.SharpIntegral
+namespace Coupon.PairedIntegral
+open Set Metric Real TailPair TailSubsets TailTrace ContourAnalytic
+noncomputable section
+def basis (g : List ℕ) (m j : ℕ) (t : ℂ) :=
+  let y := Complex.exp t-1
+  y^j * Coupon.coverProduct y (rest g (m-2*j))
+def contrast (g l r : List ℕ) (t : ℂ) :=
+  let y := Complex.exp t-1
+  Coupon.coverProduct y g * (Coupon.coverProduct y l - Coupon.coverProduct y r)
+end
+end Coupon.PairedIntegral
+namespace Coupon.SharpKernel
+open Set Metric Filter Real UniformSaddle SaddleArcs ContourAnalytic SaddleRelative
+open TailTrace TailSubsets TubeInterpolation PairedIntegral
+noncomputable section
+def relative (B P Z : ℂ → ℂ) (n : ℕ) (α : ℂ) :=
+  IB B P n (Complex.exp ∘ Z) α / IB B B n (Complex.exp ∘ Z) α
+def saddle (a : ℝ) (n k m : ℕ) (g : List ℕ) (A : List ℝ) (Z : ℂ → ℂ) :=
+  ∃ u c δ ε x, Settings 1 u c δ ε ∧ Model a u c δ n k (rest g (m-2*k)) A x Z
+variable {a b : ℝ}
+end
+end Coupon.SharpKernel

@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Sharp order of the maximum number of reversals in a fixed density interval above one half. The proof establishes a uniform logarithmic upper bound, and a matching lower bound with equal numbers of cycles and any fixed girth requirement. The maximum over all admissible cycle lists is attained for all sufficiently large even sizes.
+Quantitative steps in Section 6. The disk factor has boundary modulus one and interior bound 16/63. The annulus argument gives the square root propagation estimate. The normalized integral of the difference of the original generating functions is bounded linearly in the number of vertices on a fixed complex neighborhood for long discrepancies.
 
-This batch concludes Theorem 2. It does not assert the estimates for the moving terminal window in Theorem 3.
+These estimates strengthen intermediate bounds used for Theorem 2. They concern compact density intervals.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
