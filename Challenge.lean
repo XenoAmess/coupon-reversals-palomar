@@ -1,6 +1,4 @@
 module
-public import Mathlib.Algebra.BigOperators.Group.List.Basic
-public import Mathlib.Algebra.Order.Group.Abs
 public import Mathlib.Algebra.Order.Ring.Int
 public import Mathlib.Algebra.Polynomial.Roots
 public import Mathlib.Analysis.Analytic.OfScalars
@@ -15,10 +13,7 @@ public import Mathlib.Analysis.Normed.Ring.InfiniteSum
 public import Mathlib.Analysis.SpecialFunctions.Exponential
 public import Mathlib.Analysis.SpecialFunctions.Log.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.Deriv
-public import Mathlib.Data.List.Count
-public import Mathlib.Data.List.Nodup
-public import Mathlib.Data.List.Sort
-public import Mathlib.Data.Nat.Bits
+public import Mathlib.Data.Nat.Factorial.Basic
 public import Mathlib.MeasureTheory.Integral.Bochner.SumMeasure
 public import Mathlib.MeasureTheory.Integral.IntervalIntegral.Periodic
 public import Mathlib.Tactic.FieldSimp
@@ -592,103 +587,6 @@ def value (g l r : List ℕ) (t : ℝ) :=
   Coupon.coverProduct y g * (Coupon.coverProduct y l - Coupon.coverProduct y r)
 end
 end Coupon.TailDifference
-namespace Coupon.Census
-section
-def parts : ℕ → ℕ → ℕ → List (List ℕ)
-  | 0, _, _ => []
-  | f+1, n, k =>
-    if n=0 then [[]] else if k ≤ n then
-      ((parts f (n-k) k).map (k :: ·)) ++ parts f n (k+2) else []
-def shapes (n k : ℕ) := parts (n+1) n k
-def mask : List ℕ → ℕ
-  | [] => 0
-  | j::l => 2^j ||| mask l
-def entry (l : List ℕ) := (l.headD 0, mask l)
-def accept (a b : ℕ × ℕ) : Bool := a.1 < b.1 && (a.2 &&& b.2) == 0
-def perRow (v : List (ℕ × ℕ)) (a : ℕ × ℕ) := v.countP (accept a)
-def rowSum (m : ℕ) (check : Bool) :=
-  let v := (shapes m 4).map entry
-  (v.map fun a => perRow v a * if check then (m-2*a.1)/4 else 1).sum
-def common (u : ℕ) := ((List.range (u+1)).map fun t => (shapes t 4).length).sum
-def small (m : ℕ) (check : Bool) := common (42-m) * rowSum m check
-def Valid (n k : ℕ) (l : List ℕ) :=
-  l.sum = n ∧ l.Pairwise (· ≤ ·) ∧ ∀ i ∈ l, k ≤ i ∧ i%2=0
-variable {n k j f : ℕ} {l q : List ℕ}
-end
-end Coupon.Census
-namespace Coupon.Missing
-open Census
-section
-def test (m mode : ℕ) (a b : ℕ × ℕ) : ℕ :=
-  let k := a.1
-  let rows := (k-4)/4
-  if mode = 0 then rows else
-    ((List.range rows).map fun r =>
-      (List.range (r+2)).countP fun s =>
-        let j := k+2*s
-        decide (m < 2*j) && (mode == 1 || (a.2 ||| b.2).testBit j)).sum
-def high (m mode : ℕ) :=
-  let v := (shapes m 8).map entry
-  common (54-m) * (v.map fun a => ((v.filter (accept a)).map (test m mode a)).sum).sum
-def total (mode : ℕ) := ((List.range 20).map fun i => high (16+2*i) mode).sum
-def low (check : Bool) := ((List.range 18).map fun i => small (8+2*i) check).sum
-def eligible (l q : List ℕ) := l.headD 0 < q.headD 0 ∧ List.Disjoint l q
-def partners (m k : ℕ) (l : List ℕ) :=
-  (shapes m k).filter fun q => accept (entry l) (entry q)
-def tally (m mode : ℕ) (l q : List ℕ) : ℕ :=
-  let k := l.headD 0
-  let rows := (k-4)/4
-  if mode = 0 then rows else
-    ((List.range rows).map fun r =>
-      (List.range (r+2)).countP fun s =>
-        let j := k+2*s
-        decide (m < 2*j) && (mode == 1 || decide (l.count j ≠ q.count j))).sum
-end
-end Coupon.Missing
-namespace Coupon.CensusRows
-open Missing Census
-noncomputable section
-def bind {α β : Type} (xs : List α) (f : α → List β) : List (α × β) :=
-  xs.flatMap fun a => (f a).map (Prod.mk a)
-abbrev Item := ℕ × ℕ × List ℕ × List ℕ × List ℕ
-def mass (k i : ℕ) := 2*k+2*i
-def choices (m k : ℕ) := bind (shapes m k) (partners m k)
-def rows (N k len : ℕ) : List Item :=
-  bind (List.range len) fun i =>
-    bind (List.range (N-mass k i+1)) fun t =>
-      bind (shapes t 4) fun _ => choices (mass k i) k
-def read (k : ℕ) (w : ℕ → List ℕ → List ℕ → ℕ) (z : Item) :=
-  w (mass k z.1) z.2.2.2.1 z.2.2.2.2
-def cost (check : Bool) (m : ℕ) (l _ : List ℕ) :=
-  if check then (m-2*l.headD 0)/4 else 1
-end
-end Coupon.CensusRows
-namespace Coupon.CensusGraph
-open Census Missing CensusRows
-noncomputable section
-abbrev Shape := List ℕ
-def Pair (N k : ℕ) (g h : Shape) :=
-  Valid g.sum 4 g ∧ Valid h.sum 4 h ∧ g.sum=h.sum ∧ g.sum ≤ N ∧
-    g ≠ h ∧ ∀ j < k, g.count j=h.count j
-def joint (g h : Shape) := g.diff (g.diff h)
-def before (g h : Shape) := (g.diff h).headD 0 < (h.diff g).headD 0
-def orient (N k : ℕ) (p : Shape × Shape) :=
-  Pair N k p.1 p.2 ∧ before p.1 p.2
-def key (k : ℕ) (g h : Shape) : Item :=
-  (((g.diff h).sum-2*k)/2,(joint g h).sum,joint g h,g.diff h,h.diff g)
-def ordered (l : Shape) := l.mergeSort (fun a b => decide (a≤b))
-def expand (z : Item) : Shape × Shape :=
-  (ordered (z.2.2.1 ++ z.2.2.2.1),ordered (z.2.2.1 ++ z.2.2.2.2))
-variable {g h c l q : Shape} {N k m n i t len : ℕ}
-def graphs (N k len : ℕ) := (rows N k len).map expand
-end
-end Coupon.CensusGraph
-namespace Coupon.CensusResult
-open CensusGraph CensusRows Census Missing
-noncomputable section
-variable {N k len m n j : ℕ} {l q g h : Shape}
-end
-end Coupon.CensusResult
 namespace Coupon
 def coeff : Nat → Nat → Nat
   | 0, k => if k = 0 then 2 else 0
@@ -705,58 +603,83 @@ def cover (g : List ℕ) : ℝ[X] := Coupon.coverProduct X g
 def core (r : ℕ) : ℝ[X] := if r=0 then 1 else Coupon.cycle X r
 def line (g : List ℕ) (j r : ℕ) : ℝ[X] := X^j * (cover g * core r)
 def width (g : List ℕ) (j r : ℕ) := j + g.sum + r + 1
-theorem entry (r i : ℕ) :
-    (Coupon.cycle (X : ℝ[X]) r).coeff i = (Coupon.coeff r i:ℝ) := by sorry
-theorem trimmed_entry (r i : ℕ) :
-    (core r).coeff i = (Coupon.trimmed r i:ℝ) := by sorry
-theorem positive (g : List ℕ) (i : ℕ) : 0 ≤ (cover g).coeff i := by sorry
-theorem step (r : ℕ) (i : ℕ) : (X^4 * core r).coeff i ≤ (core (r+4)).coeff i := by sorry
-theorem compare (g : List ℕ) (j r i : ℕ) :
-    width g j (r+4) = width g (j+2) r + 2 ∧
-    (line g (j+2) r).coeff i ≤ (line g j (r+4)).coeff (i+2) := by sorry
-theorem cycle_eval (r : ℕ) (y : ℝ) :
-    (Coupon.cycle (X:ℝ[X]) r).eval y = Coupon.cycle y r := by sorry
-theorem cover_eval (g : List ℕ) (y : ℝ) :
-    (cover g).eval y = Coupon.coverProduct y g := by sorry
-theorem core_eval (r : ℕ) (y : ℝ) :
-    (core r).eval y = if r=0 then 1 else Coupon.cycle y r := by sorry
-theorem basis (g : List ℕ) (h : ∀ j ∈ g, 0 < j) :
-    cover g = ∑ i ∈ Finset.range (g.sum+1),
-      C (GraphVariation.m g i:ℝ) * X^(g.sum-i) := by sorry
-theorem matching (g : List ℕ) (h : ∀ j ∈ g, 0 < j) (i : ℕ) :
-    (cover g).coeff i = if i ≤ g.sum then (GraphVariation.m g (g.sum-i):ℝ) else 0 := by sorry
-theorem low (g : List ℕ) (h : Unions.admissible g) (i : ℕ) (le : i < g.sum/2) :
-    (cover g).coeff i = 0 := by sorry
-theorem middle : core 0 = 1 ∧ core 2 = X^2 + 2 * X := by sorry
 end
 end Coupon.PolyKernel
-namespace Coupon.PolyAudit
-open Polynomial PolyKernel CensusGraph
+namespace Coupon.BasisChange
+open Polynomial
 noncomputable section
-def term (c : Shape) (m k i : ℕ) :=
-  line c (k+2*i) (m-2*(k+2*i))
-theorem split (g h c l q : Shape) (k : ℕ)
-    (a : g.Perm (c++l)) (b : h.Perm (c++q)) (e : q.sum=l.sum)
-    (p : 0 < k) (ek : k%2=0) (s : 2*k ≤ l.sum)
-    (hl : ∀ i ∈ l, k ≤ i) (hq : ∀ i ∈ q, k ≤ i)
-    (el : ∀ i ∈ l, i%2=0) (eq : ∀ i ∈ q, i%2=0) :
-    cover g - cover h = ∑ i ∈ Finset.range ((l.sum-2*k)/4+1),
-      C (TailSubsets.diff l q (k+2*i)) * term c l.sum k i := by sorry
-theorem adjacent (c : Shape) (m k i : ℕ) (hi : i < (m-2*k)/4) (d : ℕ) :
-    width c (k+2*i) (m-2*(k+2*i)) =
-      width c (k+2*(i+1)) (m-2*(k+2*(i+1))) + 2 ∧
-    (term c m k (i+1)).coeff d ≤ (term c m k i).coeff (d+2) := by sorry
-theorem expansion {g h : Shape} {N k : ℕ} (p : Pair N k g h) (u : before g h) (b : 4 ≤ k) :
-    let l := g.diff h
-    let q := h.diff g
-    let j := l.headD 0
-    let c := joint g h
-    TailSubsets.diff l q j = (l.count j:ℝ)-(q.count j:ℝ) ∧
-    0 < TailSubsets.diff l q j ∧
-    (∀ d, (cover g).coeff d - (cover h).coeff d =
-      ∑ i ∈ Finset.range ((l.sum-2*j)/4+1),
-        TailSubsets.diff l q (j+2*i) * (term c l.sum j i).coeff d) ∧
-    ∀ i < (l.sum-2*j)/4, ∀ d, (term c l.sum j (i+1)).coeff d ≤
-      (term c l.sum j i).coeff (d+2) := by sorry
+def cover (g : List ℕ) := Coupon.coverProduct (X:ℤ[X]) g
+def shifted (g : List ℕ) := Coupon.coverProduct (X-1:ℤ[X]) g
+def signals (g : List ℕ) (d : ℕ) :=
+  ∑ j ∈ Finset.range (g.sum+1), (shifted g).coeff j * (j:ℤ)^d
+theorem cycle_eval (p : ℤ[X]) (y : ℝ) (r : ℕ) :
+    ((Coupon.cycle p r).map (Int.castRingHom ℝ)).eval y =
+      Coupon.cycle ((p.map (Int.castRingHom ℝ)).eval y) r := by sorry
+theorem product_eval (p : ℤ[X]) (y : ℝ) (g : List ℕ) :
+    ((Coupon.coverProduct p g).map (Int.castRingHom ℝ)).eval y =
+      Coupon.coverProduct ((p.map (Int.castRingHom ℝ)).eval y) g := by sorry
+theorem universal (p : ℤ[X]) (g : List ℕ) (h : ∀ j ∈ g, 0 < j) :
+    Coupon.coverProduct p g =
+    ∑ i ∈ Finset.range (g.sum+1), C (GraphVariation.m g i:ℤ) * p^(g.sum-i) := by sorry
+theorem entries (g : List ℕ) (h : ∀ j ∈ g, 0 < j) (j : ℕ) :
+    (cover g).coeff j = if j ≤ g.sum then (GraphVariation.m g (g.sum-j):ℤ) else 0 := by sorry
+theorem change (g : List ℕ) (h : ∀ i ∈ g, 0 < i) (j : ℕ) :
+    (shifted g).coeff j = ∑ i ∈ Finset.range (g.sum+1),
+      (GraphVariation.m g i:ℤ) * ((g.sum-i).choose j:ℤ) * (-1:ℤ)^(g.sum-i-j) := by sorry
+theorem degree (g : List ℕ) (h : ∀ i ∈ g, 0 < i) :
+    (shifted g).natDegree ≤ g.sum := by sorry
+theorem exponential (g : List ℕ) (h : ∀ i ∈ g, 0 < i) (t : ℝ) :
+    TailKernel.egf (fun d => (signals g d:ℝ)) t (Coupon.coverProduct (Real.exp t - 1) g) := by sorry
+theorem exact_words (g : List ℕ) (h : ∀ i ∈ g, 0 < i) (d : ℕ) :
+    signals g d = (Unions.successes g d:ℤ) := by sorry
+theorem difference (g l : List ℕ) (a : ∀ i ∈ g, 0 < i) (b : ∀ i ∈ l, 0 < i)
+    (e : g.sum=l.sum) (d : ℕ) :
+    (Unions.successes g d:ℤ) - Unions.successes l d =
+      ∑ j ∈ Finset.range (g.sum+1),
+        ((shifted g).coeff j - (shifted l).coeff j) * (j:ℤ)^d := by sorry
 end
-end Coupon.PolyAudit
+end Coupon.BasisChange
+namespace Coupon.ExactGrid
+open Example
+noncomputable section
+def table : List (ℕ × ℤ) :=
+  [(82,0),
+   (83,-4096),
+   (84,58060800),
+   (86,1219669557980160),
+   (87,-38329339415628255232),
+   (96,-10123208576410690550086098538333226229505759150080),
+   (97,41709427586205642111036671625319861348266369811742720)]
+theorem computation :
+    table.all (fun p => decide (output coeffDiff p.1 = ((83:ℕ).factorial:ℤ)*p.2)) = true := by sorry
+theorem exact_value (d : ℕ) (z : ℤ) (h : (d,z) ∈ table) :
+    DrawExample.diff d = ((83:ℕ).factorial:ℤ)*z ∧
+    ((83:ℕ).factorial:ℤ) ∣ DrawExample.diff d ∧
+    DrawExample.diff d / ((83:ℕ).factorial:ℤ) = z := by sorry
+end
+end Coupon.ExactGrid
+namespace Coupon.TableAudit
+open Polynomial BasisChange Unions
+noncomputable section
+theorem binomial (n i : ℕ) : CycleCount.binom n i = n.choose i := by sorry
+theorem factor (n i : ℕ) (b : 4 ≤ n) (a : i ≤ n/2) :
+    ((Example.ring n)[i]?).getD 0 = n * (n-i).choose i / (n-i) := by sorry
+theorem multiplication (g : List ℕ) (a : admissible g) (i : ℕ) :
+    (Example.matching g)[i]?.getD 0 = GraphVariation.m g i := by sorry
+theorem all_coefficients (g : List ℕ) (a : admissible g) (j : ℕ) :
+    (shifted g).coeff j = ∑ i ∈ Finset.range (g.sum/2+1),
+      ((Example.matching g)[i]?.getD 0:ℤ) *
+      ((g.sum-i).choose j:ℤ) * (-1:ℤ)^(g.sum-i-j) := by sorry
+theorem all_draws (g h : List ℕ) (a : admissible g) (b : admissible h) (s : g.sum=h.sum)
+    (d : ℕ) :
+    GraphVariation.drawDiff g h d =
+      ∑ j ∈ Finset.range (g.sum+1),
+        ((shifted g).coeff j - (shifted h).coeff j) * (j:ℤ)^d := by sorry
+theorem seven (d : ℕ) (z : ℤ) (h : (d,z) ∈ ExactGrid.table) :
+    DrawExample.diff d = ((83:ℕ).factorial:ℤ)*z ∧
+    ((83:ℕ).factorial:ℤ) ∣ DrawExample.diff d ∧
+    DrawExample.diff d / ((83:ℕ).factorial:ℤ) = z ∧
+    ∑ j ∈ Finset.range 165, ((shifted Example.G).coeff j - (shifted Example.H).coeff j) *
+      (j:ℤ)^d = ((83:ℕ).factorial:ℤ)*z := by sorry
+end
+end Coupon.TableAudit

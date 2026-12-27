@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Exact coefficient expansion of the difference, full adjacent kernel domination after multiplication by the common factor, matching counts and the two central cases.
+The seven exact differences in the 164-vertex example scaled by 83 factorial. Basis conversion for every coefficient and power-sum equality with actual successful words at every draw count.
 
-The finite totals and the enumeration bijection are separate proof targets in units 51 and 52.
+The larger finite instances in the reproduction scripts are separate verification targets.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
