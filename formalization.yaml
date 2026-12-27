@@ -2,7 +2,7 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Uniform two-sided exponential tails on the detection interval, strict positivity throughout the integer density grid, and an inverse-power lower bound at one draw for every short first difference. The last conclusion is for the logarithmic ratio of the actual success probabilities.
+    Weighted sums over subsets of unmatched cycles and the long first difference bound on the density grid. For all sufficiently large n the absolute difference between the two successful word counts divided by the leading paired kernel is at least n^(-11) at some integer draw in the window.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -21,7 +21,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 32 declarations listed in theorems.json. The independent
+    All 19 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -41,4 +41,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    This handles real-variable coefficient detection for the short branch. The normalized signed sum for long first differences and the complex interpolation bounds still require separate verification.
+    This establishes real coefficient detection for the long branch. It does not verify the remaining complex uniform growth and interpolation bounds.

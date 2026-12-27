@@ -551,110 +551,149 @@ def renumber := codeLetter (codeLetter (id : ℕ → ℕ))
 end Coupon.TailWords
 namespace Coupon.TiltBounds
 open Real TailTrace TailKernel
-theorem linear_trace (U V : ℕ → ℝ) (a b : ℝ) (r j : ℕ)
-    (h : ∀ k : ℕ, 2*j+r ≤ 2*k → k ≤ j+r → a*U k ≤ b*V k) :
-    a*tr U r j ≤ b*tr V r j := by sorry
-theorem linear_prod (U V : ℕ → ℝ) (a b : ℝ) (g : List ℕ) (j : ℕ)
-    (h : ∀ k : ℕ, 2*j+g.sum ≤ 2*k → k ≤ j+g.sum → a*U k ≤ b*V k) :
-    a*prod U g j ≤ b*prod V g j := by sorry
-theorem nonneg (g : List ℕ) (j r d : ℕ) : 0 ≤ K g j r d := by sorry
-theorem trace_eq (W : ℕ → ℝ) (y P : ℝ) (h : ∀ j, W j = y^j*P) (r j : ℕ) :
-    tr W r j = y^j * (Coupon.cycle y r * P) := by sorry
-theorem prod_eq (y : ℝ) (g : List ℕ) (j : ℕ) :
-    prod (fun k => y^k) g j = y^j * Coupon.coverProduct y g := by sorry
-theorem base (g : List ℕ) (j r : ℕ) (t : ℝ) :
-    Bfun g j r t = prod (fun k => (exp t-1)^k) (rest g r) j := by sorry
-theorem positive (g : List ℕ) (j r : ℕ) {t : ℝ} (ht : 0 < t) :
-    0 < Bfun g j r t := by sorry
-theorem half_scalar {t : ℝ} (ht : log 13 ≤ t) :
-    2^2 * (exp (t/2)-1) ≤ exp t-1 := by sorry
-theorem double_scalar {t : ℝ} (hl : log 13 ≤ t) (ht : t ≤ log 33) :
-    exp (2*t)-1 ≤ 2^6 * (exp t-1) := by sorry
-theorem half (g : List ℕ) (j r n : ℕ) (hn : n = 2*j+r+g.sum)
-    {t : ℝ} (ht : log 13 ≤ t) :
-    2^n * Bfun g j r (t/2) ≤ Bfun g j r t := by sorry
-theorem double (g : List ℕ) (j r n : ℕ) (hn : n = 2*j+r+g.sum)
-    {t : ℝ} (hl : log 13 ≤ t) (ht : t ≤ log 33) :
-    Bfun g j r (2*t) ≤ 2^(6*n) * Bfun g j r t := by sorry
 end Coupon.TiltBounds
 namespace Coupon.WindowMass
 open TailKernel TailTrace Real Finset
 def term (W : ℕ → ℝ) (t : ℝ) (d : ℕ) := W d * t^d / d.factorial
 def grid (n : ℕ) := (range (8*n+1)).filter fun d => 3*n ≤ 4*d
 def cut (n : ℕ) (W : ℕ → ℝ) (t : ℝ) := ∑ d ∈ grid n, term W t d
-theorem member {n d : ℕ} : d ∈ grid n ↔ 3*n ≤ 4*d ∧ d ≤ 8*n := by sorry
-theorem mass_nonneg {W : ℕ → ℝ} {t : ℝ} (h : ∀ d, 0 ≤ W d) (ht : 0 ≤ t) (d : ℕ) :
-    0 ≤ term W t d := by sorry
-theorem inside (n : ℕ) (W : ℕ → ℝ) (t : ℝ) :
-    HasSum (fun d => if d ∈ grid n then term W t d else 0) (cut n W t) := by sorry
-theorem compare {W : ℕ → ℝ} {t : ℝ} (h : ∀ d, 0 ≤ W d) (ht : 0 < t) (n d : ℕ) :
-    2^(n/4) * (term W t d - (if d ∈ grid n then term W t d else 0)) ≤
-    2^n * term W (t/2) d + (2^(6*n))⁻¹ * term W (2*t) d := by sorry
-theorem tail (n : ℕ) {W : ℕ → ℝ} {E : ℝ → ℝ} (h : ∀ d, 0 ≤ W d)
-    (he : ∀ t, HasSum (term W t) (E t)) {t : ℝ} (ht : 0 < t)
-    (hl : 2^n * E (t/2) ≤ E t) (hu : E (2*t) ≤ 2^(6*n) * E t) :
-    0 ≤ E t - cut n W t ∧ E t - cut n W t ≤ (2 / 2^(n/4)) * E t := by sorry
-theorem kernel (g : List ℕ) (j r n : ℕ) (hn : n = 2*j+r+g.sum)
-    {t : ℝ} (hl : log 13 ≤ t) (hu : t ≤ log 33) :
-    0 ≤ Bfun g j r t - cut n (K g j r) t ∧
-      Bfun g j r t - cut n (K g j r) t ≤ (2 / 2^(n/4)) * Bfun g j r t := by sorry
 end Coupon.WindowMass
 namespace Coupon.WindowRatios
 open Real Filter WindowMass TailTrace TailKernel
 def loss (n : ℕ) := 2 / (2:ℝ)^(n/4)
-theorem small (D : ℝ) {δ : ℝ} (hd : 0 < δ) :
-    ∀ᶠ n : ℕ in atTop, loss n ≤ δ * (n:ℝ)^(-D) := by sorry
-theorem log_upper {a b ε : ℝ} (ha : 0 < a)
-    (he : 0 ≤ ε) (hs : ε ≤ 1/2) (h : (1-ε)*a ≤ b) : log a ≤ log b + 2*ε := by sorry
-theorem directed (n : ℕ) (U V : ℕ → ℝ) (t a b δ : ℝ)
-    (ht : 0 < t) (ha : 0 < a) (hb : 0 < b)
-    (hu : ∀ d ∈ grid n, 0 < U d) (hv : ∀ d ∈ grid n, 0 < V d)
-    (hlo : a - cut n U t ≤ loss n * a) (hhi : 0 ≤ b - cut n V t)
-    (hs : loss n ≤ 1/2)
-    (h : ∀ d ∈ grid n, log (U d) - log (V d) ≤ δ) :
-    log a - log b ≤ δ + 2 * loss n := by sorry
-theorem transfer (n : ℕ) (U V : ℕ → ℝ) (t a b δ : ℝ)
-    (ht : 0 < t) (ha : 0 < a) (hb : 0 < b)
-    (hu : ∀ d ∈ grid n, 0 < U d) (hv : ∀ d ∈ grid n, 0 < V d)
-    (hu' : 0 ≤ a - cut n U t ∧ a - cut n U t ≤ loss n * a)
-    (hv' : 0 ≤ b - cut n V t ∧ b - cut n V t ≤ loss n * b)
-    (hs : loss n ≤ 1/2)
-    (h : δ + 2 * loss n < |log (a/b)|) :
-    ∃ d ∈ grid n, δ ≤ |log (U d / V d)| := by sorry
 end Coupon.WindowRatios
 namespace Coupon.WindowPositive
 open TailTrace TailOnto WindowMass TiltBounds
-theorem trace_ge (U : ℕ → ℝ) (h : ∀ k, 0 ≤ U k) (r j : ℕ) : 0 ≤ tr U r j := by sorry
-theorem prod_ge (U : ℕ → ℝ) (h : ∀ k, 0 ≤ U k) (g : List ℕ) (j : ℕ) : 0 ≤ prod U g j := by sorry
-theorem min_tr (U : ℕ → ℝ) (h : ∀ k, 0 ≤ U k) (r j : ℕ) (hr : r%2=0) :
-    U (j+r/2) ≤ tr U r j := by sorry
-theorem min_prod (U : ℕ → ℝ) (h : ∀ k, 0 ≤ U k) (g : List ℕ) (j : ℕ)
-    (hg : ∀ i ∈ g, i%2=0) : U (j+g.sum/2) ≤ prod U g j := by sorry
-theorem in_grid (g : List ℕ) (j r n d : ℕ) (hn : 2 ≤ n) (he : n = 2*j+r+g.sum)
-    (hg : ∀ i ∈ g, i%2=0) (hr : r%2=0) (hd : d ∈ grid n) :
-    0 < K g j r d := by sorry
 end Coupon.WindowPositive
 namespace Coupon.ShortSignal
 open Real Filter WindowMass WindowRatios TailTrace TailKernel ProbabilityBridge Unions
-theorem original {g : List ℕ} (hg : admissible g) {n : ℕ} (hn : 0 < n)
-    (e : g.sum = n) (d : ℕ) :
-    probability g d = K g 0 0 d / (n:ℝ)^d ∧ 0 < (n:ℝ)^d := by sorry
-theorem value (g : List ℕ) (t : ℝ) :
-    Bfun g 0 0 t = LogSwitch.coverProduct (exp t-1) g := by sorry
-theorem ratio {g h : List ℕ} (hg : admissible g) (hh : admissible h) {n : ℕ} (hn : 0 < n)
-    (eg : g.sum = n) (eh : h.sum = n) (d : ℕ) :
-    probability g d / probability h d = K g 0 0 d / K h 0 0 d := by sorry
-theorem positive {g : List ℕ} (hg : admissible g) {n : ℕ} (hn : 2 ≤ n)
-    (e : g.sum = n) (d : ℕ) (hd : d ∈ grid n) : 0 < K g 0 0 d := by sorry
-theorem slack (D : ℝ) :
-    ∀ᶠ n : ℕ in atTop, loss n ≤ 1/2 ∧
-    (n:ℝ)^(-(D+1)) + 2*loss n < (n:ℝ)^(-D) := by sorry
-theorem short (L : ℝ) (hL : 0 ≤ L) :
-    ∃ D : ℝ, 0 < D ∧ ∀ᶠ n : ℕ in atTop,
-      ∀ (A B : List ℕ) (k : ℕ), admissible A → admissible B →
-      A.sum = n → B.sum = n → 0 < k → (k:ℝ) ≤ L * log n →
-      (∀ i < k, A.count i = B.count i) → A.count k ≠ B.count k →
-      ∃ d ∈ grid n, 0 < probability A d ∧ 0 < probability B d ∧
-        (n:ℝ)^(-D) ≤ |log (probability A d / probability B d)| := by sorry
 end Coupon.ShortSignal
+namespace Coupon.TailSign
+open Finset Real Filter TailKernel TailWindow
+def sequence (g : List ℕ) (m k d i : ℕ) :=
+  kernel g (k+2*i) (m-2*(k+2*i)) d
+end Coupon.TailSign
+namespace Coupon.TailSubsets
+open Finset Filter
+def choices (g : List ℕ) (j : ℕ) :=
+  (pairs g).countP (fun p => decide (p.2 = j))
+def diff (l r : List ℕ) (j : ℕ) := (choices l j:ℝ) - choices r j
+end Coupon.TailSubsets
+namespace Coupon.TailPair
+open Finset TailSubsets
+def fold (m : ℕ) (F : ℕ → ℂ) (j : ℕ) :=
+  (if 2*j ≤ m then F j else 0) + (if 2*j < m then F (m-j) else 0)
+def part (l r : List ℕ) (u v : ℂ) (i : ℕ) :=
+  (diff l r i:ℂ) * (u^(l.sum-i)*v^i)
+end Coupon.TailPair
+namespace Coupon.TailDifference
+open TailKernel TailSubsets TailPair Finset Unions Real Filter
+def good (g : List ℕ) (k : ℕ) := ∀ i ∈ g, k ≤ i ∧ i%2 = 0
+def sum (g l r : List ℕ) (k d : ℕ) :=
+  ∑ i ∈ Finset.range ((l.sum-2*k)/4+1),
+    diff l r (k+2*i) * TailSign.sequence g l.sum k d i
+def value (g l r : List ℕ) (t : ℝ) :=
+  let y := exp t-1
+  Coupon.coverProduct y g * (Coupon.coverProduct y l - Coupon.coverProduct y r)
+end Coupon.TailDifference
+namespace Coupon.TailFinish
+open TailDifference TailSubsets ProbabilityBridge Unions Filter
+def common (A B : List ℕ) := A.diff (A.diff B)
+end Coupon.TailFinish
+namespace Coupon.SubsetMass
+open Finset Real TailSubsets
+def partialSum (g : List ℕ) (w : ℝ) (q : ℕ) :=
+  ∑ j ∈ range q, (choices g j:ℝ) * w^j
+theorem shift (g : List ℕ) (r q : ℕ) (w : ℝ) :
+    partialSum (r::g) w q = partialSum g w q + w^r * partialSum g w (q-r) := by sorry
+theorem bound (g : List ℕ) (q k : ℕ) (hg : ∀ r ∈ g, k ≤ r) {w : ℝ}
+    (hp : 0 < w) (hw : w ≤ 1) :
+    partialSum g w q ≤ (1+w^k)^g.length := by sorry
+theorem image (g : List ℕ) (s : Finset ℕ) (k q : ℕ) (hk : 0 < k)
+    (hq : 0 < q) (hs : ∀ i ∈ s, k+2*i < q) (hg : ∀ r ∈ g, k ≤ r) {w : ℝ} (hp : 0 < w) :
+    1 + w^k * (∑ i ∈ s, (choices g (k+2*i):ℝ) * w^(2*i)) ≤ partialSum g w q := by sorry
+theorem one_side (g : List ℕ) (p k n : ℕ) (hk : 0 < k)
+    (hg : ∀ r ∈ g, k ≤ r) (hn : g.length ≤ n) {w : ℝ}
+    (hp : 0 < w) (hw : w ≤ 1) :
+    w^k * (∑ i ∈ range p, (choices g (k+2*i):ℝ) * w^(2*i)) ≤ exp (n*w^k)-1 := by sorry
+theorem both (l r : List ℕ) (p k n : ℕ) (hk : 0 < k)
+    (hl : ∀ i ∈ l, k ≤ i) (hr : ∀ i ∈ r, k ≤ i)
+    (h₁ : l.length ≤ n) (h₂ : r.length ≤ n) {w : ℝ}
+    (hp : 0 < w) (hw : w ≤ 1) :
+    (∑ i ∈ range p, |diff l r (k+2*i)| * w^(2*i)) ≤ 2*(exp (n*w^k)-1)/w^k := by sorry
+theorem linear (l r : List ℕ) (p k n : ℕ) (hk : 0 < k)
+    (hl : ∀ i ∈ l, k ≤ i) (hr : ∀ i ∈ r, k ≤ i)
+    (h₁ : l.length ≤ n) (h₂ : r.length ≤ n) {w : ℝ}
+    (hp : 0 < w) (hw : w ≤ 1) (hs : (n:ℝ)*w^k ≤ 1) :
+    (∑ i ∈ range p, |diff l r (k+2*i)| * w^(2*i)) ≤ 2 * exp 1 * n := by sorry
+theorem length_scale {v : ℝ} (hp : 0 < v) (hv : v < 1)
+    {n k : ℕ} (hn : 0 < n) (hl : log n / (-log v) ≤ k)
+    {w : ℝ} (hw : 0 < w) (hle : w ≤ v) :
+    (n:ℝ)*w^k ≤ 1 := by sorry
+end Coupon.SubsetMass
+namespace Coupon.LongBounds
+open Real Filter LogSwitch ContrastField TailKernel TailTrace WindowMass
+theorem parameter {t : ℝ} (ht : log 13 ≤ t) :
+    let y := exp t-1
+    0 < y ∧ ∃ w : ℝ, 0 < w ∧ w ≤ 1/8 ∧ V y = -w * U y ∧ y = U y^2*w := by sorry
+theorem normalized (g : List ℕ) (m j : ℕ) (hs : 2*j ≤ m) (he : m%2 = 0)
+    {w t : ℝ} (hy : 0 < exp t-1) (hv : V (exp t-1) = -w * U (exp t-1))
+    (hu : exp t-1 = U (exp t-1)^2*w) :
+    Bfun g j (m-2*j) t =
+    (Coupon.coverProduct (exp t-1) g * U (exp t-1)^m) * w^j * extra w (m-2*j) := by sorry
+theorem local_bound (g : List ℕ) (m k i : ℕ) (hs : 2*(k+2*i) ≤ m) (he : m%2=0)
+    (hg : ∀ j ∈ g, j%2=0) {w t : ℝ} (hy : 0 < exp t-1)
+    (hp : 0 < w) (hw : w ≤ 1) (hv : V (exp t-1) = -w * U (exp t-1))
+    (hu : exp t-1 = U (exp t-1)^2*w) :
+    Bfun g (k+2*i) (m-2*(k+2*i)) t ≤
+      w^(2*i) * (2 * Bfun g k (m-2*k) t) := by sorry
+theorem total (n k : ℕ) (g l r : List ℕ) (hg : ∀ i ∈ g, i%2=0)
+    (hl : ∀ i ∈ l, k ≤ i) (hr : ∀ i ∈ r, k ≤ i)
+    (h₁ : l.length ≤ n) (h₂ : r.length ≤ n)
+    (hn : 0 < n) (hk : 0 < k) (hs : 2*k ≤ l.sum) (he : l.sum%2=0)
+    {t : ℝ} (ht : log 13 ≤ t) (hL : log n / (-log (1/8)) ≤ k) :
+    (∑ i ∈ Finset.range ((l.sum-2*k)/4+1),
+      |TailSubsets.diff l r (k+2*i)| * Bfun g (k+2*i) (l.sum-2*(k+2*i)) t) ≤
+    4 * exp 1 * n * Bfun g k (l.sum-2*k) t := by sorry
+end Coupon.LongBounds
+namespace Coupon.LongCut
+open Real Finset TailTrace TailKernel WindowMass WindowRatios TailSubsets
+theorem expand (n p : ℕ) (U : ℕ → ℕ → ℝ) (a : ℕ → ℝ) (t : ℝ) :
+    cut n (fun d => ∑ i ∈ range p, a i * U i d) t =
+      ∑ i ∈ range p, a i * cut n (U i) t := by sorry
+theorem signed (n p : ℕ) (U : ℕ → ℕ → ℝ) (a E : ℕ → ℝ) (t : ℝ)
+    (h : ∀ i ∈ range p, 0 ≤ E i - cut n (U i) t ∧ E i - cut n (U i) t ≤ loss n * E i) :
+    |(∑ i ∈ range p, a i * E i) - cut n (fun d => ∑ i ∈ range p, a i * U i d) t| ≤
+      loss n * (∑ i ∈ range p, |a i| * E i) := by sorry
+theorem difference (n k : ℕ) (g l r : List ℕ) (hg : ∀ i ∈ g, i%2=0)
+    (hl : TailDifference.good l k) (hr : TailDifference.good r k)
+    (h₁ : l.length ≤ n) (h₂ : r.length ≤ n)
+    (hn : 0 < n) (hk : 0 < k) (hs : 2*k ≤ l.sum) (he : l.sum%2=0)
+    (eq : n = l.sum+g.sum) (eq' : r.sum=l.sum) (ek : k%2=0)
+    {t : ℝ} (ht : log 13 ≤ t) (ht' : t ≤ log 33) (hL : log n / (-log (1/8)) ≤ k) :
+    |TailDifference.value g l r t - cut n (TailDifference.sum g l r k) t| ≤
+      loss n * (4 * exp 1 * n * Bfun g k (l.sum-2*k) t) := by sorry
+theorem extract (n : ℕ) (W Z : ℕ → ℝ) (t A B δ ε : ℝ) (ht : 0 < t)
+    (hb : 0 < B) (hd : 0 ≤ δ) (hz : ∀ d ∈ grid n, 0 < Z d) (hu : cut n Z t ≤ B)
+    (he : |A - cut n W t| ≤ ε * B) (h : δ + ε < |A|/B) :
+    ∃ d ∈ grid n, δ ≤ |W d|/Z d := by sorry
+theorem slack :
+    ∀ᶠ n : ℕ in Filter.atTop,
+    1/(n:ℝ)^11 + loss n * (4*exp 1*n) < 1/(2*(n:ℝ)^10) := by sorry
+end Coupon.LongCut
+namespace Coupon.LongSignal
+open Filter Real TailTrace TailKernel WindowMass Unions
+theorem enough (A B : List ℕ) (k : ℕ) (hk : 0 < k) (h : A.count k ≠ B.count k)
+    (ha : TailDifference.good (A.diff B) k) (hb : TailDifference.good (B.diff A) k)
+    (e : (B.diff A).sum=(A.diff B).sum) : 2*k ≤ (A.diff B).sum := by sorry
+theorem even_index (A B : List ℕ) (k : ℕ) (ha : admissible A) (hb : admissible B)
+    (h : A.count k ≠ B.count k) : k%2=0 := by sorry
+theorem long :
+    ∀ᶠ n : ℕ in atTop, ∀ (A B : List ℕ) (k : ℕ), admissible A → admissible B →
+      A.sum = n → B.sum = n → 0 < k → log n / (-log (1/8)) ≤ k →
+      (∀ i < k, A.count i = B.count i) → A.count k ≠ B.count k →
+      ∃ d ∈ grid n,
+        let C := K (ContrastLists.common A B) k ((A.diff B).sum-2*k) d
+        0 < C ∧ 1/(n:ℝ)^11 ≤ |(successes A d : ℝ) - successes B d| / C := by sorry
+end Coupon.LongSignal
 end

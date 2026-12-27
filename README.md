@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Uniform two-sided exponential tails on the detection interval, strict positivity throughout the integer density grid, and an inverse-power lower bound at one draw for every short first difference. The last conclusion is for the logarithmic ratio of the actual success probabilities.
+Weighted sums over subsets of unmatched cycles and the long first difference bound on the density grid. For all sufficiently large n the absolute difference between the two successful word counts divided by the leading paired kernel is at least n^(-11) at some integer draw in the window.
 
-This handles real-variable coefficient detection for the short branch. The normalized signed sum for long first differences and the complex interpolation bounds still require separate verification.
+This establishes real coefficient detection for the long branch. It does not verify the remaining complex uniform growth and interpolation bounds.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
