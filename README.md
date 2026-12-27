@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Exact successful-word count under a two-cycle merge and a holomorphic logarithmic increment with uniform geometric decay and relative approximation.
+Summation over cycle merges, final-cycle adjustment, scaled tails and exact real evaluation of the normalized difference.
 
-Single-step estimates on the moving band. Summation over the full graph and the short-discrepancy interpolation are separate steps.
+These statements prepare the short-discrepancy branch. The uniform smallness of the combined errors and transfer to all graphs are separate.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator

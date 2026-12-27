@@ -9214,6 +9214,16 @@ def required (ok : List α → Bool) (w : List (Option α)) : Bool :=
   decide (0 < multiplicity w) && ok (strip w)
 def fac (i : Nat) := falling i i
 end Coupon.Deletion
+namespace Coupon.Late
+def delta (g h : List Nat) (j : Nat) : Int := (g.count j : Int) - h.count j
+def blocks (k : Nat) (side : Bool) : List Int → List Nat
+  | [] => []
+  | c :: cs => List.replicate (if side then c.toNat else (-c).toNat) k ++
+      blocks (k+2) side cs
+def valid (n : Nat) (xs : List Nat) :=
+  xs.sum = n ∧ ∀ j ∈ xs, 4 ≤ j ∧ j%2 = 0
+def fill (n : Nat) (xs : List Nat) := (n-xs.sum) :: xs
+end Coupon.Late
 namespace Coupon.WordBridgeTest
 open WordSeries Unions Real
 noncomputable section
@@ -9638,3 +9648,81 @@ def Supply (a η D : ℝ) (E : ℕ → ℕ → ℝ) (r n : ℕ) :=
       (copies j l:ℝ) * (F (((d:ℝ)/n:ℝ):ℂ)).re = score (j::l::g) d - score ((j+l)::g) d
 end
 end Coupon.SplitAtom
+namespace Coupon.LateMass
+open Finset Real TailSubsets
+noncomputable section
+open Filter
+open scoped Topology
+end
+end Coupon.LateMass
+namespace Coupon.LateOmit
+open Finset Late TailSubsets LateMass
+noncomputable section
+def count (g h : List ℕ) (k i : ℕ) := (delta g h (k+2*i):ℂ)
+def length (g : List ℕ) (k : ℕ) := (g.sum-2*k)/4+1
+def omittedTerm (g h : List ℕ) (k i : ℕ) (w : ℂ) :=
+  if i < length g k then 0 else count g h k i * w^(2*i)
+def restSum (g h : List ℕ) (k r : ℕ) (w : ℂ) (F : ℕ → ℂ) :=
+  (∑ i ∈ Ico (r+1) (length g k), (diff g h (k+2*i):ℂ) * F i) -
+    ∑ i ∈ range (r+1), omittedTerm g h k i w
+variable {r k i n : ℕ} {w : ℂ} {Q D : ℝ} {g h : List ℕ} {F : ℕ → ℂ}
+def part (g : List ℕ) (k i : ℕ) (w : ℂ) (F : ℕ → ℂ) :=
+  if i < length g k then F i/w^(2*i) - 1 else 0
+def shift (g h : List ℕ) (k r i : ℕ) (w : ℂ) (F : ℕ → ℂ) :=
+  part g k i w F + if i=0 then restSum g h k r w F/count g h k 0 else 0
+open Filter Real
+open scoped Topology
+def error (r : ℕ) (C D : ℝ) (n : ℕ) :=
+  2*exp ((2*r+2:ℝ)*C-log n/r)*D + (r+1:ℝ)*exp (C-log n/(2*r))^2
+end
+end Coupon.LateOmit
+namespace Coupon.SplitForm
+open Real Set Metric Filter MovingFit SplitAtom SplitKernel FarSaddle
+noncomputable section
+def w (z : ℂ) := Complex.exp (-z)
+def mesh (k i : ℕ) := k+2*i
+def eval (k r : ℕ) (l : List ℕ) (F : ℕ → ℂ → ℂ) (z : ℂ) :=
+  ∑ i ∈ Finset.range (r+1), w z ^ mesh k i * ((l.count (mesh k i):ℂ) + F i z)
+def Form (a η D : ℝ) (E : ℕ → ℕ → ℝ) (r n k : ℕ) (l : List ℕ) (b : ℕ) (s : ℕ → ℝ) :=
+  ∃ (F : ℕ → ℂ → ℂ) (T : ℂ → ℂ), (∀ y ∈ interval a r n,
+    (∀ i, DifferentiableOn ℂ (F i) (ball (y:ℂ) η) ∧ ∀ z ∈ ball (y:ℂ) η,
+       ‖F i z‖ ≤ (l.count (mesh k i):ℝ) * |E (mesh k i) n|) ∧
+    DifferentiableOn ℂ T (ball (y:ℂ) η) ∧ ∀ z ∈ ball (y:ℂ) η,
+      ‖T z‖ ≤ l.length*D*envelope z.re^(k+2*r+2) + b*envelope z.re^(k+2)) ∧
+    ∀ d : ℕ, (d:ℝ)/n ∈ interval a r n →
+      (eval k r l F (((d:ℝ)/n:ℝ):ℂ) + T (((d:ℝ)/n:ℝ):ℂ)).re = s d
+variable {a η D : ℝ} {E : ℕ → ℕ → ℝ} {r n k i j b c : ℕ} {l q : List ℕ}
+    {s t : ℕ → ℝ} {f : ℂ → ℂ}
+end
+end Coupon.SplitForm
+namespace Coupon.SplitChain
+open Set Metric Real MovingFit SplitKernel SplitAtom SplitForm Unions TailTrace
+noncomputable section
+variable {a η D : ℝ} {E : ℕ → ℕ → ℝ} {r n k i j d : ℕ} {l q g : List ℕ}
+end
+end Coupon.SplitChain
+namespace Coupon.SplitScale
+open Real Set Metric Filter MovingFit SplitKernel SplitForm SplitAtom FarSaddle
+open scoped Topology
+noncomputable section
+variable {a η D y : ℝ} {r n k i : ℕ} {z : ℂ}
+def limit (r : ℕ) := 4*r+4
+def remainder (a D : ℝ) (r n : ℕ) :=
+  exp 10 ^ limit r * (D * exp ((2*r+2:ℝ)*(11-a/2)-log n/r) + major a r n ^ 2)
+def drift (r n : ℕ) := 2*(limit r:ℝ)*((n:ℝ)⁻¹ + log n/n)
+def correction (n k : ℕ) (z : ℂ) := Complex.exp (((speed n k-1:ℝ):ℂ)*z)
+end
+end Coupon.SplitScale
+namespace Coupon.SplitGlue
+open Set Filter Metric Real SplitScale SplitForm MovingFit
+open scoped Topology
+noncomputable section
+def coef (A B : List ℕ) (k i : ℕ) := (Late.delta A B (mesh k i):ℂ)
+def surplus (k : ℕ) (F G : ℕ → ℂ → ℂ) (T U : ℂ → ℂ) (i : ℕ) (z : ℂ) :=
+  F i z - G i z + if i = 0 then Complex.exp z ^ k * (T z - U z) else 0
+def shift (A B : List ℕ) (n k : ℕ) (F G : ℕ → ℂ → ℂ) (T U : ℂ → ℂ) (i : ℕ) (z : ℂ) :=
+  correction n k z ^ (2*i) * (1 + surplus k F G T U i z / coef A B k i) - 1
+variable {r n k i : ℕ} {A B : List ℕ} {F G : ℕ → ℂ → ℂ} {T U : ℂ → ℂ}
+    {z : ℂ} {H X : ℝ}
+end
+end Coupon.SplitGlue

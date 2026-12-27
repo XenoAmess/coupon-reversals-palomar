@@ -170,13 +170,11 @@ noncomputable def packet (t : ℝ) := t * exp t / (exp t - 1)
 noncomputable def mean (P : Data) (t : ℝ) := packet t * degreeMean P (exp t - 1)
 noncomputable def Q (P : Data) (y : ℝ) := y^P.m * mom P 0 y
 noncomputable def psi (P : Data) (z : ℝ) := log (Q P (exp (exp z) - 1))
-variable (P : Data) {y t : ℝ}
 end Coupon.SaddleReal
 namespace Coupon.VarianceLower
 open Real Coupon.SaddleReal
 variable {t t₀ : ℝ}
 noncomputable def factor (t : ℝ) := 1 - (1 + t) * exp (-t)
-variable (P : Data)
 end Coupon.VarianceLower
 namespace Coupon.SaddleFamily
 open Polynomial Real
@@ -233,7 +231,6 @@ open scoped ComplexConjugate
 def principalRoot (v : ℂ) : ℂ := v ^ ((1:ℂ)/2)
 def gaussian (ψ Z : ℂ → ℂ) (α : ℂ) := principalRoot (2 * (π:ℂ) * deriv (deriv ψ) (Z α))
 def LB (B ψ Z : ℂ → ℂ) (n : ℕ) (α : ℂ) := ψ (Z α) - (n:ℂ)*α*Z α + Complex.log (IB B B n (Complex.exp ∘ Z) α)
-variable {ψ Z : ℂ → ℂ}
 end Coupon.ContourAnalytic
 namespace Coupon.SaddleArcs
 open Metric Set QuantInverse UniformSaddle LogConjugate ContourAnalytic
@@ -420,7 +417,6 @@ namespace Coupon.CompactPadding
 open Real Set SaddleFamily UniformSaddle GraphField PaddingError
 open SaddleArcs SaddleRelative CoefficientValue
 def upper (u T : ℝ) := (coef u 1 + coef u 2 + coef u 3)*T
-variable {w v : List ℕ} {m d : ℕ} {u T α x y K L J Q : ℝ}
 end Coupon.CompactPadding
 namespace Coupon.EventualPadding
 open Real Set Filter Asymptotics SaddleFamily UniformSaddle GraphField
@@ -675,6 +671,15 @@ def exactly (i : Nat) (ok : List α → Bool) (w : List (Option α)) : Bool := (
 def required (ok : List α → Bool) (w : List (Option α)) : Bool := decide (0 < multiplicity w) && ok (strip w)
 def fac (i : Nat) := falling i i
 end Coupon.Deletion
+namespace Coupon.Late
+def delta (g h : List Nat) (j : Nat) : Int := (g.count j : Int) - h.count j
+def blocks (k : Nat) (side : Bool) : List Int → List Nat
+  | [] => []
+  | c :: cs => List.replicate (if side then c.toNat else (-c).toNat) k ++
+      blocks (k+2) side cs
+def valid (n : Nat) (xs : List Nat) := xs.sum = n ∧ ∀ j ∈ xs, 4 ≤ j ∧ j%2 = 0
+def fill (n : Nat) (xs : List Nat) := (n-xs.sum) :: xs
+end Coupon.Late
 namespace Coupon.WordBridgeTest
 open WordSeries Unions Real
 def good (g : List ℕ) : List (List ℕ) := by
@@ -864,7 +869,6 @@ namespace Coupon.ArcGaussian
 open MeasureTheory Set Real Metric UniformSaddle LogConjugate ContourAnalytic SaddleArcs
 open SaddleRelative PairContour
 def rate (c u : ℝ) := min (c/8) (beta u/8)
-variable {a b C u c δ ε : ℝ} {n l : ℕ} {g : List ℕ} {A : List ℝ} {x : Ici a → ℝ} {Z : ℂ → ℂ}
 end Coupon.ArcGaussian
 namespace Coupon.SharpIntegral
 open Set Metric Real LogConjugate UniformSaddle SaddleArcs ContourAnalytic SaddleRelative
@@ -910,27 +914,87 @@ open Real Set Metric Filter MovingFit TailTrace TailKernel Unions
 open scoped Topology
 variable {g : List ℕ} {n j l m k r d : ℕ} {a η D : ℝ} {E : ℕ → ℕ → ℝ} {f : ℂ → ℂ}
 def copies (j l : ℕ) : ℕ := if j=l then 2 else 1
-theorem split (y : ℝ) (hj : j%2=0) (le : j ≤ l) : Coupon.cycle y j * Coupon.cycle y l = Coupon.cycle y (j+l) + y^j * Coupon.cycle y (l-j) := by sorry
-theorem base (hg : ∀ i ∈ g, 0 < i) (hl : 0 < l) (d : ℕ) : (successes (l::g) d:ℝ) = K g 0 l d := by sorry
-theorem exact_count (hg : ∀ i ∈ g, 0 < i) (hp : 0 < j) (hj : j%2=0) (le : j ≤ l) (d : ℕ) : (successes (j::l::g) d:ℝ) = K g 0 (j+l) d + copies j l * K g j (l-j) d := by sorry
 def score (g : List ℕ) (d : ℕ) := log (successes g d)
 def atom (c : ℕ) (f : ℂ → ℂ) (z : ℂ) := f z * LogContrast.quotient (c * f z)
-theorem scale (c : ℕ) (f : ℂ → ℂ) (z : ℂ) : c * atom c f z = Complex.log (1 + c * f z) := by sorry
-theorem grid (hg : ∀ i ∈ g, 0 < i) (hp : 0 < j) (hj : j%2=0) (le : j ≤ l) (fit : Fit a η D E r n 0 (j+l) (j/2) g f) (hd : (d:ℝ)/n ∈ interval a r n) (hi : 0 < K g j (l-j) d) : 0 < (successes (j::l::g) d:ℝ) ∧ 0 < (successes ((j+l)::g) d:ℝ) ∧ (copies j l:ℝ) * (atom (copies j l) f (((d:ℝ)/n:ℝ):ℂ)).re = score (j::l::g) d - score ((j+l)::g) d := by sorry
 end Coupon.SplitKernel
 namespace Coupon.SplitAtom
 open Real Metric Filter Set SplitKernel MovingFit LogContrast
 open scoped Topology
 variable {a η D : ℝ} {E : ℕ → ℕ → ℝ} {r n j l : ℕ} {g : List ℕ} {z : ℂ} {f : ℂ → ℂ}
-theorem delta (hz : ‖z‖ ≤ 1/2) : ‖quotient z - 1‖ ≤ 2*‖z‖ := by sorry
-theorem compare {x w : ℂ} {c : ℕ} {L G T : ℝ} (h : ‖x‖ ≤ L) (u : ‖x/w-1‖ ≤ G) (v : ‖(c:ℂ)*x‖ ≤ T) (t : T ≤ 1/2) : ‖x*quotient (c*x)‖ ≤ 2*L ∧ ‖x*quotient (c*x)/w-1‖ ≤ 2*|G|+2*T := by sorry
 def major (a : ℝ) (r n : ℕ) := FarSaddle.envelope (MovingFit.floor a r n)
-theorem decay (a : ℝ) (hr : 0 < r) : Tendsto (major a r) atTop (𝓝 0) := by sorry
 def Controlled (a η D : ℝ) (E : ℕ → ℕ → ℝ) (r n j : ℕ) (f : ℂ → ℂ) := ∀ y ∈ interval a r n, DifferentiableOn ℂ f (ball (y:ℂ) η) ∧ ∀ z ∈ ball (y:ℂ) η, ‖f z‖ ≤ D * FarSaddle.envelope z.re ^ j ∧ ‖f z / Complex.exp (-z)^j - 1‖ ≤ E j n
-theorem speed (hn : 0 < n) : FarSaddle.speed n 0 = 1 := by sorry
-theorem density (hn : 0 < n) (ht : 12 ≤ MovingFit.floor a r n) {d : ℕ} (hd : (d:ℝ)/n ∈ interval a r n) : n ≤ d := by sorry
-theorem control (hn : 0 < n) (ht : 12 ≤ MovingFit.floor a r n) (hη : η ≤ 1/2) (pd : 0 ≤ D) (sm : 2*D*major a r n ≤ 1/2) (hp : 0 < j) (hj : j%2=0) (fit : Fit a η D E r n 0 (j+l) (j/2) g f) : Controlled a η (2*D) (fun i v => 2*|E (i/2) v|+2*(2*D*major a r v)) r n j (atom (copies j l) f) := by sorry
 def Supply (a η D : ℝ) (E : ℕ → ℕ → ℝ) (r n : ℕ) := ∀ (g : List ℕ) (j l : ℕ), Unions.admissible g → 4 ≤ j → j%2=0 → j ≤ l → l%2=0 → n = j+l+g.sum → ∃ F, Controlled a η D E r n j F ∧ ∀ d : ℕ, (d:ℝ)/n ∈ interval a r n → 0 < (Unions.successes (j::l::g) d:ℝ) ∧ 0 < (Unions.successes ((j+l)::g) d:ℝ) ∧ (copies j l:ℝ) * (F (((d:ℝ)/n:ℝ):ℂ)).re = score (j::l::g) d - score ((j+l)::g) d
-theorem supply (a : ℝ) (hr : 0 < r) : ∃ (η D : ℝ) (E : ℕ → ℕ → ℝ), 0 < η ∧ η ≤ 1/2 ∧ 0 ≤ D ∧ (∀ i, Tendsto (E i) atTop (𝓝 0)) ∧ ∀ᶠ n : ℕ in atTop, 12 ≤ MovingFit.floor a r n ∧ Supply a η D E r n := by sorry
 end Coupon.SplitAtom
+namespace Coupon.LateMass
+end Coupon.LateMass
+namespace Coupon.LateOmit
+open Finset Late TailSubsets LateMass
+def count (g h : List ℕ) (k i : ℕ) := (delta g h (k+2*i):ℂ)
+def length (g : List ℕ) (k : ℕ) := (g.sum-2*k)/4+1
+def omittedTerm (g h : List ℕ) (k i : ℕ) (w : ℂ) := if i < length g k then 0 else count g h k i * w^(2*i)
+def restSum (g h : List ℕ) (k r : ℕ) (w : ℂ) (F : ℕ → ℂ) := (∑ i ∈ Ico (r+1) (length g k), (diff g h (k+2*i):ℂ) * F i) - ∑ i ∈ range (r+1), omittedTerm g h k i w
+variable {r k i n : ℕ} {w : ℂ} {Q D : ℝ} {g h : List ℕ} {F : ℕ → ℂ}
+def part (g : List ℕ) (k i : ℕ) (w : ℂ) (F : ℕ → ℂ) := if i < length g k then F i/w^(2*i) - 1 else 0
+def shift (g h : List ℕ) (k r i : ℕ) (w : ℂ) (F : ℕ → ℂ) := part g k i w F + if i=0 then restSum g h k r w F/count g h k 0 else 0
+open Filter Real
+open scoped Topology
+def error (r : ℕ) (C D : ℝ) (n : ℕ) := 2*exp ((2*r+2:ℝ)*C-log n/r)*D + (r+1:ℝ)*exp (C-log n/(2*r))^2
+end Coupon.LateOmit
+namespace Coupon.SplitForm
+open Real Set Metric Filter MovingFit SplitAtom SplitKernel FarSaddle
+def w (z : ℂ) := Complex.exp (-z)
+def mesh (k i : ℕ) := k+2*i
+def eval (k r : ℕ) (l : List ℕ) (F : ℕ → ℂ → ℂ) (z : ℂ) := ∑ i ∈ Finset.range (r+1), w z ^ mesh k i * ((l.count (mesh k i):ℂ) + F i z)
+def Form (a η D : ℝ) (E : ℕ → ℕ → ℝ) (r n k : ℕ) (l : List ℕ) (b : ℕ) (s : ℕ → ℝ) := ∃ (F : ℕ → ℂ → ℂ) (T : ℂ → ℂ), (∀ y ∈ interval a r n, (∀ i, DifferentiableOn ℂ (F i) (ball (y:ℂ) η) ∧ ∀ z ∈ ball (y:ℂ) η, ‖F i z‖ ≤ (l.count (mesh k i):ℝ) * |E (mesh k i) n|) ∧ DifferentiableOn ℂ T (ball (y:ℂ) η) ∧ ∀ z ∈ ball (y:ℂ) η, ‖T z‖ ≤ l.length*D*envelope z.re^(k+2*r+2) + b*envelope z.re^(k+2)) ∧ ∀ d : ℕ, (d:ℝ)/n ∈ interval a r n → (eval k r l F (((d:ℝ)/n:ℝ):ℂ) + T (((d:ℝ)/n:ℝ):ℂ)).re = s d
+variable {a η D : ℝ} {E : ℕ → ℕ → ℝ} {r n k i j b c : ℕ} {l q : List ℕ} {s t : ℕ → ℝ} {f : ℂ → ℂ}
+theorem change_score (h : Form a η D E r n k l b s) (v : ∀ d : ℕ, (d:ℝ)/n ∈ interval a r n → s d = t d) : Form a η D E r n k l b t := by sorry
+theorem add (h : Form a η D E r n k l b s) (u : Form a η D E r n k q c t) : Form a η D E r n k (l++q) (b+c) (fun d => s d + t d) := by sorry
+theorem at_point (hn : 0 < n) (ht : 12 ≤ MovingFit.floor a r n) (le : η ≤ 1/2) {y : ℝ} (hy : y ∈ interval a r n) {z : ℂ} (hz : z ∈ ball (y:ℂ) η) : ‖w z‖ ≤ envelope z.re ∧ envelope z.re ≤ major a r n ∧ major a r n ≤ 1 := by sorry
+theorem singleton_eval (l : ℂ → ℂ) (z : ℂ) (hj : k ≤ j) (ej : j%2=k%2) : eval k r [j] (fun i u => if mesh k i = j then l u / w u ^ j - 1 else 0) z = if j ≤ k+2*r then l z else 0 := by sorry
+theorem single (hn : 0 < n) (ht : 12 ≤ MovingFit.floor a r n) (le : η ≤ 1/2) (hd : 0 ≤ D) (hj : k ≤ j) (ej : j%2=k%2) (h : Controlled a η D E r n j f) : Form a η D E r n k [j] 0 (fun d => (f (((d:ℝ)/n:ℝ):ℂ)).re) := by sorry
+theorem last (hn : 0 < n) (ht : 12 ≤ MovingFit.floor a r n) (le : η ≤ 1/2) (hd : 0 ≤ D) (hj : k < j) (ej : j%2=k%2) : Form a η D E r n k [j] 1 (fun _ => 0) := by sorry
+end Coupon.SplitForm
+namespace Coupon.SplitChain
+open Set Metric Real MovingFit SplitKernel SplitAtom SplitForm Unions TailTrace
+variable {a η D : ℝ} {E : ℕ → ℕ → ℝ} {r n k i j d : ℕ} {l q g : List ℕ}
+theorem perm_success (e : l.Perm q) (h : admissible l) (d : ℕ) : (successes l d:ℝ) = successes q d := by sorry
+theorem perm_score (e : l.Perm q) (h : admissible l) (d : ℕ) : score l d = score q d := by sorry
+theorem nonzero (h : admissible g) (p : 0 < g.sum) (hd : g.sum ≤ d) : 0 < (successes g d:ℝ) := by sorry
+theorem perm_form {b : ℕ} {s : ℕ → ℝ} (h : Form a η D E r n k l b s) (e : l.Perm q) : Form a η D E r n k q b s := by sorry
+theorem pad {s : ℕ → ℝ} (h : Form a η D E r n k l 0 s) : Form a η D E r n k l 1 s := by sorry
+theorem singleton_sum (hj : 0 < j) (lo : ∀ i ∈ l, j ≤ i) (e : j = l.sum) : l = [j] := by sorry
+theorem even_sum (h : admissible l) : l.sum%2 = 0 := by sorry
+theorem ordered (hn : 0 < n) (ht : 12 ≤ MovingFit.floor a r n) (le : η ≤ 1/2) (hd : 0 ≤ D) (h : Supply a η D E r n) (ek : k%2=0) (hg : admissible g) (hl : admissible l) (lo : ∀ i ∈ l, k ≤ i) (big : k < l.sum) (size : n = l.sum + g.sum) (ord : l.Pairwise (· ≤ ·)) : Form a η D E r n k l 1 (fun d => score (l++g) d - score (l.sum::g) d) := by sorry
+theorem chain (hn : 0 < n) (ht : 12 ≤ MovingFit.floor a r n) (le : η ≤ 1/2) (hd : 0 ≤ D) (h : Supply a η D E r n) (ek : k%2=0) (hg : admissible g) (hl : admissible l) (lo : ∀ i ∈ l, k ≤ i) (big : k < l.sum) (size : n = l.sum + g.sum) : Form a η D E r n k l 1 (fun d => score (l++g) d - score (l.sum::g) d) := by sorry
+end Coupon.SplitChain
+namespace Coupon.SplitScale
+open Real Set Metric Filter MovingFit SplitKernel SplitForm SplitAtom FarSaddle
+open scoped Topology
+variable {a η D y : ℝ} {r n k i : ℕ} {z : ℂ}
+def limit (r : ℕ) := 4*r+4
+def remainder (a D : ℝ) (r n : ℕ) := exp 10 ^ limit r * (D * exp ((2*r+2:ℝ)*(11-a/2)-log n/r) + major a r n ^ 2)
+theorem vanish (a D : ℝ) (hr : 0 < r) : Tendsto (remainder a D r) atTop (𝓝 0) := by sorry
+theorem tail (hn : 0 < n) (hr : 0 < r) (hk : k < limit r) (hs : MovingFit.floor a r n ≤ z.re) (hd : 0 ≤ D) {t : ℂ} {l : ℕ} (hl : l ≤ n) (ht : ‖t‖ ≤ l*D*envelope z.re^(k+2*r+2) + (↑(1:ℕ):ℝ)*envelope z.re^(k+2)) : ‖Complex.exp z ^ k * t‖ ≤ remainder a D r n := by sorry
+def drift (r n : ℕ) := 2*(limit r:ℝ)*((n:ℝ)⁻¹ + log n/n)
+def correction (n k : ℕ) (z : ℂ) := Complex.exp (((speed n k-1:ℝ):ℂ)*z)
+theorem drift_limit (r : ℕ) : Tendsto (drift r) atTop (𝓝 0) := by sorry
+theorem move (hn : 0 < n) (hk : k < limit r) (sk : 2*k ≤ n) (ht : 12 ≤ MovingFit.floor a r n) (le : η ≤ 1/2) (hy : y ∈ interval a r n) (hz : z ∈ ball (y:ℂ) η) : ‖((speed n k-1:ℝ):ℂ)*z‖ ≤ drift r n := by sorry
+theorem adjust (hn : 0 < n) (hk : k < limit r) (sk : 2*k ≤ n) (ht : 12 ≤ MovingFit.floor a r n) (le : η ≤ 1/2) (hy : y ∈ interval a r n) (hz : z ∈ ball (y:ℂ) η) (h : drift r n ≤ 1) : ‖correction n k z‖ ≤ exp 10 ∧ ‖correction n k z-1‖ ≤ 2*drift r n := by sorry
+end Coupon.SplitScale
+namespace Coupon.SplitGlue
+open Set Filter Metric Real SplitScale SplitForm MovingFit
+open scoped Topology
+def coef (A B : List ℕ) (k i : ℕ) := (Late.delta A B (mesh k i):ℂ)
+def surplus (k : ℕ) (F G : ℕ → ℂ → ℂ) (T U : ℂ → ℂ) (i : ℕ) (z : ℂ) := F i z - G i z + if i = 0 then Complex.exp z ^ k * (T z - U z) else 0
+def shift (A B : List ℕ) (n k : ℕ) (F G : ℕ → ℂ → ℂ) (T U : ℂ → ℂ) (i : ℕ) (z : ℂ) := correction n k z ^ (2*i) * (1 + surplus k F G T U i z / coef A B k i) - 1
+variable {r n k i : ℕ} {A B : List ℕ} {F G : ℕ → ℂ → ℂ} {T U : ℂ → ℂ} {z : ℂ} {H X : ℝ}
+theorem counts (A B : List ℕ) (k i : ℕ) : coef A B k i = ((A.diff B).count (mesh k i):ℂ) - (B.diff A).count (mesh k i) ∧ ‖coef A B k i‖ = ((A.diff B).count (mesh k i):ℝ) + (B.diff A).count (mesh k i) := by sorry
+theorem bound (hp : B.count k < A.count k) (h : ‖F i z‖ ≤ ((A.diff B).count (mesh k i):ℝ)*H) (g : ‖G i z‖ ≤ ((B.diff A).count (mesh k i):ℝ)*H) (t : ‖Complex.exp z ^ k * T z‖ ≤ X) (u : ‖Complex.exp z ^ k * U z‖ ≤ X) : ‖surplus k F G T U i z‖ ≤ ‖coef A B k i‖ * (H + 2*X) := by sorry
+theorem divide {x y : ℂ} {M : ℝ} (p : 0 ≤ M) (h : ‖x‖ ≤ ‖y‖ * M) : ‖x / y‖ ≤ M ∧ y*(x/y) = x := by sorry
+theorem hol {s : Set ℂ} (h : DifferentiableOn ℂ (F i) s) (g : DifferentiableOn ℂ (G i) s) (t : DifferentiableOn ℂ T s) (u : DifferentiableOn ℂ U s) : DifferentiableOn ℂ (shift A B n k F G T U i) s := by sorry
+theorem cancel (n k : ℕ) (z : ℂ) : weight n k z * correction n k z = w z ∧ Complex.exp z ^ k * w z ^ k = 1 := by sorry
+theorem term (h : coef A B k i * (surplus k F G T U i z / coef A B k i) = surplus k F G T U i z) (n : ℕ) : coef A B k i * weight n k z ^ (2*i) * (1+shift A B n k F G T U i z) = w z ^ (2*i) * (coef A B k i + (F i z-G i z)) + if i=0 then Complex.exp z^k * (T z-U z) else 0 := by sorry
+theorem assemble (h : ∀ i, coef A B k i * (surplus k F G T U i z / coef A B k i) = surplus k F G T U i z) (n r : ℕ) : (∑ i ∈ Finset.range (r+1), coef A B k i * weight n k z ^ (2*i) * (1+shift A B n k F G T U i z)) = Complex.exp z^k * ((SplitForm.eval k r (A.diff B) F z+T z) - (SplitForm.eval k r (B.diff A) G z+U z)) := by sorry
+theorem value {y : ℝ} (h : ∀ i, coef A B k i * (surplus k F G T U i y / coef A B k i) = surplus k F G T U i y) (n r : ℕ) : (∑ i ∈ Finset.range (r+1), (Late.delta A B (mesh k i):ℝ) * exp (-(i:ℝ)*(2*FarSaddle.speed n k)*y) * (1+(shift A B n k F G T U i y).re)) = exp y^k * ((SplitForm.eval k r (A.diff B) F y + T y).re - (SplitForm.eval k r (B.diff A) G y + U y).re) := by sorry
+end Coupon.SplitGlue
 end
