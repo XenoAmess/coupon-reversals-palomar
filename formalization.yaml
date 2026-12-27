@@ -2,7 +2,7 @@ version: "v0.4"
 project:
   name: Arbitrary Probability Reversals and Prescribed Rankings in Fair Coupon Collection
   description: >-
-    Long first discrepancy in the moving window. A geometric estimate for the absolute weighted tail is uniform over truncation lengths. The signed finite sum is recovered exactly by correcting omitted indices at index zero. The combined correction tends uniformly to zero under a geometric comparison bound.
+    Uniform approximation of the complex saddle and geometric majorant of the moving-window kernel ratios. The same decay parameter works on the local arc and at the real modulus. The Gaussian argument retains the density in its scale.
   authors: [Jin Xu]
   responsible_maintainers: [Jin Xu]
   license: MIT
@@ -21,7 +21,7 @@ sources:
     note: Preprint v1, its companion archive and subsequent proof development.
 status:
   scope: >-
-    All 18 declarations listed in theorems.json. The independent
+    All 14 declarations listed in theorems.json. The independent
     statement file imports the pinned Mathlib modules. Solution contains no placeholders.
     Only the declarations in the comparator list are targets.
   sorry_count: 0
@@ -41,4 +41,4 @@ review:
   status: self-assessed
 fidelity:
   divergences: >-
-    This package proves the combinatorial and algebraic parts of the long branch. The analytic estimates for the actual complex ratios in this moving window remain separate.
+    This establishes the required upper bounds. A sharp relative approximation for each fixed initial term is a separate statement.
