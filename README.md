@@ -2,9 +2,9 @@
 
 Jin Xu · [Preprint v1](https://doi.org/10.5281/zenodo.25666012) · MIT License
 
-Quantitative steps in Section 6. The disk factor has boundary modulus one and interior bound 16/63. The annulus argument gives the square root propagation estimate. The normalized integral of the difference of the original generating functions is bounded linearly in the number of vertices on a fixed complex neighborhood for long discrepancies.
+Long first discrepancy in the moving window. A geometric estimate for the absolute weighted tail is uniform over truncation lengths. The signed finite sum is recovered exactly by correcting omitted indices at index zero. The combined correction tends uniformly to zero under a geometric comparison bound.
 
-These estimates strengthen intermediate bounds used for Theorem 2. They concern compact density intervals.
+This package proves the combinatorial and algebraic parts of the long branch. The analytic estimates for the actual complex ratios in this moving window remain separate.
 
 Run lake build with the pinned toolchain. Solution.lean contains the proofs.
 Challenge.lean supplies statements with holes for the independent Comparator
